@@ -726,10 +726,10 @@ fun EditScreen(
                     Text(
                         label,
                         modifier = Modifier.clip(RoundedCornerShape(8.dp))
-                            .background(if (selected) EditInk else Color(0xFFF4F4F5))
+                            .background(if (selected) StudioCyan else Color(0xFF303640))
                             .clickable { overlayPosition = position }
                             .padding(horizontal = 12.dp, vertical = 8.dp),
-                        color = if (selected) Color.White else EditInk,
+                        color = if (selected) StudioBg else EditInk,
                         fontSize = 11.sp
                     )
                 }
@@ -738,21 +738,21 @@ fun EditScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(20 to "Nhỏ", 36 to "Vừa", 56 to "Lớn", 76 to "Rất lớn").forEach { (value, label) ->
                     val selected = overlayFontSize == value
-                    Text(label, modifier = Modifier.clip(RoundedCornerShape(7.dp)).background(if (selected) EditInk else Color(0xFFF4F4F5)).clickable { overlayFontSize = value }.padding(horizontal = 9.dp, vertical = 7.dp), color = if (selected) Color.White else EditInk, fontSize = 10.sp)
+                    Text(label, modifier = Modifier.clip(RoundedCornerShape(7.dp)).background(if (selected) StudioCyan else Color(0xFF303640)).clickable { overlayFontSize = value }.padding(horizontal = 9.dp, vertical = 7.dp), color = if (selected) StudioBg else EditInk, fontSize = 10.sp)
                 }
             }
             GText("Màu chữ", 12.sp, weight = FontWeight.Medium, color = EditInk)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf("white" to "Trắng", "yellow" to "Vàng", "red" to "Đỏ", "cyan" to "Xanh", "black" to "Đen").forEach { (value, label) ->
                     val selected = overlayColor == value
-                    Text(label, modifier = Modifier.clip(RoundedCornerShape(7.dp)).background(if (selected) EditInk else Color(0xFFF4F4F5)).clickable { overlayColor = value }.padding(horizontal = 9.dp, vertical = 7.dp), color = if (selected) Color.White else EditInk, fontSize = 10.sp)
+                    Text(label, modifier = Modifier.clip(RoundedCornerShape(7.dp)).background(if (selected) StudioCyan else Color(0xFF303640)).clickable { overlayColor = value }.padding(horizontal = 9.dp, vertical = 7.dp), color = if (selected) StudioBg else EditInk, fontSize = 10.sp)
                 }
             }
             GText("Căn chữ", 12.sp, weight = FontWeight.Medium, color = EditInk)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf("left" to "Trái", "center" to "Giữa", "right" to "Phải").forEach { (value, label) ->
                     val selected = overlayAlignment == value
-                    Text(label, modifier = Modifier.clip(RoundedCornerShape(7.dp)).background(if (selected) EditInk else Color(0xFFF4F4F5)).clickable { overlayAlignment = value }.padding(horizontal = 10.dp, vertical = 7.dp), color = if (selected) Color.White else EditInk, fontSize = 10.sp)
+                    Text(label, modifier = Modifier.clip(RoundedCornerShape(7.dp)).background(if (selected) StudioCyan else Color(0xFF303640)).clickable { overlayAlignment = value }.padding(horizontal = 10.dp, vertical = 7.dp), color = if (selected) StudioBg else EditInk, fontSize = 10.sp)
                 }
             }
             GText("Chữ được render trực tiếp vào hình khi xuất MP4, có thể tùy chỉnh cỡ, màu, vị trí và căn lề.", 11.sp, color = EditMuted)
@@ -773,7 +773,7 @@ fun EditScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(96 to "Nhỏ", 180 to "Vừa", 280 to "Lớn", 420 to "Rất lớn").forEach { (value, label) ->
                     val selected = logoWidth == value
-                    Text(label, modifier = Modifier.clip(RoundedCornerShape(7.dp)).background(if (selected) EditInk else Color(0xFFF4F4F5)).clickable { logoWidth = value }.padding(horizontal = 9.dp, vertical = 7.dp), color = if (selected) Color.White else EditInk, fontSize = 10.sp)
+                    Text(label, modifier = Modifier.clip(RoundedCornerShape(7.dp)).background(if (selected) StudioCyan else Color(0xFF303640)).clickable { logoWidth = value }.padding(horizontal = 9.dp, vertical = 7.dp), color = if (selected) StudioBg else EditInk, fontSize = 10.sp)
                 }
             }
             GText("Vị trí logo", 12.sp, weight = FontWeight.Medium, color = EditInk)
@@ -781,7 +781,7 @@ fun EditScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     line.forEach { (value, label) ->
                         val selected = logoPosition == value
-                        Text(label, modifier = Modifier.clip(RoundedCornerShape(7.dp)).background(if (selected) EditInk else Color(0xFFF4F4F5)).clickable { logoPosition = value }.padding(horizontal = 10.dp, vertical = 7.dp), color = if (selected) Color.White else EditInk, fontSize = 10.sp)
+                        Text(label, modifier = Modifier.clip(RoundedCornerShape(7.dp)).background(if (selected) StudioCyan else Color(0xFF303640)).clickable { logoPosition = value }.padding(horizontal = 10.dp, vertical = 7.dp), color = if (selected) StudioBg else EditInk, fontSize = 10.sp)
                     }
                 }
             }
@@ -797,10 +797,10 @@ fun EditScreen(
                 listOf(0f to "Tắt", 4f to "Nhẹ", 10f to "Vừa", 18f to "Mạnh").forEach { (value, label) ->
                     val selected = blurStrength == value
                     Text(label, modifier = Modifier.clip(RoundedCornerShape(8.dp))
-                        .background(if (selected) EditInk else Color(0xFFF4F4F5))
+                        .background(if (selected) StudioCyan else Color(0xFF303640))
                         .clickable { blurStrength = value }
                         .padding(horizontal = 11.dp, vertical = 8.dp),
-                        color = if (selected) Color.White else EditInk, fontSize = 11.sp)
+                        color = if (selected) StudioBg else EditInk, fontSize = 11.sp)
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -836,7 +836,7 @@ fun EditScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(0.5f to "0.5×", 0.75f to "0.75×", 1f to "1×", 1.25f to "1.25×", 1.5f to "1.5×", 2f to "2×").forEach { (value, label) ->
                     val selected = playbackSpeed == value
-                    Text(label, modifier = Modifier.clip(RoundedCornerShape(7.dp)).background(if (selected) EditInk else Color(0xFFF4F4F5)).clickable { playbackSpeed = value }.padding(horizontal = 8.dp, vertical = 7.dp), color = if (selected) Color.White else EditInk, fontSize = 10.sp)
+                    Text(label, modifier = Modifier.clip(RoundedCornerShape(7.dp)).background(if (selected) StudioCyan else Color(0xFF303640)).clickable { playbackSpeed = value }.padding(horizontal = 8.dp, vertical = 7.dp), color = if (selected) StudioBg else EditInk, fontSize = 10.sp)
                 }
             }
             GText("Mờ dần hình: " + (videoFadeInMs / 1000f) + " giây", 12.sp, weight = FontWeight.Medium, color = EditInk)
@@ -853,14 +853,14 @@ fun EditScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf("original" to "Gốc", "16:9" to "16:9", "9:16" to "9:16", "1:1" to "1:1").forEach { (value, label) ->
                     val selected = cropRatio == value
-                    Text(label, modifier = Modifier.clip(RoundedCornerShape(7.dp)).background(if (selected) EditInk else Color(0xFFF4F4F5)).clickable { cropRatio = value }.padding(horizontal = 10.dp, vertical = 8.dp), color = if (selected) Color.White else EditInk, fontSize = 11.sp)
+                    Text(label, modifier = Modifier.clip(RoundedCornerShape(7.dp)).background(if (selected) StudioCyan else Color(0xFF303640)).clickable { cropRatio = value }.padding(horizontal = 10.dp, vertical = 8.dp), color = if (selected) StudioBg else EditInk, fontSize = 11.sp)
                 }
             }
             GText("Xoay video", 12.sp, weight = FontWeight.Medium, color = EditInk)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(0 to "0°", 90 to "90°", 180 to "180°", 270 to "270°").forEach { (value, label) ->
                     val selected = rotationDegrees == value
-                    Text(label, modifier = Modifier.clip(RoundedCornerShape(7.dp)).background(if (selected) EditInk else Color(0xFFF4F4F5)).clickable { rotationDegrees = value }.padding(horizontal = 10.dp, vertical = 8.dp), color = if (selected) Color.White else EditInk, fontSize = 11.sp)
+                    Text(label, modifier = Modifier.clip(RoundedCornerShape(7.dp)).background(if (selected) StudioCyan else Color(0xFF303640)).clickable { rotationDegrees = value }.padding(horizontal = 10.dp, vertical = 8.dp), color = if (selected) StudioBg else EditInk, fontSize = 11.sp)
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -873,26 +873,26 @@ fun EditScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(-0.2f to "Tối", 0f to "Gốc", 0.2f to "Sáng").forEach { (value, label) ->
                     val selected = brightness == value
-                    Text(label, modifier = Modifier.clip(RoundedCornerShape(7.dp)).background(if (selected) EditInk else Color(0xFFF4F4F5)).clickable { brightness = value }.padding(horizontal = 10.dp, vertical = 8.dp), color = if (selected) Color.White else EditInk, fontSize = 11.sp)
+                    Text(label, modifier = Modifier.clip(RoundedCornerShape(7.dp)).background(if (selected) StudioCyan else Color(0xFF303640)).clickable { brightness = value }.padding(horizontal = 10.dp, vertical = 8.dp), color = if (selected) StudioBg else EditInk, fontSize = 11.sp)
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(0.75f to "Tương phản thấp", 1f to "Gốc", 1.35f to "Cao").forEach { (value, label) ->
                     val selected = contrast == value
-                    Text(label, modifier = Modifier.clip(RoundedCornerShape(7.dp)).background(if (selected) EditInk else Color(0xFFF4F4F5)).clickable { contrast = value }.padding(horizontal = 9.dp, vertical = 8.dp), color = if (selected) Color.White else EditInk, fontSize = 10.sp)
+                    Text(label, modifier = Modifier.clip(RoundedCornerShape(7.dp)).background(if (selected) StudioCyan else Color(0xFF303640)).clickable { contrast = value }.padding(horizontal = 9.dp, vertical = 8.dp), color = if (selected) StudioBg else EditInk, fontSize = 10.sp)
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(0f to "Trắng đen", 1f to "Màu gốc", 1.5f to "Rực màu").forEach { (value, label) ->
                     val selected = saturation == value
-                    Text(label, modifier = Modifier.clip(RoundedCornerShape(7.dp)).background(if (selected) EditInk else Color(0xFFF4F4F5)).clickable { saturation = value }.padding(horizontal = 9.dp, vertical = 8.dp), color = if (selected) Color.White else EditInk, fontSize = 10.sp)
+                    Text(label, modifier = Modifier.clip(RoundedCornerShape(7.dp)).background(if (selected) StudioCyan else Color(0xFF303640)).clickable { saturation = value }.padding(horizontal = 9.dp, vertical = 8.dp), color = if (selected) StudioBg else EditInk, fontSize = 10.sp)
                 }
             }
             GText("Âm lượng âm thanh gốc: ${originalAudioVolume}%", 12.sp, weight = FontWeight.Medium, color = EditInk)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(0 to "Tắt", 25 to "25%", 50 to "50%", 100 to "100%", 150 to "150%").forEach { (value, label) ->
                     val selected = originalAudioVolume == value
-                    Text(label, modifier = Modifier.clip(RoundedCornerShape(7.dp)).background(if (selected) EditInk else Color(0xFFF4F4F5)).clickable { originalAudioVolume = value }.padding(horizontal = 9.dp, vertical = 8.dp), color = if (selected) Color.White else EditInk, fontSize = 10.sp)
+                    Text(label, modifier = Modifier.clip(RoundedCornerShape(7.dp)).background(if (selected) StudioCyan else Color(0xFF303640)).clickable { originalAudioVolume = value }.padding(horizontal = 9.dp, vertical = 8.dp), color = if (selected) StudioBg else EditInk, fontSize = 10.sp)
                 }
             }
             GText("Các điều chỉnh được áp dụng khi xuất MP4; thay đổi hình ảnh sẽ mã hóa lại video. Âm lượng áp dụng cho tiếng gốc, không làm thay đổi mức giọng lồng tiếng.", 10.sp, color = EditMuted)
@@ -910,10 +910,10 @@ fun EditScreen(
                     Text(
                         profile,
                         modifier = Modifier.clip(RoundedCornerShape(8.dp))
-                            .background(if (selected) EditInk else Color(0xFFF4F4F5))
+                            .background(if (selected) StudioCyan else Color(0xFF303640))
                             .clickable { selectedProfile = profile }
                             .padding(horizontal = 10.dp, vertical = 8.dp),
-                        color = if (selected) Color.White else EditInk,
+                        color = if (selected) StudioBg else EditInk,
                         fontSize = 11.sp
                     )
                 }
