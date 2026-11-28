@@ -257,16 +257,18 @@ fun EditScreen(
             Modifier.fillMaxWidth().padding(top = 4.dp),
             verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            GText("MUCHI EDIT", 11.sp, weight = FontWeight.Bold, color = EditMuted)
-            GText("Biên tập video", 22.sp, weight = FontWeight.Bold, color = EditInk)
-            GText("Nhận diện • Dịch • Phụ đề • Lồng tiếng • Xuất video", 12.sp, color = EditMuted)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                GText("MUCHI Edit", 18.sp, weight = FontWeight.Bold, color = EditInk)
+                Spacer(Modifier.weight(1f))
+                OutlinedButton(onClick = onImportVideo) { Text(if (selectedVideoName == null) "＋ Video" else "Đổi video") }
+            }
         }
 
         SectionCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                GText("1. Video nguồn", 15.sp, weight = FontWeight.SemiBold, color = EditInk)
+                GText("Video", 13.sp, weight = FontWeight.SemiBold, color = EditInk)
                 Spacer(Modifier.weight(1f))
-                OutlinedButton(onClick = onImportVideo) { Text(if (selectedVideoName == null) "Chọn video" else "Đổi video") }
+                GText(selectedVideoName ?: "Chưa chọn", 11.sp, color = EditMuted, maxLines = 1)
             }
             if (selectedVideoUri != null) {
                 AndroidView(
@@ -436,7 +438,7 @@ fun EditScreen(
                     Text(if (isOcrRunning) "Đang nhận diện..." else "Quét chữ trong video")
                 }
             }
-            WorkflowRow("Dịch theo ngữ cảnh", "Dùng API AI đã lưu trong Cài đặt > API", Icons.Outlined.Language, status = "AI API")
+            WorkflowRow("Dịch theo ngữ cảnh", "Dùng API Gemini đã lưu trong Cài đặt > API", Icons.Outlined.Language, status = "AI API")
             Button(
                 onClick = {
                     if (isTranslationRunning || subtitles.isEmpty()) return@Button
@@ -450,7 +452,7 @@ fun EditScreen(
                                     cues = sourceCues,
                                     sourceLanguage = sourceLanguage,
                                     targetLanguage = targetLanguage,
-                                    apiKeys = vm.getSavedApiKeys()
+                                    geminiApiKey = vm.getSavedApiKeys()["gemini"].orEmpty()
                                 )
                             }
                         }
@@ -470,7 +472,7 @@ fun EditScreen(
             ) {
                 Text(if (isTranslationRunning) "Đang dịch phụ đề..." else "Dịch toàn bộ ${subtitles.size} đoạn")
             }
-            GText("OCR offline hỗ trợ Latin/Việt và Trung. STT hiện dùng mô hình offline tiếng Trung/Anh; mốc thời gian chia theo cửa sổ 10 giây. Dịch cần API AI đã cấu hình.", 11.sp, color = EditMuted)
+            GText("OCR offline hỗ trợ Latin/Việt và Trung. STT hiện dùng mô hình offline tiếng Trung/Anh; mốc thời gian chia theo cửa sổ 10 giây. Dịch dùng trực tiếp API Gemini đã lưu trong Cài đặt > API.", 11.sp, color = EditMuted)
         }
 
         SectionCard {
@@ -888,7 +890,7 @@ private fun SectionCard(content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
             .background(EditSurface).border(1.dp, EditBorder, RoundedCornerShape(12.dp))
-            .padding(13.dp),
+            .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
         content = content
     )
