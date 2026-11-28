@@ -764,7 +764,7 @@ fun EditScreen(
                 onClick = { exportVideoLauncher.launch("muchi-export.mp4") },
                 enabled = selectedVideoUri != null &&
                     (subtitles.any { it.displayText(useTranslation = true).isNotBlank() } ||
-                        subtitles.any { !it.voiceAudioPath.isNullOrBlank() } || overlayText.isNotBlank() || logoUri != null || blurStrength > 0f || maskEnabled || cropRatio != "original" || rotationDegrees != 0 || flipHorizontal || flipVertical || brightness != 0f || contrast != 1f || saturation != 1f) &&
+                        subtitles.any { !it.voiceAudioPath.isNullOrBlank() } || overlayText.isNotBlank() || logoUri != null || blurStrength > 0f || maskEnabled || cropRatio != "original" || rotationDegrees != 0 || flipHorizontal || flipVertical || brightness != 0f || contrast != 1f || saturation != 1f || originalAudioVolume != 100) &&
                     !isExportRunning,
                 colors = ButtonDefaults.buttonColors(containerColor = EditInk),
                 modifier = Modifier.fillMaxWidth()
