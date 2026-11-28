@@ -1,74 +1,55 @@
 package com.contentautomation.videoeditor.engine
 
-import com.contentautomation.video.AiVideoServerClient
 import com.contentautomation.videoeditor.domain.SubtitleCue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.MediaType.Companion.toMediaType
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
+import java.util.concurrent.TimeUnit
 
-/**
- * Uses the user's already-configured MuChi AI provider keys to translate subtitle
- * batches. The result is accepted only when every requested cue has a translation.
- */
-class AiSubtitleTranslator(
-    private val client: AiVideoServerClient = AiVideoServerClient()
-) {
-    suspend fun translate(
-        cues: List<SubtitleCue>,
-        sourceLanguage: String,
-        targetLanguage: String,
-        apiKeys: Map<String, String>
-    ): List<SubtitleCue> {
+/** Translate subtitles directly with the Gemini API key saved in MuChi Settings. */
+class AiSubtitleTranslator {
+    private val http = OkHttpClient.Builder().connectTimeout(30, TimeUnit.SECONDS)
+        .readTimeout(120, TimeUnit.SECONDS).callTimeout(150, TimeUnit.SECONDS).build()
+
+    suspend fun translate(cues: List<SubtitleCue>, sourceLanguage: String, targetLanguage: String, geminiApiKey: String): List<SubtitleCue> = withContext(Dispatchers.IO) {
         require(cues.isNotEmpty()) { "Chưa có phụ đề để dịch." }
-        require(apiKeys.values.any { it.isNotBlank() }) {
-            "Chưa cấu hình API AI. Hãy thêm Gemini, OpenRouter hoặc DeepSeek trong Cài đặt > API."
+        require(geminiApiKey.isNotBlank()) { "Chưa lưu API Gemini. Vào Cài đặt > API để nhập khóa Gemini." }
+        val translated = linkedMapOf<Long, String>()
+        cues.sortedBy { it.startMs }.chunked(12).forEachIndexed { batchIndex, batch ->
+            val items = JSONArray()
+            batch.forEach { items.put(JSONObject().put("id", it.id).put("text", it.sourceText)) }
+            val prompt = "Dịch phụ đề từ $sourceLanguage sang $targetLanguage. Giữ ý nghĩa, sắc thái, tên riêng và cách xưng hô. Không giải thích. Trả JSON duy nhất dạng {translations:[{id,text}]}, giữ ID và dịch đủ. Dữ liệu: $items"
+            val body = JSONObject().put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
+                .put("generationConfig", JSONObject().put("temperature", 0.2).put("responseMimeType", "application/json"))
+            val request = Request.Builder().url("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent")
+                .header("x-goog-api-key", geminiApiKey)
+                .post(body.toString().toRequestBody("application/json; charset=utf-8".toMediaType())).build()
+            val responseText = http.newCall(request).execute().use { response ->
+                val raw = response.body?.string().orEmpty()
+                if (!response.isSuccessful) {
+                    val errorText = runCatching { JSONObject(raw).optJSONObject("error")?.optString("message") }.getOrNull()
+                    throw IOException("Gemini HTTP ${response.code}: ${errorText ?: raw.take(200)}")
+                }
+                JSONObject(raw).optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")?.optJSONObject(0)?.optString("text")
+                    ?.takeIf { it.isNotBlank() } ?: throw IOException("Gemini không trả bản dịch nhóm ${batchIndex + 1}.")
+            }
+            val clean = responseText.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
+            val list = runCatching { JSONObject(clean).optJSONArray("translations") }.getOrNull()
+                ?: throw IOException("Gemini trả JSON dịch không hợp lệ ở nhóm ${batchIndex + 1}.")
+            for (i in 0 until list.length()) {
+                val row = list.optJSONObject(i) ?: continue
+                val id = row.optLong("id", Long.MIN_VALUE)
+                val text = row.optString("text").trim()
+                if (id != Long.MIN_VALUE && text.isNotBlank()) translated[id] = text
+            }
+            if (batch.any { translated[it.id].isNullOrBlank() }) throw IOException("Gemini dịch thiếu đoạn ở nhóm ${batchIndex + 1}; không áp dụng.")
         }
-
-        val translatedById = linkedMapOf<Long, String>()
-        cues.sortedBy { it.startMs }.chunked(BATCH_SIZE).forEachIndexed { batchIndex, batch ->
-            val payload = JSONArray()
-            batch.forEach { cue ->
-                payload.put(
-                    JSONObject()
-                        .put("id", cue.id)
-                        .put("text", cue.sourceText)
-                )
-            }
-            val prompt = buildString {
-                appendLine("Bạn là biên dịch viên phụ đề video chuyên nghiệp.")
-                appendLine("Dịch từ ngôn ngữ: $sourceLanguage sang: $targetLanguage.")
-                appendLine("Giữ nguyên ý nghĩa, sắc thái, tên riêng và cách xưng hô theo ngữ cảnh.")
-                appendLine("Không giải thích, không thêm lời dẫn, không bỏ dòng.")
-                appendLine("Trả về duy nhất JSON hợp lệ theo mẫu: {\"translations\":[{\"id\":1,\"text\":\"bản dịch\"}]}")
-                appendLine("Phải giữ nguyên id cho từng mục và trả đủ tất cả mục.")
-                appendLine("Dữ liệu phụ đề:")
-                append(payload.toString())
-            }
-            val response = client.sendChat(prompt, apiKeys).message
-            val jsonText = response.substringAfter('{', "").let { "{" + it.substringBeforeLast('}', "") + "}" }
-            val parsed = runCatching { JSONObject(jsonText) }
-                .getOrElse { throw IOException("AI trả dữ liệu dịch không phải JSON hợp lệ (nhóm ${batchIndex + 1}).", it) }
-            val translations = parsed.optJSONArray("translations")
-                ?: throw IOException("AI không trả danh sách bản dịch (nhóm ${batchIndex + 1}).")
-            for (index in 0 until translations.length()) {
-                val item = translations.optJSONObject(index) ?: continue
-                val id = item.optLong("id", Long.MIN_VALUE)
-                val text = item.optString("text").trim()
-                if (id != Long.MIN_VALUE && text.isNotBlank()) translatedById[id] = text
-            }
-            val missing = batch.filter { translatedById[it.id].isNullOrBlank() }
-            if (missing.isNotEmpty()) {
-                throw IOException("AI chưa dịch đủ ${missing.size} đoạn ở nhóm ${batchIndex + 1}; chưa áp dụng kết quả để tránh mất phụ đề.")
-            }
-        }
-
-        return cues.map { cue ->
-            cue.copy(translatedText = translatedById[cue.id]
-                ?: throw IOException("Thiếu bản dịch cho phụ đề #${cue.id}."))
-        }
-    }
-
-    private companion object {
-        const val BATCH_SIZE = 12
+        cues.map { cue -> cue.copy(translatedText = translated[cue.id] ?: throw IOException("Thiếu bản dịch #${cue.id}.")) }
     }
 }
