@@ -255,25 +255,7 @@ fun EditScreen(
     }
 
     ScreenColumn {
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 5.dp),
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            listOf("AI", "Phụ đề", "Lồng tiếng", "Hình ảnh", "Điều chỉnh", "Xuất").forEach { tool ->
-                val selected = activeTool == tool
-                Text(
-                    tool,
-                    modifier = Modifier.clip(RoundedCornerShape(9.dp))
-                        .background(if (selected) EditInk else Color(0xFFF4F4F5))
-                        .clickable { activeTool = tool }
-                        .padding(horizontal = 14.dp, vertical = 9.dp),
-                    color = if (selected) Color.White else EditInk,
-                    fontSize = 12.sp,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
-                )
-            }
-        }
+
         Column(
             Modifier.fillMaxWidth().padding(top = 4.dp),
             verticalArrangement = Arrangement.spacedBy(5.dp)
@@ -319,6 +301,26 @@ fun EditScreen(
                         GText("Chưa có video", 13.sp, color = EditMuted)
                     }
                 }
+            }
+        }
+
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 5.dp),
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            listOf("AI", "Phụ đề", "Lồng tiếng", "Hình ảnh", "Điều chỉnh", "Xuất").forEach { tool ->
+                val selected = activeTool == tool
+                Text(
+                    tool,
+                    modifier = Modifier.clip(RoundedCornerShape(9.dp))
+                        .background(if (selected) EditInk else Color(0xFFF4F4F5))
+                        .clickable { activeTool = tool }
+                        .padding(horizontal = 14.dp, vertical = 9.dp),
+                    color = if (selected) Color.White else EditInk,
+                    fontSize = 12.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                )
             }
         }
 
