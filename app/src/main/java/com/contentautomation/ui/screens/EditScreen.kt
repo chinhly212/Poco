@@ -3,6 +3,19 @@ package com.contentautomation.ui.screens
 import android.net.Uri
 import android.widget.MediaController
 import android.widget.VideoView
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -104,6 +117,42 @@ fun EditScreen(
     var subtitleDraft by remember { mutableStateOf("") }
     var statusMessage by remember { mutableStateOf("Chọn video để bắt đầu dự án.") }
     var activeTool by remember { mutableStateOf("AI") }
+    var playbackPositionMs by remember { mutableStateOf(0L) }
+    var videoDurationMs by remember { mutableStateOf(0L) }
+    var previewIsPlaying by remember { mutableStateOf(false) }
+    var subtitleDisplayMode by remember { mutableStateOf("Dịch VI") }
+    var selectedSubtitleId by remember { mutableStateOf<Long?>(null) }
+    val exoPlayer = remember(context) { ExoPlayer.Builder(context).build().apply {
+        repeatMode = Player.REPEAT_MODE_OFF
+    } }
+    DisposableEffect(exoPlayer) {
+        onDispose { exoPlayer.release() }
+    }
+    LaunchedEffect(selectedVideoUri, exoPlayer) {
+        previewIsPlaying = false
+        playbackPositionMs = 0L
+        videoDurationMs = 0L
+        if (selectedVideoUri != null) {
+            exoPlayer.setMediaItem(MediaItem.fromUri(selectedVideoUri))
+            exoPlayer.prepare()
+        } else {
+            exoPlayer.stop()
+            exoPlayer.clearMediaItems()
+        }
+    }
+    LaunchedEffect(exoPlayer, previewIsPlaying, selectedVideoUri) {
+        while (isActive && selectedVideoUri != null) {
+            playbackPositionMs = exoPlayer.currentPosition.coerceAtLeast(0L)
+            val duration = exoPlayer.duration
+            if (duration > 0L && duration != androidx.media3.common.C.TIME_UNSET) {
+                videoDurationMs = duration
+            }
+            if (previewIsPlaying) delay(100L) else delay(250L)
+        }
+    }
+    val activePreviewCue = subtitles.firstOrNull {
+        playbackPositionMs >= it.startMs && playbackPositionMs < it.endMs
+    }
     var cropLeft by remember { mutableStateOf(0.12f) }
     var cropTop by remember { mutableStateOf(0.25f) }
     var cropRight by remember { mutableStateOf(0.88f) }
@@ -290,21 +339,44 @@ fun EditScreen(
                 GText(selectedVideoName ?: "Chưa chọn", 11.sp, color = EditMuted)
             }
             if (selectedVideoUri != null) {
-                Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp)).background(Color.Black)) {
+                Box(
+                    Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+                        .clip(RoundedCornerShape(12.dp)).background(Color.Black)
+                ) {
                     AndroidView(
-                        modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
+                        modifier = Modifier.fillMaxSize(),
                         factory = { viewContext ->
-                            VideoView(viewContext).apply {
-                                setVideoURI(selectedVideoUri)
-                                setMediaController(MediaController(viewContext).also { it.setAnchorView(this) })
-                                setOnPreparedListener { player -> player.isLooping = false }
+                            PlayerView(viewContext).apply {
+                                player = exoPlayer
+                                useController = false
+                                resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                             }
                         },
-                        update = { view -> if (view.tag != selectedVideoUri.toString()) {
-                            view.tag = selectedVideoUri.toString()
-                            view.setVideoURI(selectedVideoUri)
-                        } }
+                        update = { it.player = exoPlayer }
                     )
+                    if (activePreviewCue != null) {
+                        val subtitleText = when (subtitleDisplayMode) {
+                            "Gốc" -> activePreviewCue.sourceText
+                            "Song ngữ" -> listOf(activePreviewCue.sourceText, activePreviewCue.translatedText)
+                                .filter { it.isNotBlank() }.joinToString("\n")
+                            else -> activePreviewCue.displayText(useTranslation = true)
+                        }
+                        if (subtitleText.isNotBlank()) {
+                            Text(
+                                subtitleText,
+                                modifier = Modifier.align(Alignment.BottomCenter)
+                                    .padding(horizontal = 16.dp, vertical = 18.dp)
+                                    .clip(RoundedCornerShape(5.dp))
+                                    .background(Color.Black.copy(alpha = 0.72f))
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                color = Color.White,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                lineHeight = 18.sp,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                            )
+                        }
+                    }
                     if (cropSelectionEnabled) {
                         CropSelectionOverlay(cropLeft, cropTop, cropRight, cropBottom) { l, t, r, b ->
                             cropLeft = l
@@ -314,11 +386,58 @@ fun EditScreen(
                         }
                     }
                 }
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(
+                        onClick = {
+                            if (previewIsPlaying) {
+                                exoPlayer.pause()
+                                previewIsPlaying = false
+                            } else {
+                                if (videoDurationMs > 0L && playbackPositionMs >= videoDurationMs) {
+                                    exoPlayer.seekTo(0L)
+                                }
+                                exoPlayer.play()
+                                previewIsPlaying = true
+                            }
+                        }
+                    ) {
+                        Icon(
+                            if (previewIsPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                            contentDescription = if (previewIsPlaying) "Tạm dừng" else "Phát",
+                            tint = StudioCyan
+                        )
+                    }
+                    Text(formatEditorTime(playbackPositionMs), color = Color.White, fontSize = 10.sp)
+                    Slider(
+                        value = playbackPositionMs.toFloat().coerceAtMost(videoDurationMs.coerceAtLeast(1L).toFloat()),
+                        onValueChange = { exoPlayer.seekTo(it.toLong()); playbackPositionMs = it.toLong() },
+                        valueRange = 0f..videoDurationMs.coerceAtLeast(1L).toFloat(),
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(formatEditorTime(videoDurationMs), color = EditMuted, fontSize = 10.sp)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("Dịch VI", "Gốc", "Song ngữ").forEach { mode ->
+                        val selected = subtitleDisplayMode == mode
+                        Text(
+                            mode,
+                            modifier = Modifier.clip(RoundedCornerShape(7.dp))
+                                .background(if (selected) StudioCyan else Color(0xFF303640))
+                                .clickable { subtitleDisplayMode = mode }
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                            color = if (selected) StudioBg else EditInk,
+                            fontSize = 10.sp
+                        )
+                    }
+                }
                 GText(selectedVideoName ?: "Video đã chọn", 11.sp, color = EditMuted)
             } else {
                 Box(
                     Modifier.fillMaxWidth().aspectRatio(16f / 9f)
-                        .clip(RoundedCornerShape(9.dp)) .background(StudioPanel),
+                        .clip(RoundedCornerShape(9.dp)).background(StudioPanel),
                     contentAlignment = Alignment.Center
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -361,11 +480,36 @@ fun EditScreen(
         }
 
         SectionCard {
-            SectionTitle("9. Timeline và lớp biên tập", Icons.Outlined.OndemandVideo)
-            TimelineTrack("Video", "Hình ảnh gốc")
-            TimelineTrack("Phụ đề", "${subtitles.size} đoạn")
+            SectionTitle("Timeline đa lớp", Icons.Outlined.OndemandVideo)
+            TimelineTrack("Video", if (videoDurationMs > 0L) formatEditorTime(videoDurationMs) else "Hình ảnh gốc")
+            TimelineTrack("Phụ đề", "${subtitles.size} đoạn • chạm để chọn")
+            if (subtitles.isNotEmpty()) {
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    subtitles.forEach { cue ->
+                        val selected = selectedSubtitleId == cue.id
+                        Column(
+                            Modifier.clip(RoundedCornerShape(7.dp))
+                                .background(if (selected) StudioCyan.copy(alpha = 0.2f) else Color(0xFF232730))
+                                .border(1.dp, if (selected) StudioCyan else EditBorder, RoundedCornerShape(7.dp))
+                                .clickable {
+                                    selectedSubtitleId = cue.id
+                                    playbackPositionMs = cue.startMs
+                                    exoPlayer.seekTo(cue.startMs)
+                                    activeTool = "Phụ đề"
+                                }
+                                .padding(horizontal = 9.dp, vertical = 7.dp)
+                        ) {
+                            Text(formatEditorTime(cue.startMs), color = if (selected) StudioCyan else EditMuted, fontSize = 9.sp)
+                            Text(cue.displayText(true), color = EditInk, fontSize = 10.sp, maxLines = 1)
+                        }
+                    }
+                }
+            }
             TimelineTrack("Lồng tiếng", "${subtitles.count { !it.voiceAudioPath.isNullOrBlank() }} tệp âm thanh")
-            TimelineTrack("Hiệu ứng hình ảnh", listOfNotNull(if (blurStrength > 0f) "Blur" else null, if (maskEnabled) "Mask" else null, if (cropRatio != "original") cropRatio else null, if (rotationDegrees != 0) "${rotationDegrees}°" else null, if (flipHorizontal) "Lật ngang" else null, if (flipVertical) "Lật dọc" else null).joinToString(" • ").ifBlank { "Mặc định" })
+            TimelineTrack("Hiệu ứng", listOfNotNull(if (blurStrength > 0f) "Blur" else null, if (maskEnabled) "Mask" else null, if (cropRatio != "original") cropRatio else null, if (rotationDegrees != 0) "${rotationDegrees}°" else null, if (flipHorizontal) "Lật ngang" else null, if (flipVertical) "Lật dọc" else null).joinToString(" • ").ifBlank { "Mặc định" })
         }
 
         Column(
@@ -597,6 +741,26 @@ fun EditScreen(
                 enabled = subtitleDraft.isNotBlank(),
                 colors = ButtonDefaults.buttonColors(containerColor = EditInk)
             ) { Text("Thêm đoạn phụ đề") }
+            val activeCueIndex = subtitles.indexOfFirst { it.id == selectedSubtitleId }
+            if (activeCueIndex >= 0) {
+                val activeCue = subtitles[activeCueIndex]
+                Divider(color = EditBorder)
+                GText("Đang chỉnh sửa • ${formatEditorTime(activeCue.startMs)}", 11.sp, color = StudioCyan, weight = FontWeight.SemiBold)
+                OutlinedTextField(
+                    value = activeCue.translatedText,
+                    onValueChange = { subtitles[activeCueIndex] = activeCue.copy(translatedText = it) },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Bản dịch đang chọn") },
+                    minLines = 2
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = {
+                        playbackPositionMs = activeCue.startMs
+                        exoPlayer.seekTo(activeCue.startMs)
+                    }) { Text("Tới đoạn") }
+                    OutlinedButton(onClick = { selectedSubtitleId = null }) { Text("Bỏ chọn") }
+                }
+            }
             if (subtitles.isEmpty()) {
                 GText("Chưa có đoạn phụ đề. Bạn có thể nhập tệp SRT hoặc thêm nội dung thủ công.", 12.sp, color = EditMuted)
             } else {
@@ -974,6 +1138,11 @@ fun EditScreen(
         GText(statusMessage, 11.sp, color = EditMuted)
         }
     }
+}
+
+private fun formatEditorTime(milliseconds: Long): String {
+    val totalSeconds = (milliseconds.coerceAtLeast(0L) / 1000L).toInt()
+    return "%02d:%02d".format(totalSeconds / 60, totalSeconds % 60)
 }
 
 private fun parseEditorTimecode(value: String): Long? {
