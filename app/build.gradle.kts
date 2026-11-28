@@ -31,8 +31,10 @@ android {
         minSdk = 26
         targetSdk = 34
         val buildNumber = providers.gradleProperty("buildNumber").orNull?.toIntOrNull() ?: 0
-        versionCode = 9 + buildNumber
-        versionName = "1.7.$buildNumber"
+        val releaseVersionCode = providers.gradleProperty("releaseVersionCode").orNull?.toIntOrNull()
+        val releaseVersionName = providers.gradleProperty("releaseVersionName").orNull
+        versionCode = releaseVersionCode ?: (9 + buildNumber)
+        versionName = releaseVersionName ?: "1.7.$buildNumber"
         multiDexEnabled = true
     }
 
