@@ -48,7 +48,6 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Movie
-import androidx.compose.material.icons.outlined.OndemandVideo
 import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -470,10 +469,10 @@ fun EditScreen(
             horizontalArrangement = Arrangement.spacedBy(7.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            listOf("AI", "Phụ đề", "Lồng tiếng", "Hình ảnh", "Điều chỉnh", "Xuất").forEach { tool ->
+            listOf("AI" to "Dịch & AI", "Phụ đề" to "Phụ đề", "Lồng tiếng" to "Lồng tiếng", "Hình ảnh" to "Hình ảnh", "Điều chỉnh" to "Điều chỉnh", "Xuất" to "Xuất").forEach { (tool, label) ->
                 val selected = activeTool == tool
                 Text(
-                    tool,
+                    label,
                     modifier = Modifier.clip(RoundedCornerShape(9.dp))
                          .background(if (selected) StudioCyan else StudioPanel)
                         .clickable { activeTool = tool }
@@ -483,39 +482,6 @@ fun EditScreen(
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
                 )
             }
-        }
-
-        SectionCard {
-            SectionTitle("Timeline đa lớp", Icons.Outlined.OndemandVideo)
-            TimelineTrack("Video", if (videoDurationMs > 0L) formatEditorTime(videoDurationMs) else "Hình ảnh gốc")
-            TimelineTrack("Phụ đề", "${subtitles.size} đoạn • chạm để chọn")
-            if (subtitles.isNotEmpty()) {
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    subtitles.forEach { cue ->
-                        val selected = selectedSubtitleId == cue.id
-                        Column(
-                            Modifier.clip(RoundedCornerShape(7.dp))
-                                .background(if (selected) StudioCyan.copy(alpha = 0.2f) else Color(0xFF232730))
-                                .border(1.dp, if (selected) StudioCyan else EditBorder, RoundedCornerShape(7.dp))
-                                .clickable {
-                                    selectedSubtitleId = cue.id
-                                    playbackPositionMs = cue.startMs
-                                    exoPlayer.seekTo(cue.startMs)
-                                    activeTool = "Phụ đề"
-                                }
-                                .padding(horizontal = 9.dp, vertical = 7.dp)
-                        ) {
-                            Text(formatEditorTime(cue.startMs), color = if (selected) StudioCyan else EditMuted, fontSize = 9.sp)
-                            Text(cue.displayText(true), color = EditInk, fontSize = 10.sp, maxLines = 1)
-                        }
-                    }
-                }
-            }
-            TimelineTrack("Lồng tiếng", "${subtitles.count { !it.voiceAudioPath.isNullOrBlank() }} tệp âm thanh")
-            TimelineTrack("Hiệu ứng", listOfNotNull(if (blurStrength > 0f) "Blur" else null, if (maskEnabled) "Mask" else null, if (cropRatio != "original") cropRatio else null, if (rotationDegrees != 0) "${rotationDegrees}°" else null, if (flipHorizontal) "Lật ngang" else null, if (flipVertical) "Lật dọc" else null).joinToString(" • ").ifBlank { "Mặc định" })
         }
 
         Column(
@@ -1248,11 +1214,3 @@ private fun WorkflowRow(title: String, detail: String, icon: androidx.compose.ui
     }
 }
 
-@Composable
-private fun TimelineTrack(name: String, detail: String) {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(7.dp)).background(Color(0xFF232730)).padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        GText(name, 11.sp, weight = FontWeight.Medium, color = Color(0xFFD1D5DB))
-        Spacer(Modifier.weight(1f))
-        GText(detail, 10.sp, color = EditMuted)
-    }
-}
