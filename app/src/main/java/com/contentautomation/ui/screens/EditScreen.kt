@@ -267,7 +267,7 @@ fun EditScreen(
         }
     }
 
-    Column(Modifier.fillMaxSize().background(StudioBg).verticalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxSize().background(StudioBg).padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
 
         Column(
             Modifier.fillMaxWidth().padding(top = 4.dp),
@@ -334,7 +334,7 @@ fun EditScreen(
         ) {
             Text("16:9", color = StudioCyan, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.weight(1f))
-            Text("▶", color = Color.White, fontSize = 15.sp)
+            Text("Chạm video để phát", color = Color(0xFFD1D5DB), fontSize = 10.sp)
             Spacer(Modifier.weight(1f))
             Text("${subtitles.size} phụ đề", color = Color(0xFFD1D5DB), fontSize = 11.sp)
         }
@@ -367,7 +367,12 @@ fun EditScreen(
             TimelineTrack("Hiệu ứng hình ảnh", listOfNotNull(if (blurStrength > 0f) "Blur" else null, if (maskEnabled) "Mask" else null, if (cropRatio != "original") cropRatio else null, if (rotationDegrees != 0) "${rotationDegrees}°" else null, if (flipHorizontal) "Lật ngang" else null, if (flipVertical) "Lật dọc" else null).joinToString(" • ").ifBlank { "Mặc định" })
         }
 
-        if (activeTool == "AI") {
+        Column(
+            Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp))
+                .background(StudioPanel).verticalScroll(rememberScrollState()).padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+                if (activeTool == "AI") {
         SectionCard {
             SectionTitle("2. Nhận diện và dịch", Icons.Outlined.Language)
             OutlinedTextField(
@@ -966,6 +971,7 @@ fun EditScreen(
         }
 
         GText(statusMessage, 11.sp, color = EditMuted)
+        }
     }
 }
 
