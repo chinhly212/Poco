@@ -30,12 +30,20 @@ class FfmpegDubbingExporter(private val context: Context) {
         maskX: Int = 30,
         maskY: Int = 30,
         maskWidth: Int = 40,
-        maskHeight: Int = 25
+        maskHeight: Int = 25,
+        cropRatio: String = "original",
+        rotationDegrees: Int = 0,
+        flipHorizontal: Boolean = false,
+        flipVertical: Boolean = false,
+        brightness: Float = 0f,
+        contrast: Float = 1f,
+        saturation: Float = 1f,
+        originalAudioVolume: Int = 100
     ): Unit = withContext(Dispatchers.IO) {
         val voiceCues = cues.filter { !it.voiceAudioPath.isNullOrBlank() }
             .sortedBy { it.startMs }
         val hasSubtitles = cues.any { it.displayText(useTranslation = true).isNotBlank() }
-        require(voiceCues.isNotEmpty() || hasSubtitles || overlayText.isNotBlank() || logoUri != null || blurStrength > 0 || maskEnabled) {
+        require(voiceCues.isNotEmpty() || hasSubtitles || overlayText.isNotBlank() || logoUri != null || blurStrength > 0 || maskEnabled || cropRatio != "original" || rotationDegrees % 360 != 0 || flipHorizontal || flipVertical || brightness != 0f || contrast != 1f || saturation != 1f) {
             "Hãy tạo phụ đề hoặc giọng lồng tiếng trước khi xuất video."
         }
 
@@ -54,7 +62,13 @@ class FfmpegDubbingExporter(private val context: Context) {
         val safeMaskY = maskY.coerceIn(0, 95)
         val safeMaskWidth = maskWidth.coerceIn(5, 100 - safeMaskX)
         val safeMaskHeight = maskHeight.coerceIn(5, 100 - safeMaskY)
-        val hasVideoEffects = safeBlur > 0 || maskEnabled
+        val safeRotation = ((rotationDegrees % 360) + 360) % 360
+        val safeBrightness = brightness.coerceIn(-1f, 1f)
+        val safeContrast = contrast.coerceIn(0.5f, 2f)
+        val safeSaturation = saturation.coerceIn(0f, 3f)
+        val safeVolume = originalAudioVolume.coerceIn(0, 200)
+        val hasTransformEffects = cropRatio != "original" || safeRotation != 0 || flipHorizontal || flipVertical || safeBrightness != 0f || safeContrast != 1f || safeSaturation != 1f
+        val hasVideoEffects = safeBlur > 0 || maskEnabled || hasTransformEffects
 
         try {
             context.contentResolver.openInputStream(videoUri)?.use { input ->
@@ -84,6 +98,19 @@ class FfmpegDubbingExporter(private val context: Context) {
                         "Outline=2,Shadow=1,Alignment=2,MarginV=32'"
                 }
                 if (safeBlur > 0) videoFilters += "boxblur=$safeBlur:2"
+                when (safeRotation) {
+                    90 -> videoFilters += "transpose=1"
+                    180 -> videoFilters += "hflip,vflip"
+                    270 -> videoFilters += "transpose=2"
+                }
+                when (cropRatio) {
+                    "16:9" -> videoFilters += "crop='min(iw,ih*16/9)':'min(ih,iw*9/16)'"
+                    "9:16" -> videoFilters += "crop='min(iw,ih*9/16)':'min(ih,iw*16/9)'"
+                    "1:1" -> videoFilters += "crop='min(iw,ih)':'min(iw,ih)'"
+                }
+                if (flipHorizontal) videoFilters += "hflip"
+                if (flipVertical) videoFilters += "vflip"
+                if (safeBrightness != 0f || safeContrast != 1f || safeSaturation != 1f) videoFilters += "eq=brightness=$safeBrightness:contrast=$safeContrast:saturation=$safeSaturation"
                 if (maskEnabled) videoFilters += "drawbox=x=iw*$safeMaskX/100:y=ih*$safeMaskY/100:w=iw*$safeMaskWidth/100:h=ih*$safeMaskHeight/100:color=black@0.88:t=fill"
                 if (hasOverlayText) {
                     val textPath = overlayTextFile.absolutePath.replace("\\\\", "\\\\\\\\").replace(":", "\\\\:").replace("'", "\\\\'")
@@ -113,7 +140,8 @@ class FfmpegDubbingExporter(private val context: Context) {
                     args += listOf("-c:v", "copy")
                 }
                 if (hasSubtitles && !burnInSubtitles) args += listOf("-map", "1:s:0", "-c:s", "mov_text")
-                args += listOf("-c:a", "copy", "-movflags", "+faststart", "-f", "mp4", outputVideo.absolutePath)
+                args += listOf("-af", "volume=${safeVolume / 100f}", "-c:a", if (safeVolume == 100) "copy" else "aac")
+                args += listOf("-movflags", "+faststart", "-f", "mp4", outputVideo.absolutePath)
                 val subtitleSession = FFmpegKit.executeWithArguments(args.toTypedArray())
                 check(ReturnCode.isSuccess(subtitleSession.returnCode)) {
                     "FFmpeg không thể xuất video phụ đề: ${subtitleSession.failStackTrace ?: subtitleSession.allLogsAsString}"
@@ -171,6 +199,25 @@ class FfmpegDubbingExporter(private val context: Context) {
                     filters += "$videoInput${effectParts.joinToString(",")}$nextEffect"
                     videoInput = nextEffect
                 }
+                val transformFilters = mutableListOf<String>()
+                when (safeRotation) {
+                    90 -> transformFilters += "transpose=1"
+                    180 -> transformFilters += "hflip,vflip"
+                    270 -> transformFilters += "transpose=2"
+                }
+                when (cropRatio) {
+                    "16:9" -> transformFilters += "crop='min(iw,ih*16/9)':'min(ih,iw*9/16)'"
+                    "9:16" -> transformFilters += "crop='min(iw,ih*9/16)':'min(ih,iw*16/9)'"
+                    "1:1" -> transformFilters += "crop='min(iw,ih)':'min(iw,ih)'"
+                }
+                if (flipHorizontal) transformFilters += "hflip"
+                if (flipVertical) transformFilters += "vflip"
+                if (safeBrightness != 0f || safeContrast != 1f || safeSaturation != 1f) transformFilters += "eq=brightness=$safeBrightness:contrast=$safeContrast:saturation=$safeSaturation"
+                if (transformFilters.isNotEmpty()) {
+                    val nextTransform = if (hasOverlayText || hasLogo) "[vtransform]" else "[vout]"
+                    filters += "$videoInput${transformFilters.joinToString(",")}$nextTransform"
+                    videoInput = nextTransform
+                }
                 if (hasOverlayText) {
                     overlayTextFile.writeText(overlayText.trim(), Charsets.UTF_8)
                     val textPath = overlayTextFile.absolutePath
@@ -195,7 +242,7 @@ class FfmpegDubbingExporter(private val context: Context) {
 
                 val dubbedInputs = voiceCues.indices.joinToString("") { "[dub$it]" }
                 if (includeOriginalAudio) {
-                    filters += "[0:a]volume=0.22[original]"
+                    filters += "[0:a]volume=${safeVolume / 100f}[original]"
                     filters += "[original]$dubbedInputs" +
                         "amix=inputs=${voiceCues.size + 1}:duration=longest:" +
                         "dropout_transition=0:normalize=0[aout]"
