@@ -38,7 +38,13 @@ class FfmpegDubbingExporter(private val context: Context) {
         brightness: Float = 0f,
         contrast: Float = 1f,
         saturation: Float = 1f,
-        originalAudioVolume: Int = 100
+        originalAudioVolume: Int = 100,
+        overlayFontSize: Int = 36,
+        overlayColor: String = "white",
+        overlayAlignment: String = "center",
+        logoWidth: Int = 180,
+        logoPosition: String = "bottom-right",
+        logoOpacity: Float = 1f
     ): Unit = withContext(Dispatchers.IO) {
         val voiceCues = cues.filter { !it.voiceAudioPath.isNullOrBlank() }
             .sortedBy { it.startMs }
@@ -67,6 +73,14 @@ class FfmpegDubbingExporter(private val context: Context) {
         val safeContrast = contrast.coerceIn(0.5f, 2f)
         val safeSaturation = saturation.coerceIn(0f, 3f)
         val safeVolume = originalAudioVolume.coerceIn(0, 200)
+        val safeTextSize = overlayFontSize.coerceIn(12, 96)
+        val safeTextColor = overlayColor.takeIf { it in setOf("white", "yellow", "red", "cyan", "black") } ?: "white"
+        val safeTextAlignment = overlayAlignment.takeIf { it in setOf("left", "center", "right") } ?: "center"
+        val safeLogoWidth = logoWidth.coerceIn(48, 640)
+        val safeLogoPosition = logoPosition.takeIf { it in setOf("top-left", "top-right", "bottom-left", "bottom-right") } ?: "bottom-right"
+        val safeLogoOpacity = logoOpacity.coerceIn(0f, 1f)
+        val logoX = if (safeLogoPosition.endsWith("left")) "24" else "W-w-24"
+        val logoY = if (safeLogoPosition.startsWith("top")) "24" else "H-h-24"
         val hasTransformEffects = cropRatio != "original" || safeRotation != 0 || flipHorizontal || flipVertical || safeBrightness != 0f || safeContrast != 1f || safeSaturation != 1f
         val hasVideoEffects = safeBlur > 0 || maskEnabled || hasTransformEffects
 
@@ -114,9 +128,10 @@ class FfmpegDubbingExporter(private val context: Context) {
                 if (maskEnabled) videoFilters += "drawbox=x=iw*$safeMaskX/100:y=ih*$safeMaskY/100:w=iw*$safeMaskWidth/100:h=ih*$safeMaskHeight/100:color=black@0.88:t=fill"
                 if (hasOverlayText) {
                     val textPath = overlayTextFile.absolutePath.replace("\\\\", "\\\\\\\\").replace(":", "\\\\:").replace("'", "\\\\'")
-                    val y = if (overlayPosition == "top") "40" else "h-th-50"
+                    val y = when (overlayPosition) { "top" -> "40"; "middle" -> "(h-th)/2"; else -> "h-th-50" }
+                    val x = when (safeTextAlignment) { "left" -> "40"; "right" -> "w-text_w-40"; else -> "(w-text_w)/2" }
                     videoFilters += "drawtext=fontfile=/system/fonts/Roboto-Regular.ttf:textfile='$textPath':" +
-                        "fontcolor=white:fontsize=36:borderw=3:bordercolor=black:x=(w-text_w)/2:y=$y"
+                        "fontcolor=$safeTextColor:fontsize=$safeTextSize:borderw=3:bordercolor=black:x=$x:y=$y"
                 }
                 if (hasLogo) {
                     val logoGraph = mutableListOf<String>()
@@ -126,8 +141,8 @@ class FfmpegDubbingExporter(private val context: Context) {
                         logoGraph += "$currentVideo$filter$nextVideo"
                         currentVideo = nextVideo
                     }
-                    logoGraph += "[$logoInputIndex:v]scale=180:-1[logo]"
-                    logoGraph += "$currentVideo[logo]overlay=W-w-24:H-h-24[vout]"
+                    logoGraph += "[$logoInputIndex:v]scale=$safeLogoWidth:-1,colorchannelmixer=aa=$safeLogoOpacity[logo]"
+                    logoGraph += "$currentVideo[logo]overlay=$logoX:$logoY[vout]"
                     args += listOf("-filter_complex", logoGraph.joinToString(";"), "-map", "[vout]")
                 } else {
                     if (videoFilters.isNotEmpty()) args += listOf("-vf", videoFilters.joinToString(","))
@@ -224,16 +239,17 @@ class FfmpegDubbingExporter(private val context: Context) {
                         .replace("\\\\", "\\\\\\\\")
                         .replace(":", "\\\\:")
                         .replace("'", "\\\\'")
-                    val y = if (overlayPosition == "top") "40" else "h-th-50"
+                    val y = when (overlayPosition) { "top" -> "40"; "middle" -> "(h-th)/2"; else -> "h-th-50" }
+                    val x = when (safeTextAlignment) { "left" -> "40"; "right" -> "w-text_w-40"; else -> "(w-text_w)/2" }
                     val textOutput = if (hasLogo) "[vtext]" else "[vout]"
                     filters += "$videoInput drawtext=fontfile=/system/fonts/Roboto-Regular.ttf:" +
-                        "textfile='$textPath':fontcolor=white:fontsize=36:borderw=3:" +
-                        "bordercolor=black:x=(w-text_w)/2:y=$y$textOutput"
+                        "textfile='$textPath':fontcolor=$safeTextColor:fontsize=$safeTextSize:borderw=3:" +
+                        "bordercolor=black:x=$x:y=$y$textOutput"
                     videoInput = textOutput
                 }
                 if (hasLogo) {
-                    filters += "[$logoInputIndex:v]scale=180:-1[logo]"
-                    filters += "$videoInput[logo]overlay=W-w-24:H-h-24[vout]"
+                    filters += "[$logoInputIndex:v]scale=$safeLogoWidth:-1,colorchannelmixer=aa=$safeLogoOpacity[logo]"
+                    filters += "$videoInput[logo]overlay=$logoX:$logoY[vout]"
                 }
                 voiceCues.forEachIndexed { index, cue ->
                     val delay = cue.startMs.coerceAtLeast(0L)
