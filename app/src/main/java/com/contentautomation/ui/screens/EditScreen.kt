@@ -304,6 +304,14 @@ fun EditScreen(
             }
         }
 
+        SectionCard {
+            SectionTitle("9. Timeline và lớp biên tập", Icons.Outlined.OndemandVideo)
+            TimelineTrack("Video", "Hình ảnh gốc")
+            TimelineTrack("Phụ đề", "${subtitles.size} đoạn")
+            TimelineTrack("Lồng tiếng", "${subtitles.count { !it.voiceAudioPath.isNullOrBlank() }} tệp âm thanh")
+            TimelineTrack("Hiệu ứng hình ảnh", listOfNotNull(if (blurStrength > 0f) "Blur" else null, if (maskEnabled) "Mask" else null, if (cropRatio != "original") cropRatio else null, if (rotationDegrees != 0) "${rotationDegrees}°" else null, if (flipHorizontal) "Lật ngang" else null, if (flipVertical) "Lật dọc" else null).joinToString(" • ").ifBlank { "Mặc định" })
+        }
+
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 5.dp),
             horizontalArrangement = Arrangement.spacedBy(7.dp),
@@ -830,14 +838,6 @@ fun EditScreen(
             GText("Các điều chỉnh được áp dụng khi xuất MP4; thay đổi hình ảnh sẽ mã hóa lại video. Âm lượng áp dụng cho tiếng gốc, không làm thay đổi mức giọng lồng tiếng.", 10.sp, color = EditMuted)
         }
 
-        }
-
-        SectionCard {
-            SectionTitle("9. Timeline và lớp biên tập", Icons.Outlined.OndemandVideo)
-            TimelineTrack("Video", "Hình ảnh gốc")
-            TimelineTrack("Phụ đề", "${subtitles.size} đoạn")
-            TimelineTrack("Lồng tiếng", "${subtitles.count { !it.voiceAudioPath.isNullOrBlank() }} tệp âm thanh")
-            TimelineTrack("Hiệu ứng hình ảnh", listOfNotNull(if (blurStrength > 0f) "Blur" else null, if (maskEnabled) "Mask" else null, if (cropRatio != "original") cropRatio else null, if (rotationDegrees != 0) "${rotationDegrees}°" else null, if (flipHorizontal) "Lật ngang" else null, if (flipVertical) "Lật dọc" else null).joinToString(" • ").ifBlank { "Mặc định" })
         }
 
         if (activeTool == "Xuất") {
