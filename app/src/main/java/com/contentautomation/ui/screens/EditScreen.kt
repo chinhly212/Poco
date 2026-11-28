@@ -6,6 +6,8 @@ import android.widget.VideoView
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -51,6 +53,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.consume
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -76,10 +82,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val EditInk = Color(0xFF18181B)
-private val EditMuted = Color(0xFF71717A)
-private val EditBorder = Color(0xFFE4E4E7)
-private val EditSurface = Color.White
+private val EditInk = Color(0xFFF3F4F6)
+private val EditMuted = Color(0xFF9CA3AF)
+private val EditBorder = Color(0xFF2A2F3A)
+private val EditSurface = Color(0xFF14161A)
+private val StudioBg = Color(0xFF0B0C0E)
+private val StudioPanel = Color(0xFF1A1D23)
+private val StudioCyan = Color(0xFF18D2D8)
 
 @Composable
 fun EditScreen(
@@ -95,6 +104,11 @@ fun EditScreen(
     var subtitleDraft by remember { mutableStateOf("") }
     var statusMessage by remember { mutableStateOf("Chọn video để bắt đầu dự án.") }
     var activeTool by remember { mutableStateOf("AI") }
+    var cropLeft by remember { mutableStateOf(0.12f) }
+    var cropTop by remember { mutableStateOf(0.25f) }
+    var cropRight by remember { mutableStateOf(0.88f) }
+    var cropBottom by remember { mutableStateOf(0.78f) }
+    var cropSelectionEnabled by remember { mutableStateOf(true) }
     val resourceMonitor = remember { AndroidDeviceResourceMonitor() }
     val resourceSnapshot = remember(context) { resourceMonitor.snapshot(context) }
     val recommendedProfile = remember(resourceSnapshot) { resourceMonitor.recommendedProfile(resourceSnapshot) }
@@ -254,7 +268,7 @@ fun EditScreen(
         }
     }
 
-    ScreenColumn {
+    Column(Modifier.fillMaxSize().background(StudioBg).verticalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
 
         Column(
             Modifier.fillMaxWidth().padding(top = 4.dp),
