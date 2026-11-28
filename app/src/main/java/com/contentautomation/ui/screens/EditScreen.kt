@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -93,6 +94,7 @@ fun EditScreen(
     var targetLanguage by remember { mutableStateOf("Tiếng Việt") }
     var subtitleDraft by remember { mutableStateOf("") }
     var statusMessage by remember { mutableStateOf("Chọn video để bắt đầu dự án.") }
+    var activeTool by remember { mutableStateOf("AI") }
     val resourceMonitor = remember { AndroidDeviceResourceMonitor() }
     val resourceSnapshot = remember(context) { resourceMonitor.snapshot(context) }
     val recommendedProfile = remember(resourceSnapshot) { resourceMonitor.recommendedProfile(resourceSnapshot) }
@@ -253,6 +255,25 @@ fun EditScreen(
     }
 
     ScreenColumn {
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 5.dp),
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            listOf("AI", "Phụ đề", "Lồng tiếng", "Hình ảnh", "Điều chỉnh", "Xuất").forEach { tool ->
+                val selected = activeTool == tool
+                Text(
+                    tool,
+                    modifier = Modifier.clip(RoundedCornerShape(9.dp))
+                        .background(if (selected) EditInk else Color(0xFFF4F4F5))
+                        .clickable { activeTool = tool }
+                        .padding(horizontal = 14.dp, vertical = 9.dp),
+                    color = if (selected) Color.White else EditInk,
+                    fontSize = 12.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                )
+            }
+        }
         Column(
             Modifier.fillMaxWidth().padding(top = 4.dp),
             verticalArrangement = Arrangement.spacedBy(5.dp)
@@ -301,6 +322,7 @@ fun EditScreen(
             }
         }
 
+        if (activeTool == "AI") {
         SectionCard {
             SectionTitle("2. Nhận diện và dịch", Icons.Outlined.Language)
             OutlinedTextField(
@@ -475,6 +497,9 @@ fun EditScreen(
             GText("OCR offline hỗ trợ Latin/Việt và Trung. STT hiện dùng mô hình offline tiếng Trung/Anh; mốc thời gian chia theo cửa sổ 10 giây. Dịch dùng trực tiếp API Gemini đã lưu trong Cài đặt > API.", 11.sp, color = EditMuted)
         }
 
+        }
+
+        if (activeTool == "Phụ đề") {
         SectionCard {
             SectionTitle("3. Phụ đề", Icons.Outlined.ClosedCaption)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -561,6 +586,9 @@ fun EditScreen(
             }
         }
 
+        }
+
+        if (activeTool == "Lồng tiếng") {
         SectionCard {
             SectionTitle("4. Lồng tiếng và âm thanh", Icons.Outlined.AudioFile)
             WorkflowRow(
@@ -608,6 +636,9 @@ fun EditScreen(
             )
         }
 
+        }
+
+        if (activeTool == "Hình ảnh") {
         SectionCard {
             SectionTitle("5. Lớp văn bản", Icons.Outlined.TextFields)
             OutlinedTextField(
@@ -722,6 +753,9 @@ fun EditScreen(
             GText("Tọa độ và kích thước tính theo phần trăm khung hình. Blur hiện áp dụng toàn khung; Mask che một vùng tùy chỉnh. Khi dùng hiệu ứng, video sẽ mã hóa lại.", 11.sp, color = EditMuted)
         }
 
+        }
+
+        if (activeTool == "Điều chỉnh") {
         SectionCard {
             SectionTitle("8. Cắt, tốc độ và chuyển cảnh", Icons.Outlined.Movie)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -794,6 +828,8 @@ fun EditScreen(
             GText("Các điều chỉnh được áp dụng khi xuất MP4; thay đổi hình ảnh sẽ mã hóa lại video. Âm lượng áp dụng cho tiếng gốc, không làm thay đổi mức giọng lồng tiếng.", 10.sp, color = EditMuted)
         }
 
+        }
+
         SectionCard {
             SectionTitle("9. Timeline và lớp biên tập", Icons.Outlined.OndemandVideo)
             TimelineTrack("Video", "Hình ảnh gốc")
@@ -802,6 +838,7 @@ fun EditScreen(
             TimelineTrack("Hiệu ứng hình ảnh", listOfNotNull(if (blurStrength > 0f) "Blur" else null, if (maskEnabled) "Mask" else null, if (cropRatio != "original") cropRatio else null, if (rotationDegrees != 0) "${rotationDegrees}°" else null, if (flipHorizontal) "Lật ngang" else null, if (flipVertical) "Lật dọc" else null).joinToString(" • ").ifBlank { "Mặc định" })
         }
 
+        if (activeTool == "Xuất") {
         SectionCard {
             SectionTitle("10. Cấu hình xử lý và xuất", Icons.Outlined.Download)
             GText("Mức sử dụng tài nguyên thiết bị", 12.sp, color = EditMuted)
@@ -870,6 +907,8 @@ fun EditScreen(
                 color = EditMuted
             )
         }
+        }
+
         GText(statusMessage, 11.sp, color = EditMuted)
     }
 }
