@@ -268,7 +268,7 @@ fun EditScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 GText("Video", 13.sp, weight = FontWeight.SemiBold, color = EditInk)
                 Spacer(Modifier.weight(1f))
-                GText(selectedVideoName ?: "Chưa chọn", 11.sp, color = EditMuted, maxLines = 1)
+                GText(selectedVideoName ?: "Chưa chọn", 11.sp, color = EditMuted)
             }
             if (selectedVideoUri != null) {
                 AndroidView(
