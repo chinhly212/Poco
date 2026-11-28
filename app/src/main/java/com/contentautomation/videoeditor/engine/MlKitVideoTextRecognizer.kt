@@ -2,6 +2,7 @@ package com.contentautomation.videoeditor.engine
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Rect
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import com.contentautomation.videoeditor.domain.ProcessingProfile
@@ -27,7 +28,11 @@ class MlKitVideoTextRecognizer : VideoTextRecognizer {
         videoUri: Uri,
         sampleIntervalMs: Long,
         profile: ProcessingProfile,
-        sourceLanguage: String
+        sourceLanguage: String,
+        cropLeft: Float = 0f,
+        cropTop: Float = 0f,
+        cropRight: Float = 1f,
+        cropBottom: Float = 1f
     ): List<OcrSegment> {
         require(sampleIntervalMs > 0L) { "Khoảng lấy mẫu phải lớn hơn 0." }
         val language = sourceLanguage.trim().lowercase()
@@ -58,7 +63,13 @@ class MlKitVideoTextRecognizer : VideoTextRecognizer {
             while (timeMs < durationMs) {
                 val original = retriever.getFrameAtTime(timeMs * 1000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
                 if (original != null) {
-                    val bitmap = downscale(original, 1280)
+                    val scaled = downscale(original, 1280)
+                    val left = (cropLeft.coerceIn(0f, 0.98f) * scaled.width).toInt()
+                    val top = (cropTop.coerceIn(0f, 0.98f) * scaled.height).toInt()
+                    val right = (cropRight.coerceIn(0.02f, 1f) * scaled.width).toInt().coerceIn(left + 1, scaled.width)
+                    val bottom = (cropBottom.coerceIn(0.02f, 1f) * scaled.height).toInt().coerceIn(top + 1, scaled.height)
+                    val isFullFrame = left == 0 && top == 0 && right == scaled.width && bottom == scaled.height
+                    val bitmap = if (isFullFrame) scaled else Bitmap.createBitmap(scaled, left, top, right - left, bottom - top)
                     try {
                         val image = InputImage.fromBitmap(bitmap, 0)
                         recognizers.forEach { recognizer ->
@@ -71,16 +82,17 @@ class MlKitVideoTextRecognizer : VideoTextRecognizer {
                                         startMs = timeMs,
                                         endMs = (timeMs + intervalMs).coerceAtMost(durationMs),
                                         text = text,
-                                        left = (bounds.left.toFloat() / bitmap.width).coerceIn(0f, 1f),
-                                        top = (bounds.top.toFloat() / bitmap.height).coerceIn(0f, 1f),
-                                        right = (bounds.right.toFloat() / bitmap.width).coerceIn(0f, 1f),
-                                        bottom = (bounds.bottom.toFloat() / bitmap.height).coerceIn(0f, 1f)
+                                        left = ((bounds.left + left).toFloat() / scaled.width).coerceIn(0f, 1f),
+                                        top = ((bounds.top + top).toFloat() / scaled.height).coerceIn(0f, 1f),
+                                        right = ((bounds.right + left).toFloat() / scaled.width).coerceIn(0f, 1f),
+                                        bottom = ((bounds.bottom + top).toFloat() / scaled.height).coerceIn(0f, 1f)
                                     )
                                 }
                             }
                         }
                     } finally {
-                        if (bitmap !== original) bitmap.recycle()
+                        if (bitmap !== scaled) bitmap.recycle()
+                        if (scaled !== original) scaled.recycle()
                         original.recycle()
                     }
                 }
