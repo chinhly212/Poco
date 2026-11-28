@@ -21,7 +21,9 @@ class FfmpegDubbingExporter(private val context: Context) {
         videoUri: Uri,
         cues: List<SubtitleCue>,
         outputUri: Uri,
-        burnInSubtitles: Boolean = false
+        burnInSubtitles: Boolean = false,
+        overlayText: String = "",
+        overlayPosition: String = "bottom"
     ): Unit = withContext(Dispatchers.IO) {
         val voiceCues = cues.filter { !it.voiceAudioPath.isNullOrBlank() }
             .sortedBy { it.startMs }
@@ -36,6 +38,8 @@ class FfmpegDubbingExporter(private val context: Context) {
         val inputVideo = File(workDir, "source-$stamp.mp4")
         val outputVideo = File(workDir, "dubbed-$stamp.mp4")
         val subtitleFile = File(workDir, "subtitles-$stamp.srt")
+        val overlayTextFile = File(workDir, "overlay-$stamp.txt")
+        val hasOverlayText = overlayText.isNotBlank()
 
         try {
             context.contentResolver.openInputStream(videoUri)?.use { input ->
@@ -43,27 +47,34 @@ class FfmpegDubbingExporter(private val context: Context) {
             } ?: error("Không đọc được video nguồn.")
 
             if (voiceCues.isEmpty()) {
-                subtitleFile.writeText(SrtCodec.format(cues, useTranslation = true), Charsets.UTF_8)
+                if (hasSubtitles) subtitleFile.writeText(SrtCodec.format(cues, useTranslation = true), Charsets.UTF_8)
+                if (hasOverlayText) overlayTextFile.writeText(overlayText.trim(), Charsets.UTF_8)
                 val args = mutableListOf("-y", "-i", inputVideo.absolutePath)
-                if (!burnInSubtitles) args += listOf("-i", subtitleFile.absolutePath)
-                if (burnInSubtitles) {
+                if (hasSubtitles && !burnInSubtitles) args += listOf("-i", subtitleFile.absolutePath)
+                val videoFilters = mutableListOf<String>()
+                if (hasSubtitles && burnInSubtitles) {
                     val escapedPath = subtitleFile.absolutePath
                         .replace("\\\\", "\\\\\\\\")
                         .replace(":", "\\\\:")
                         .replace("'", "\\\\'")
-                    args += listOf(
-                        "-vf",
-                        "subtitles=filename='$escapedPath':force_style='FontName=Arial,FontSize=22," +
-                            "PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=1," +
-                            "Outline=2,Shadow=1,Alignment=2,MarginV=32'"
-                    )
+                    videoFilters += "subtitles=filename='$escapedPath':force_style='FontName=Arial,FontSize=22," +
+                        "PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=1," +
+                        "Outline=2,Shadow=1,Alignment=2,MarginV=32'"
                 }
+                if (hasOverlayText) {
+                    val textPath = overlayTextFile.absolutePath.replace("\\\\", "\\\\\\\\").replace(":", "\\\\:").replace("'", "\\\\'")
+                    val y = if (overlayPosition == "top") "40" else "h-th-50"
+                    videoFilters += "drawtext=fontfile=/system/fonts/Roboto-Regular.ttf:textfile='$textPath':" +
+                        "fontcolor=white:fontsize=36:borderw=3:bordercolor=black:x=(w-text_w)/2:y=$y"
+                }
+                if (videoFilters.isNotEmpty()) args += listOf("-vf", videoFilters.joinToString(","))
                 args += listOf("-map", "0:v:0", "-map", "0:a?")
-                if (burnInSubtitles) {
+                if (videoFilters.isNotEmpty()) {
                     args += listOf("-c:v", "libx264", "-preset", "ultrafast", "-crf", "23", "-pix_fmt", "yuv420p")
                 } else {
-                    args += listOf("-c:v", "copy", "-map", "1:s:0", "-c:s", "mov_text")
+                    args += listOf("-c:v", "copy")
                 }
+                if (hasSubtitles && !burnInSubtitles) args += listOf("-map", "1:s:0", "-c:s", "mov_text")
                 args += listOf("-c:a", "copy", "-movflags", "+faststart", "-f", "mp4", outputVideo.absolutePath)
                 val subtitleSession = FFmpegKit.executeWithArguments(args.toTypedArray())
                 check(ReturnCode.isSuccess(subtitleSession.returnCode)) {
@@ -108,6 +119,24 @@ class FfmpegDubbingExporter(private val context: Context) {
                         "OutlineColour=&H00000000,BorderStyle=1,Outline=2,Shadow=1," +
                         "Alignment=2,MarginV=32'[vout]"
                 }
+                if (hasOverlayText) {
+                    overlayTextFile.writeText(overlayText.trim(), Charsets.UTF_8)
+                    val textPath = overlayTextFile.absolutePath
+                        .replace("\\\\", "\\\\\\\\")
+                        .replace(":", "\\\\:")
+                        .replace("'", "\\\\'")
+                    val y = if (overlayPosition == "top") "40" else "h-th-50"
+                    filters += "[0:v]drawtext=fontfile=/system/fonts/Roboto-Regular.ttf:" +
+                        "textfile='$textPath':fontcolor=white:fontsize=36:borderw=3:" +
+                        "bordercolor=black:x=(w-text_w)/2:y=$y[vtext]"
+                    if (hasSubtitles && burnInSubtitles) {
+                        val previous = filters.removeAt(filters.lastIndex - 1)
+                        filters[filters.lastIndex - 1] = previous.replace("[vout]", "[vsub]")
+                        filters[filters.lastIndex - 1] += ";[vsub]drawtext=fontfile=/system/fonts/Roboto-Regular.ttf:" +
+                            "textfile='$textPath':fontcolor=white:fontsize=36:borderw=3:" +
+                            "bordercolor=black:x=(w-text_w)/2:y=$y[vout]"
+                    }
+                }
                 voiceCues.forEachIndexed { index, cue ->
                     val delay = cue.startMs.coerceAtLeast(0L)
                     filters += "[${index + 1}:a]adelay=$delay|$delay[dub$index]"
@@ -127,11 +156,11 @@ class FfmpegDubbingExporter(private val context: Context) {
 
                 val outputArgs = mutableListOf(
                     "-filter_complex", filters.joinToString(";"),
-                    "-map", if (hasSubtitles && burnInSubtitles) "[vout]" else "0:v:0",
+                    "-map", if ((hasSubtitles && burnInSubtitles) || hasOverlayText) "[vout]" else "0:v:0",
                     "-map", "[aout]",
-                    "-c:v", if (hasSubtitles && burnInSubtitles) "libx264" else "copy"
+                    "-c:v", if ((hasSubtitles && burnInSubtitles) || hasOverlayText) "libx264" else "copy"
                 )
-                if (hasSubtitles && burnInSubtitles) {
+                if ((hasSubtitles && burnInSubtitles) || hasOverlayText) {
                     outputArgs += listOf("-preset", "ultrafast", "-crf", "23", "-pix_fmt", "yuv420p")
                 }
                 outputArgs += listOf(
@@ -174,6 +203,7 @@ class FfmpegDubbingExporter(private val context: Context) {
             inputVideo.delete()
             outputVideo.delete()
             subtitleFile.delete()
+            overlayTextFile.delete()
         }
     }
 }
