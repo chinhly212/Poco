@@ -453,34 +453,40 @@ fun EditScreen(
             }
         }
 
-        Row(
-            Modifier.fillMaxWidth().background(StudioPanel, RoundedCornerShape(10.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
+        val editorTools = listOf(
+            "AI" to "Dịch & AI",
+            "Phụ đề" to "Phụ đề",
+            "Lồng tiếng" to "Lồng tiếng",
+            "Hình ảnh" to "Hình ảnh",
+            "Điều chỉnh" to "Điều chỉnh",
+            "Xuất" to "Xuất"
+        )
+        Column(
+            Modifier.fillMaxWidth().padding(vertical = 2.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            Text("16:9", color = StudioCyan, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.weight(1f))
-            Text("Chạm video để phát", color = Color(0xFFD1D5DB), fontSize = 10.sp)
-            Spacer(Modifier.weight(1f))
-            Text("${subtitles.size} phụ đề", color = Color(0xFFD1D5DB), fontSize = 11.sp)
-        }
-
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 5.dp),
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            listOf("AI" to "Dịch & AI", "Phụ đề" to "Phụ đề", "Lồng tiếng" to "Lồng tiếng", "Hình ảnh" to "Hình ảnh", "Điều chỉnh" to "Điều chỉnh", "Xuất" to "Xuất").forEach { (tool, label) ->
-                val selected = activeTool == tool
-                Text(
-                    label,
-                    modifier = Modifier.clip(RoundedCornerShape(9.dp))
-                         .background(if (selected) StudioCyan else StudioPanel)
-                        .clickable { activeTool = tool }
-                        .padding(horizontal = 14.dp, vertical = 9.dp),
-                    color = if (selected) Color(0xFF071013) else Color(0xFFD1D5DB),
-                    fontSize = 12.sp,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
-                )
+            editorTools.chunked(3).forEach { toolRow ->
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    toolRow.forEach { (tool, label) ->
+                        val selected = activeTool == tool
+                        Text(
+                            label,
+                            modifier = Modifier.weight(1f).clip(RoundedCornerShape(8.dp))
+                                .background(if (selected) StudioCyan else StudioPanel)
+                                .clickable { activeTool = tool }
+                                .padding(horizontal = 5.dp, vertical = 9.dp),
+                            color = if (selected) Color(0xFF071013) else Color(0xFFD1D5DB),
+                            fontSize = 11.sp,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            maxLines = 1
+                        )
+                    }
+                    repeat(3 - toolRow.size) { Spacer(Modifier.weight(1f)) }
+                }
             }
         }
 
