@@ -28,7 +28,7 @@ class FfmpegDubbingExporter(private val context: Context) {
         val voiceCues = cues.filter { !it.voiceAudioPath.isNullOrBlank() }
             .sortedBy { it.startMs }
         val hasSubtitles = cues.any { it.displayText(useTranslation = true).isNotBlank() }
-        require(voiceCues.isNotEmpty() || hasSubtitles) {
+        require(voiceCues.isNotEmpty() || hasSubtitles || overlayText.isNotBlank()) {
             "Hãy tạo phụ đề hoặc giọng lồng tiếng trước khi xuất video."
         }
 
@@ -109,15 +109,18 @@ class FfmpegDubbingExporter(private val context: Context) {
 
             fun buildArguments(includeOriginalAudio: Boolean): List<String> {
                 val filters = mutableListOf<String>()
+                var videoInput = "[0:v]"
                 if (hasSubtitles && burnInSubtitles) {
                     val escapedSubtitlePath = subtitleFile.absolutePath
-                        .replace("\\", "\\\\")
-                        .replace(":", "\\:")
-                        .replace("'", "\\'")
-                    filters += "[0:v]subtitles=filename='$escapedSubtitlePath':" +
+                        .replace("\\\\", "\\\\\\\\")
+                        .replace(":", "\\\\:")
+                        .replace("'", "\\\\'")
+                    val nextLabel = if (hasOverlayText) "[vsub]" else "[vout]"
+                    filters += "$videoInput subtitles=filename='$escapedSubtitlePath':" +
                         "force_style='FontName=Arial,FontSize=22,PrimaryColour=&H00FFFFFF," +
                         "OutlineColour=&H00000000,BorderStyle=1,Outline=2,Shadow=1," +
-                        "Alignment=2,MarginV=32'[vout]"
+                        "Alignment=2,MarginV=32'$nextLabel"
+                    videoInput = nextLabel
                 }
                 if (hasOverlayText) {
                     overlayTextFile.writeText(overlayText.trim(), Charsets.UTF_8)
@@ -126,16 +129,9 @@ class FfmpegDubbingExporter(private val context: Context) {
                         .replace(":", "\\\\:")
                         .replace("'", "\\\\'")
                     val y = if (overlayPosition == "top") "40" else "h-th-50"
-                    filters += "[0:v]drawtext=fontfile=/system/fonts/Roboto-Regular.ttf:" +
+                    filters += "$videoInput drawtext=fontfile=/system/fonts/Roboto-Regular.ttf:" +
                         "textfile='$textPath':fontcolor=white:fontsize=36:borderw=3:" +
-                        "bordercolor=black:x=(w-text_w)/2:y=$y[vtext]"
-                    if (hasSubtitles && burnInSubtitles) {
-                        val previous = filters.removeAt(filters.lastIndex - 1)
-                        filters[filters.lastIndex - 1] = previous.replace("[vout]", "[vsub]")
-                        filters[filters.lastIndex - 1] += ";[vsub]drawtext=fontfile=/system/fonts/Roboto-Regular.ttf:" +
-                            "textfile='$textPath':fontcolor=white:fontsize=36:borderw=3:" +
-                            "bordercolor=black:x=(w-text_w)/2:y=$y[vout]"
-                    }
+                        "bordercolor=black:x=(w-text_w)/2:y=$y[vout]"
                 }
                 voiceCues.forEachIndexed { index, cue ->
                     val delay = cue.startMs.coerceAtLeast(0L)
