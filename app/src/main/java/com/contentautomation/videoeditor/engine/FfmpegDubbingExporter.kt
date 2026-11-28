@@ -195,7 +195,7 @@ class FfmpegDubbingExporter(private val context: Context) {
                     val effectParts = mutableListOf<String>()
                     if (safeBlur > 0) effectParts += "boxblur=$safeBlur:2"
                     if (maskEnabled) effectParts += "drawbox=x=iw*$safeMaskX/100:y=ih*$safeMaskY/100:w=iw*$safeMaskWidth/100:h=ih*$safeMaskHeight/100:color=black@0.88:t=fill"
-                    val nextEffect = if (hasOverlayText || hasLogo) "[veffect]" else "[vout]"
+                    val nextEffect = if (hasOverlayText || hasLogo || hasTransformEffects) "[veffect]" else "[vout]"
                     filters += "$videoInput${effectParts.joinToString(",")}$nextEffect"
                     videoInput = nextEffect
                 }
