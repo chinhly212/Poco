@@ -51,6 +51,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.geometry.Offset
@@ -999,25 +1000,32 @@ private fun CropSelectionOverlay(
     onChange: (Float, Float, Float, Float) -> Unit
 ) {
     var resizing by remember { mutableStateOf(false) }
+    val currentLeft by rememberUpdatedState(left)
+    val currentTop by rememberUpdatedState(top)
+    val currentRight by rememberUpdatedState(right)
+    val currentBottom by rememberUpdatedState(bottom)
+    val currentOnChange by rememberUpdatedState(onChange)
     Canvas(
         Modifier.fillMaxWidth().aspectRatio(16f / 9f)
-            .pointerInput(left, top, right, bottom) {
+            .pointerInput(Unit) {
                 detectDragGestures(
                     onDragStart = { point ->
-                        resizing = point.x >= size.width * right - 34.dp.toPx() &&
-                            point.y >= size.height * bottom - 34.dp.toPx()
+                        resizing = point.x >= size.width * currentRight - 34.dp.toPx() &&
+                            point.y >= size.height * currentBottom - 34.dp.toPx()
                     },
                     onDrag = { change, drag ->
                         val dx = drag.x / size.width
                         val dy = drag.y / size.height
                         if (resizing) {
-                            onChange(left, top, (right + dx).coerceIn(left + 0.12f, 1f), (bottom + dy).coerceIn(top + 0.12f, 1f))
+                            currentOnChange(currentLeft, currentTop,
+                                (currentRight + dx).coerceIn(currentLeft + 0.12f, 1f),
+                                (currentBottom + dy).coerceIn(currentTop + 0.12f, 1f))
                         } else {
-                            val width = right - left
-                            val height = bottom - top
-                            val nextLeft = (left + dx).coerceIn(0f, 1f - width)
-                            val nextTop = (top + dy).coerceIn(0f, 1f - height)
-                            onChange(nextLeft, nextTop, nextLeft + width, nextTop + height)
+                            val width = currentRight - currentLeft
+                            val height = currentBottom - currentTop
+                            val nextLeft = (currentLeft + dx).coerceIn(0f, 1f - width)
+                            val nextTop = (currentTop + dy).coerceIn(0f, 1f - height)
+                            currentOnChange(nextLeft, nextTop, nextLeft + width, nextTop + height)
                         }
                     }
                 )
