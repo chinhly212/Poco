@@ -8,6 +8,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -53,6 +55,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.pointerInput
@@ -965,6 +970,56 @@ private fun SectionCard(content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
+
+@Composable
+private fun CropSelectionOverlay(
+    left: Float,
+    top: Float,
+    right: Float,
+    bottom: Float,
+    onChange: (Float, Float, Float, Float) -> Unit
+) {
+    var resizing by remember { mutableStateOf(false) }
+    Canvas(
+        Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+            .pointerInput(left, top, right, bottom) {
+                detectDragGestures(
+                    onDragStart = { point ->
+                        resizing = point.x >= size.width * right - 34.dp.toPx() &&
+                            point.y >= size.height * bottom - 34.dp.toPx()
+                    },
+                    onDrag = { change, drag ->
+                        change.consume()
+                        val dx = drag.x / size.width
+                        val dy = drag.y / size.height
+                        if (resizing) {
+                            onChange(left, top, (right + dx).coerceIn(left + 0.12f, 1f), (bottom + dy).coerceIn(top + 0.12f, 1f))
+                        } else {
+                            val width = right - left
+                            val height = bottom - top
+                            val nextLeft = (left + dx).coerceIn(0f, 1f - width)
+                            val nextTop = (top + dy).coerceIn(0f, 1f - height)
+                            onChange(nextLeft, nextTop, nextLeft + width, nextTop + height)
+                        }
+                    }
+                )
+            }
+    ) {
+        val l = size.width * left
+        val t = size.height * top
+        val r = size.width * right
+        val b = size.height * bottom
+        val shade = Color.Black.copy(alpha = 0.48f)
+        drawRect(shade, size = Size(size.width, t))
+        drawRect(shade, topLeft = Offset(0f, t), size = Size(l, b - t))
+        drawRect(shade, topLeft = Offset(r, t), size = Size(size.width - r, b - t))
+        drawRect(shade, topLeft = Offset(0f, b), size = Size(size.width, size.height - b))
+        drawRect(StudioCyan, topLeft = Offset(l, t), size = Size(r - l, b - t), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
+        drawCircle(StudioCyan, radius = 7.dp.toPx(), center = Offset(r, b))
+        drawCircle(Color.White, radius = 2.5.dp.toPx(), center = Offset(r, b))
+    }
+}
+
 private fun SectionTitle(title: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         androidx.compose.material3.Icon(icon, contentDescription = null, tint = EditInk, modifier = Modifier.size(19.dp))
