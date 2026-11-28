@@ -79,7 +79,7 @@ private object MuChiRoutes {
 }
 
 @Composable
-fun AppNavHost(vm: MainViewModel) {
+fun AppNavHost(vm: MainViewModel, onCheckForUpdates: () -> Unit) {
 
     val context = LocalContext.current
     val auth = remember(context) { SupabaseAuth(context.applicationContext) }
@@ -467,6 +467,7 @@ fun AppNavHost(vm: MainViewModel) {
                             vm.deleteAccount(id)
                         },
                         onOpenApi = { navigateTo(MuChiRoutes.API) },
+                        onCheckForUpdates = onCheckForUpdates,
                         onLogout = {
                             authScope.launch {
                                 auth.signOut()
