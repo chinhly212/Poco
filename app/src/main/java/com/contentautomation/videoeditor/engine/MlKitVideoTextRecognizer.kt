@@ -27,11 +27,21 @@ class MlKitVideoTextRecognizer : VideoTextRecognizer {
         videoUri: Uri,
         sampleIntervalMs: Long,
         profile: ProcessingProfile,
+        sourceLanguage: String
+    ): List<OcrSegment> = recognize(
+        context, videoUri, sampleIntervalMs, profile, sourceLanguage, 0f, 0f, 1f, 1f
+    )
+
+    suspend fun recognize(
+        context: Context,
+        videoUri: Uri,
+        sampleIntervalMs: Long,
+        profile: ProcessingProfile,
         sourceLanguage: String,
-        cropLeft: Float = 0f,
-        cropTop: Float = 0f,
-        cropRight: Float = 1f,
-        cropBottom: Float = 1f
+        cropLeft: Float,
+        cropTop: Float,
+        cropRight: Float,
+        cropBottom: Float
     ): List<OcrSegment> {
         require(sampleIntervalMs > 0L) { "Khoảng lấy mẫu phải lớn hơn 0." }
         val language = sourceLanguage.trim().lowercase()
