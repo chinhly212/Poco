@@ -103,6 +103,7 @@ private val StudioBg = Color(0xFF0B0C0E)
 private val StudioPanel = Color(0xFF1A1D23)
 private val StudioCyan = Color(0xFF18D2D8)
 
+@OptIn(UnstableApi::class)
 @Composable
 fun EditScreen(
     vm: MainViewModel,
