@@ -25,7 +25,10 @@ class FfmpegDubbingExporter(private val context: Context) {
     ): Unit = withContext(Dispatchers.IO) {
         val voiceCues = cues.filter { !it.voiceAudioPath.isNullOrBlank() }
             .sortedBy { it.startMs }
-        require(voiceCues.isNotEmpty()) { "Chưa có âm thanh lồng tiếng để xuất." }
+        val hasSubtitles = cues.any { it.displayText(useTranslation = true).isNotBlank() }
+        require(voiceCues.isNotEmpty() || hasSubtitles) {
+            "Hãy tạo phụ đề hoặc giọng lồng tiếng trước khi xuất video."
+        }
 
         val workDir = File(context.cacheDir, "muchi-export").apply { mkdirs() }
         check(workDir.isDirectory) { "Không tạo được thư mục xuất video." }
@@ -33,12 +36,47 @@ class FfmpegDubbingExporter(private val context: Context) {
         val inputVideo = File(workDir, "source-$stamp.mp4")
         val outputVideo = File(workDir, "dubbed-$stamp.mp4")
         val subtitleFile = File(workDir, "subtitles-$stamp.srt")
-        val hasSubtitles = cues.any { it.displayText(useTranslation = true).isNotBlank() }
 
         try {
             context.contentResolver.openInputStream(videoUri)?.use { input ->
                 inputVideo.outputStream().use { output -> input.copyTo(output) }
             } ?: error("Không đọc được video nguồn.")
+
+            if (voiceCues.isEmpty()) {
+                subtitleFile.writeText(SrtCodec.format(cues, useTranslation = true), Charsets.UTF_8)
+                val args = mutableListOf("-y", "-i", inputVideo.absolutePath)
+                if (!burnInSubtitles) args += listOf("-i", subtitleFile.absolutePath)
+                if (burnInSubtitles) {
+                    val escapedPath = subtitleFile.absolutePath
+                        .replace("\\\\", "\\\\\\\\")
+                        .replace(":", "\\\\:")
+                        .replace("'", "\\\\'")
+                    args += listOf(
+                        "-vf",
+                        "subtitles=filename='$escapedPath':force_style='FontName=Arial,FontSize=22," +
+                            "PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=1," +
+                            "Outline=2,Shadow=1,Alignment=2,MarginV=32'"
+                    )
+                }
+                args += listOf("-map", "0:v:0", "-map", "0:a?")
+                if (burnInSubtitles) {
+                    args += listOf("-c:v", "libx264", "-preset", "ultrafast", "-crf", "23", "-pix_fmt", "yuv420p")
+                } else {
+                    args += listOf("-c:v", "copy", "-map", "1:s:0", "-c:s", "mov_text")
+                }
+                args += listOf("-c:a", "copy", "-movflags", "+faststart", "-f", "mp4", outputVideo.absolutePath)
+                val subtitleSession = FFmpegKit.executeWithArguments(args.toTypedArray())
+                check(ReturnCode.isSuccess(subtitleSession.returnCode)) {
+                    "FFmpeg không thể xuất video phụ đề: ${subtitleSession.failStackTrace ?: subtitleSession.allLogsAsString}"
+                }
+                check(outputVideo.isFile && outputVideo.length() > 1024L) {
+                    "Tệp video xuất ra không hợp lệ."
+                }
+                context.contentResolver.openOutputStream(outputUri, "w")?.use { output ->
+                    outputVideo.inputStream().use { input -> input.copyTo(output) }
+                } ?: error("Không thể ghi video vào vị trí đã chọn.")
+                return@withContext
+            }
 
             val audioFiles = voiceCues.mapIndexed { index, cue ->
                 val source = File(requireNotNull(cue.voiceAudioPath))
