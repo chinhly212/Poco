@@ -122,6 +122,14 @@ fun EditScreen(
     var maskY by remember { mutableStateOf("30") }
     var maskWidth by remember { mutableStateOf("40") }
     var maskHeight by remember { mutableStateOf("25") }
+    var cropRatio by remember { mutableStateOf("original") }
+    var rotationDegrees by remember { mutableStateOf(0) }
+    var flipHorizontal by remember { mutableStateOf(false) }
+    var flipVertical by remember { mutableStateOf(false) }
+    var brightness by remember { mutableStateOf(0f) }
+    var contrast by remember { mutableStateOf(1f) }
+    var saturation by remember { mutableStateOf(1f) }
+    var originalAudioVolume by remember { mutableStateOf(100) }
     val speechModelManager = remember(context) { SherpaOnnxChineseModelManager(context) }
     var hasSpeechModel by remember(context) { mutableStateOf(speechModelManager.isInstalled()) }
     val processingProfile = when (selectedProfile) {
@@ -197,7 +205,15 @@ fun EditScreen(
                             maskX = maskX.toIntOrNull() ?: 30,
                             maskY = maskY.toIntOrNull() ?: 30,
                             maskWidth = maskWidth.toIntOrNull() ?: 40,
-                            maskHeight = maskHeight.toIntOrNull() ?: 25
+                            maskHeight = maskHeight.toIntOrNull() ?: 25,
+                            cropRatio = cropRatio,
+                            rotationDegrees = rotationDegrees,
+                            flipHorizontal = flipHorizontal,
+                            flipVertical = flipVertical,
+                            brightness = brightness,
+                            contrast = contrast,
+                            saturation = saturation,
+                            originalAudioVolume = originalAudioVolume
                         )
                     }
                     result.onSuccess {
@@ -645,15 +661,66 @@ fun EditScreen(
         }
 
         SectionCard {
-            SectionTitle("8. Timeline và lớp biên tập", Icons.Outlined.OndemandVideo)
-            TimelineTrack("Video", "Hình ảnh gốc")
-            TimelineTrack("Phụ đề", "${subtitles.size} đoạn")
-            TimelineTrack("Lồng tiếng", "${subtitles.count { !it.voiceAudioPath.isNullOrBlank() }} tệp âm thanh")
-            TimelineTrack("Văn bản / Logo / Blur / Mask", (if (blurStrength > 0f) "Blur • " else "") + if (maskEnabled) "Mask" else "Lớp phủ")
+            SectionTitle("8. Khung hình, màu sắc và âm lượng", Icons.Outlined.Movie)
+            GText("Tỷ lệ khung hình", 12.sp, weight = FontWeight.Medium, color = EditInk)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("original" to "Gốc", "16:9" to "16:9", "9:16" to "9:16", "1:1" to "1:1").forEach { (value, label) ->
+                    val selected = cropRatio == value
+                    Text(label, modifier = Modifier.clip(RoundedCornerShape(7.dp)).background(if (selected) EditInk else Color(0xFFF4F4F5)).clickable { cropRatio = value }.padding(horizontal = 10.dp, vertical = 8.dp), color = if (selected) Color.White else EditInk, fontSize = 11.sp)
+                }
+            }
+            GText("Xoay video", 12.sp, weight = FontWeight.Medium, color = EditInk)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(0 to "0°", 90 to "90°", 180 to "180°", 270 to "270°").forEach { (value, label) ->
+                    val selected = rotationDegrees == value
+                    Text(label, modifier = Modifier.clip(RoundedCornerShape(7.dp)).background(if (selected) EditInk else Color(0xFFF4F4F5)).clickable { rotationDegrees = value }.padding(horizontal = 10.dp, vertical = 8.dp), color = if (selected) Color.White else EditInk, fontSize = 11.sp)
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = flipHorizontal, onCheckedChange = { flipHorizontal = it })
+                GText("Lật ngang", 11.sp, color = EditInk)
+                Checkbox(checked = flipVertical, onCheckedChange = { flipVertical = it })
+                GText("Lật dọc", 11.sp, color = EditInk)
+            }
+            GText("Điều chỉnh màu", 12.sp, weight = FontWeight.Medium, color = EditInk)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(-0.2f to "Tối", 0f to "Gốc", 0.2f to "Sáng").forEach { (value, label) ->
+                    val selected = brightness == value
+                    Text(label, modifier = Modifier.clip(RoundedCornerShape(7.dp)).background(if (selected) EditInk else Color(0xFFF4F4F5)).clickable { brightness = value }.padding(horizontal = 10.dp, vertical = 8.dp), color = if (selected) Color.White else EditInk, fontSize = 11.sp)
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(0.75f to "Tương phản thấp", 1f to "Gốc", 1.35f to "Cao").forEach { (value, label) ->
+                    val selected = contrast == value
+                    Text(label, modifier = Modifier.clip(RoundedCornerShape(7.dp)).background(if (selected) EditInk else Color(0xFFF4F4F5)).clickable { contrast = value }.padding(horizontal = 9.dp, vertical = 8.dp), color = if (selected) Color.White else EditInk, fontSize = 10.sp)
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(0f to "Trắng đen", 1f to "Màu gốc", 1.5f to "Rực màu").forEach { (value, label) ->
+                    val selected = saturation == value
+                    Text(label, modifier = Modifier.clip(RoundedCornerShape(7.dp)).background(if (selected) EditInk else Color(0xFFF4F4F5)).clickable { saturation = value }.padding(horizontal = 9.dp, vertical = 8.dp), color = if (selected) Color.White else EditInk, fontSize = 10.sp)
+                }
+            }
+            GText("Âm lượng âm thanh gốc: ${originalAudioVolume}%", 12.sp, weight = FontWeight.Medium, color = EditInk)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(0 to "Tắt", 25 to "25%", 50 to "50%", 100 to "100%", 150 to "150%").forEach { (value, label) ->
+                    val selected = originalAudioVolume == value
+                    Text(label, modifier = Modifier.clip(RoundedCornerShape(7.dp)).background(if (selected) EditInk else Color(0xFFF4F4F5)).clickable { originalAudioVolume = value }.padding(horizontal = 9.dp, vertical = 8.dp), color = if (selected) Color.White else EditInk, fontSize = 10.sp)
+                }
+            }
+            GText("Các điều chỉnh được áp dụng khi xuất MP4; thay đổi hình ảnh sẽ mã hóa lại video. Âm lượng áp dụng cho tiếng gốc, không làm thay đổi mức giọng lồng tiếng.", 10.sp, color = EditMuted)
         }
 
         SectionCard {
-            SectionTitle("9. Cấu hình xử lý và xuất", Icons.Outlined.Download)
+            SectionTitle("9. Timeline và lớp biên tập", Icons.Outlined.OndemandVideo)
+            TimelineTrack("Video", "Hình ảnh gốc")
+            TimelineTrack("Phụ đề", "${subtitles.size} đoạn")
+            TimelineTrack("Lồng tiếng", "${subtitles.count { !it.voiceAudioPath.isNullOrBlank() }} tệp âm thanh")
+            TimelineTrack("Hiệu ứng hình ảnh", listOfNotNull(if (blurStrength > 0f) "Blur" else null, if (maskEnabled) "Mask" else null, if (cropRatio != "original") cropRatio else null, if (rotationDegrees != 0) "${rotationDegrees}°" else null, if (flipHorizontal) "Lật ngang" else null, if (flipVertical) "Lật dọc" else null).joinToString(" • ").ifBlank { "Mặc định" })
+        }
+
+        SectionCard {
+            SectionTitle("10. Cấu hình xử lý và xuất", Icons.Outlined.Download)
             GText("Mức sử dụng tài nguyên thiết bị", 12.sp, color = EditMuted)
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 listOf("Tiết kiệm", "Cân bằng", "Hiệu năng").forEach { profile ->
@@ -697,7 +764,7 @@ fun EditScreen(
                 onClick = { exportVideoLauncher.launch("muchi-export.mp4") },
                 enabled = selectedVideoUri != null &&
                     (subtitles.any { it.displayText(useTranslation = true).isNotBlank() } ||
-                        subtitles.any { !it.voiceAudioPath.isNullOrBlank() } || overlayText.isNotBlank() || logoUri != null || blurStrength > 0f || maskEnabled) &&
+                        subtitles.any { !it.voiceAudioPath.isNullOrBlank() } || overlayText.isNotBlank() || logoUri != null || blurStrength > 0f || maskEnabled || cropRatio != "original" || rotationDegrees != 0 || flipHorizontal || flipVertical || brightness != 0f || contrast != 1f || saturation != 1f) &&
                     !isExportRunning,
                 colors = ButtonDefaults.buttonColors(containerColor = EditInk),
                 modifier = Modifier.fillMaxWidth()
