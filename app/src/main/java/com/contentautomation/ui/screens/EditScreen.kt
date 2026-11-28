@@ -116,6 +116,12 @@ fun EditScreen(
     var overlayText by remember { mutableStateOf("") }
     var overlayPosition by remember { mutableStateOf("bottom") }
     var logoUri by remember { mutableStateOf<Uri?>(null) }
+    var blurStrength by remember { mutableStateOf(0f) }
+    var maskEnabled by remember { mutableStateOf(false) }
+    var maskX by remember { mutableStateOf("30") }
+    var maskY by remember { mutableStateOf("30") }
+    var maskWidth by remember { mutableStateOf("40") }
+    var maskHeight by remember { mutableStateOf("25") }
     val speechModelManager = remember(context) { SherpaOnnxChineseModelManager(context) }
     var hasSpeechModel by remember(context) { mutableStateOf(speechModelManager.isInstalled()) }
     val processingProfile = when (selectedProfile) {
@@ -185,11 +191,17 @@ fun EditScreen(
                             burnInSubtitles = burnInSubtitles,
                             overlayText = overlayText,
                             overlayPosition = overlayPosition,
-                            logoUri = logoUri
+                            logoUri = logoUri,
+                            blurStrength = blurStrength.toInt(),
+                            maskEnabled = maskEnabled,
+                            maskX = maskX.toIntOrNull() ?: 30,
+                            maskY = maskY.toIntOrNull() ?: 30,
+                            maskWidth = maskWidth.toIntOrNull() ?: 40,
+                            maskHeight = maskHeight.toIntOrNull() ?: 25
                         )
                     }
                     result.onSuccess {
-                        statusMessage = if (exportCues.any { !it.voiceAudioPath.isNullOrBlank() }) "Đã xuất video MP4 có giọng lồng tiếng và lớp biên tập." else if (exportCues.any { it.displayText(useTranslation = true).isNotBlank() }) "Đã xuất video MP4 kèm phụ đề." else if (overlayText.isNotBlank() || logoUri != null) "Đã xuất video MP4 có lớp phủ." else "Đã xuất video MP4."
+                        statusMessage = if (exportCues.any { !it.voiceAudioPath.isNullOrBlank() }) "Đã xuất video MP4 có giọng lồng tiếng và lớp biên tập." else if (exportCues.any { it.displayText(useTranslation = true).isNotBlank() }) "Đã xuất video MP4 kèm phụ đề." else if (overlayText.isNotBlank() || logoUri != null || blurStrength > 0f || maskEnabled) "Đã xuất video MP4 có lớp phủ và hiệu ứng." else "Đã xuất video MP4."
                     }.onFailure {
                         statusMessage = "Xuất video thất bại: ${it.message ?: "Lỗi không xác định"}"
                     }
@@ -600,15 +612,48 @@ fun EditScreen(
         }
 
         SectionCard {
-            SectionTitle("7. Timeline và lớp biên tập", Icons.Outlined.OndemandVideo)
-            TimelineTrack("Video", "Hình ảnh gốc")
-            TimelineTrack("Phụ đề", "${subtitles.size} đoạn")
-            TimelineTrack("Lồng tiếng", "${subtitles.count { !it.voiceAudioPath.isNullOrBlank() }} tệp âm thanh")
-            TimelineTrack("Văn bản / Logo / Blur / Mask", "Các lớp phủ")
+            SectionTitle("7. Làm mờ và che vùng", Icons.Outlined.Movie)
+            GText("Làm mờ toàn khung hình", 12.sp, weight = FontWeight.Medium, color = EditInk)
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                listOf(0f to "Tắt", 4f to "Nhẹ", 10f to "Vừa", 18f to "Mạnh").forEach { (value, label) ->
+                    val selected = blurStrength == value
+                    Text(label, modifier = Modifier.clip(RoundedCornerShape(8.dp))
+                        .background(if (selected) EditInk else Color(0xFFF4F4F5))
+                        .clickable { blurStrength = value }
+                        .padding(horizontal = 11.dp, vertical = 8.dp),
+                        color = if (selected) Color.White else EditInk, fontSize = 11.sp)
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = maskEnabled, onCheckedChange = { maskEnabled = it })
+                Column(Modifier.weight(1f)) {
+                    GText("Bật vùng che hình chữ nhật", 12.sp, weight = FontWeight.Medium, color = EditInk)
+                    GText("Che thông tin nhạy cảm bằng lớp đen mờ 88%.", 10.sp, color = EditMuted)
+                }
+            }
+            if (maskEnabled) {
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    OutlinedTextField(value = maskX, onValueChange = { maskX = it.filter(Char::isDigit).take(2) }, modifier = Modifier.weight(1f), label = { Text("X (%)") }, singleLine = true)
+                    OutlinedTextField(value = maskY, onValueChange = { maskY = it.filter(Char::isDigit).take(2) }, modifier = Modifier.weight(1f), label = { Text("Y (%)") }, singleLine = true)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    OutlinedTextField(value = maskWidth, onValueChange = { maskWidth = it.filter(Char::isDigit).take(3) }, modifier = Modifier.weight(1f), label = { Text("Rộng (%)") }, singleLine = true)
+                    OutlinedTextField(value = maskHeight, onValueChange = { maskHeight = it.filter(Char::isDigit).take(3) }, modifier = Modifier.weight(1f), label = { Text("Cao (%)") }, singleLine = true)
+                }
+            }
+            GText("Tọa độ và kích thước tính theo phần trăm khung hình. Blur hiện áp dụng toàn khung; Mask che một vùng tùy chỉnh. Khi dùng hiệu ứng, video sẽ mã hóa lại.", 11.sp, color = EditMuted)
         }
 
         SectionCard {
-            SectionTitle("8. Cấu hình xử lý và xuất", Icons.Outlined.Download)
+            SectionTitle("8. Timeline và lớp biên tập", Icons.Outlined.OndemandVideo)
+            TimelineTrack("Video", "Hình ảnh gốc")
+            TimelineTrack("Phụ đề", "${subtitles.size} đoạn")
+            TimelineTrack("Lồng tiếng", "${subtitles.count { !it.voiceAudioPath.isNullOrBlank() }} tệp âm thanh")
+            TimelineTrack("Văn bản / Logo / Blur / Mask", (if (blurStrength > 0f) "Blur • " else "") + if (maskEnabled) "Mask" else "Lớp phủ")
+        }
+
+        SectionCard {
+            SectionTitle("9. Cấu hình xử lý và xuất", Icons.Outlined.Download)
             GText("Mức sử dụng tài nguyên thiết bị", 12.sp, color = EditMuted)
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 listOf("Tiết kiệm", "Cân bằng", "Hiệu năng").forEach { profile ->
@@ -652,7 +697,7 @@ fun EditScreen(
                 onClick = { exportVideoLauncher.launch("muchi-export.mp4") },
                 enabled = selectedVideoUri != null &&
                     (subtitles.any { it.displayText(useTranslation = true).isNotBlank() } ||
-                        subtitles.any { !it.voiceAudioPath.isNullOrBlank() } || overlayText.isNotBlank() || logoUri != null) &&
+                        subtitles.any { !it.voiceAudioPath.isNullOrBlank() } || overlayText.isNotBlank() || logoUri != null || blurStrength > 0f || maskEnabled) &&
                     !isExportRunning,
                 colors = ButtonDefaults.buttonColors(containerColor = EditInk),
                 modifier = Modifier.fillMaxWidth()
