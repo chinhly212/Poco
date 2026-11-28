@@ -174,7 +174,7 @@ fun EditScreen(
                         )
                     }
                     result.onSuccess {
-                        statusMessage = "Đã xuất video MP4 có giọng lồng tiếng."
+                        statusMessage = if (exportCues.any { !it.voiceAudioPath.isNullOrBlank() }) "Đã xuất video MP4 có giọng lồng tiếng và phụ đề." else "Đã xuất video MP4 kèm phụ đề."
                     }.onFailure {
                         statusMessage = "Xuất video thất bại: ${it.message ?: "Lỗi không xác định"}"
                     }
@@ -590,18 +590,25 @@ fun EditScreen(
             Button(
                 onClick = { exportVideoLauncher.launch("muchi-dubbed.mp4") },
                 enabled = selectedVideoUri != null &&
-                    subtitles.any { !it.voiceAudioPath.isNullOrBlank() } &&
+                    (subtitles.any { it.displayText(useTranslation = true).isNotBlank() } ||
+                        subtitles.any { !it.voiceAudioPath.isNullOrBlank() }) &&
                     !isExportRunning,
                 colors = ButtonDefaults.buttonColors(containerColor = EditInk),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text(if (isExportRunning) "Đang xuất video..." else "Xuất video MP4 có lồng tiếng")
+                Text(if (isExportRunning) "Đang xuất video..." else "Xuất video MP4")
             }
             GText(
-                if (burnInSubtitles) {
-                    "Bản xuất mã hóa lại hình ảnh để phụ đề đã dịch luôn hiển thị trên video; tiếng gốc được giữ ở mức 22% và trộn với giọng đọc."
+                if (subtitles.any { !it.voiceAudioPath.isNullOrBlank() }) {
+                    if (burnInSubtitles) {
+                        "Có lồng tiếng: mã hóa lại hình ảnh để đốt phụ đề; tiếng gốc giữ ở mức 22% và trộn với giọng đọc."
+                    } else {
+                        "Có lồng tiếng: giữ nguyên hình ảnh, trộn tiếng gốc ở mức 22% và nhúng phụ đề bật/tắt được."
+                    }
+                } else if (burnInSubtitles) {
+                    "Chỉ xuất phụ đề: đốt chữ trực tiếp lên hình và giữ âm thanh gốc."
                 } else {
-                    "Bản xuất giữ nguyên hình ảnh video, trộn tiếng gốc ở mức 22% với giọng đọc và nhúng phụ đề thành track có thể bật/tắt."
+                    "Chỉ xuất phụ đề: giữ nguyên hình ảnh, âm thanh gốc và nhúng track phụ đề bật/tắt được."
                 },
                 11.sp,
                 color = EditMuted
