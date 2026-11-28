@@ -115,6 +115,7 @@ fun EditScreen(
     var burnInSubtitles by remember { mutableStateOf(false) }
     var overlayText by remember { mutableStateOf("") }
     var overlayPosition by remember { mutableStateOf("bottom") }
+    var logoUri by remember { mutableStateOf<Uri?>(null) }
     val speechModelManager = remember(context) { SherpaOnnxChineseModelManager(context) }
     var hasSpeechModel by remember(context) { mutableStateOf(speechModelManager.isInstalled()) }
     val processingProfile = when (selectedProfile) {
@@ -151,6 +152,13 @@ fun EditScreen(
         }
     }
 
+    val logoPickerLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        logoUri = uri
+        statusMessage = if (uri != null) "Đã chọn ảnh logo." else "Đã hủy chọn logo."
+    }
+
     val exportVideoLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("video/mp4")
     ) { uri ->
@@ -176,11 +184,12 @@ fun EditScreen(
                             outputUri = uri,
                             burnInSubtitles = burnInSubtitles,
                             overlayText = overlayText,
-                            overlayPosition = overlayPosition
+                            overlayPosition = overlayPosition,
+                            logoUri = logoUri
                         )
                     }
                     result.onSuccess {
-                        statusMessage = if (exportCues.any { !it.voiceAudioPath.isNullOrBlank() }) "Đã xuất video MP4 có giọng lồng tiếng và lớp biên tập." else if (exportCues.any { it.displayText(useTranslation = true).isNotBlank() }) "Đã xuất video MP4 kèm phụ đề." else "Đã xuất video MP4 có lớp văn bản."
+                        statusMessage = if (exportCues.any { !it.voiceAudioPath.isNullOrBlank() }) "Đã xuất video MP4 có giọng lồng tiếng và lớp biên tập." else if (exportCues.any { it.displayText(useTranslation = true).isNotBlank() }) "Đã xuất video MP4 kèm phụ đề." else if (overlayText.isNotBlank() || logoUri != null) "Đã xuất video MP4 có lớp phủ." else "Đã xuất video MP4."
                     }.onFailure {
                         statusMessage = "Xuất video thất bại: ${it.message ?: "Lỗi không xác định"}"
                     }
@@ -577,7 +586,21 @@ fun EditScreen(
         }
 
         SectionCard {
-            SectionTitle("6. Timeline và lớp biên tập", Icons.Outlined.OndemandVideo)
+            SectionTitle("6. Logo hình ảnh", Icons.Outlined.Movie)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { logoPickerLauncher.launch(arrayOf("image/png", "image/jpeg", "image/webp", "image/*")) }) {
+                    Text(if (logoUri == null) "Chọn ảnh logo" else "Đổi ảnh logo")
+                }
+                if (logoUri != null) {
+                    Text("Đã chọn", color = EditMuted, fontSize = 11.sp)
+                    Text("Xóa", modifier = Modifier.clickable { logoUri = null }.padding(6.dp), color = EditMuted, fontSize = 11.sp)
+                }
+            }
+            GText("Logo được ghép ở góc dưới bên phải, chiều rộng tối đa 180 px và giữ tỷ lệ ảnh. Video sẽ mã hóa lại khi có logo.", 11.sp, color = EditMuted)
+        }
+
+        SectionCard {
+            SectionTitle("7. Timeline và lớp biên tập", Icons.Outlined.OndemandVideo)
             TimelineTrack("Video", "Hình ảnh gốc")
             TimelineTrack("Phụ đề", "${subtitles.size} đoạn")
             TimelineTrack("Lồng tiếng", "${subtitles.count { !it.voiceAudioPath.isNullOrBlank() }} tệp âm thanh")
@@ -585,7 +608,7 @@ fun EditScreen(
         }
 
         SectionCard {
-            SectionTitle("7. Cấu hình xử lý và xuất", Icons.Outlined.Download)
+            SectionTitle("8. Cấu hình xử lý và xuất", Icons.Outlined.Download)
             GText("Mức sử dụng tài nguyên thiết bị", 12.sp, color = EditMuted)
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 listOf("Tiết kiệm", "Cân bằng", "Hiệu năng").forEach { profile ->
@@ -629,7 +652,7 @@ fun EditScreen(
                 onClick = { exportVideoLauncher.launch("muchi-export.mp4") },
                 enabled = selectedVideoUri != null &&
                     (subtitles.any { it.displayText(useTranslation = true).isNotBlank() } ||
-                        subtitles.any { !it.voiceAudioPath.isNullOrBlank() } || overlayText.isNotBlank()) &&
+                        subtitles.any { !it.voiceAudioPath.isNullOrBlank() } || overlayText.isNotBlank() || logoUri != null) &&
                     !isExportRunning,
                 colors = ButtonDefaults.buttonColors(containerColor = EditInk),
                 modifier = Modifier.fillMaxWidth()
