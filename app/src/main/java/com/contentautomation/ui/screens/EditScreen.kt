@@ -273,9 +273,11 @@ fun EditScreen(
             verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                GText("MUCHI Edit", 18.sp, weight = FontWeight.Bold, color = EditInk)
+                GText("MUCHI Edit", 16.sp, weight = FontWeight.Bold, color = Color.White)
+                Text("AI UHD", modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(StudioCyan.copy(alpha = 0.16f)).padding(horizontal = 6.dp, vertical = 3.dp), color = StudioCyan, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
-                OutlinedButton(onClick = onImportVideo) { Text(if (selectedVideoName == null) "＋ Video" else "Đổi video") }
+                OutlinedButton(onClick = onImportVideo) { Text(if (selectedVideoName == null) "+ Video" else "Đổi video") }
+                OutlinedButton(onClick = { activeTool = "Xuất" }) { Text("Xuất") }
             }
         }
 
@@ -325,12 +327,15 @@ fun EditScreen(
             }
         }
 
-        SectionCard {
-            SectionTitle("9. Timeline và lớp biên tập", Icons.Outlined.OndemandVideo)
-            TimelineTrack("Video", "Hình ảnh gốc")
-            TimelineTrack("Phụ đề", "${subtitles.size} đoạn")
-            TimelineTrack("Lồng tiếng", "${subtitles.count { !it.voiceAudioPath.isNullOrBlank() }} tệp âm thanh")
-            TimelineTrack("Hiệu ứng hình ảnh", listOfNotNull(if (blurStrength > 0f) "Blur" else null, if (maskEnabled) "Mask" else null, if (cropRatio != "original") cropRatio else null, if (rotationDegrees != 0) "${rotationDegrees}°" else null, if (flipHorizontal) "Lật ngang" else null, if (flipVertical) "Lật dọc" else null).joinToString(" • ").ifBlank { "Mặc định" })
+        Row(
+            Modifier.fillMaxWidth().background(StudioPanel, RoundedCornerShape(10.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("16:9", color = StudioCyan, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.weight(1f))
+            Text("▶", color = Color.White, fontSize = 15.sp)
+            Spacer(Modifier.weight(1f))
+            Text("${subtitles.size} phụ đề", color = Color(0xFFD1D5DB), fontSize = 11.sp)
         }
 
         Row(
@@ -351,6 +356,14 @@ fun EditScreen(
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
                 )
             }
+        }
+
+        SectionCard {
+            SectionTitle("9. Timeline và lớp biên tập", Icons.Outlined.OndemandVideo)
+            TimelineTrack("Video", "Hình ảnh gốc")
+            TimelineTrack("Phụ đề", "${subtitles.size} đoạn")
+            TimelineTrack("Lồng tiếng", "${subtitles.count { !it.voiceAudioPath.isNullOrBlank() }} tệp âm thanh")
+            TimelineTrack("Hiệu ứng hình ảnh", listOfNotNull(if (blurStrength > 0f) "Blur" else null, if (maskEnabled) "Mask" else null, if (cropRatio != "original") cropRatio else null, if (rotationDegrees != 0) "${rotationDegrees}°" else null, if (flipHorizontal) "Lật ngang" else null, if (flipVertical) "Lật dọc" else null).joinToString(" • ").ifBlank { "Mặc định" })
         }
 
         if (activeTool == "AI") {
@@ -1027,8 +1040,8 @@ private fun CropSelectionOverlay(
 
 private fun SectionTitle(title: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        androidx.compose.material3.Icon(icon, contentDescription = null, tint = EditInk, modifier = Modifier.size(19.dp))
-        GText(title, 15.sp, weight = FontWeight.SemiBold, color = EditInk, modifier = Modifier.padding(start = 8.dp))
+        androidx.compose.material3.Icon(icon, contentDescription = null, tint = StudioCyan, modifier = Modifier.size(18.dp))
+        GText(title, 13.sp, weight = FontWeight.SemiBold, color = Color.White, modifier = Modifier.padding(start = 7.dp))
     }
 }
 
@@ -1046,8 +1059,8 @@ private fun WorkflowRow(title: String, detail: String, icon: androidx.compose.ui
 
 @Composable
 private fun TimelineTrack(name: String, detail: String) {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(7.dp)).background(Color(0xFFF4F4F5)).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        GText(name, 12.sp, weight = FontWeight.Medium, color = EditInk)
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(7.dp)).background(Color(0xFF232730)).padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        GText(name, 11.sp, weight = FontWeight.Medium, color = Color(0xFFD1D5DB))
         Spacer(Modifier.weight(1f))
         GText(detail, 10.sp, color = EditMuted)
     }
