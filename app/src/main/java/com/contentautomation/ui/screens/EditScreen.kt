@@ -321,7 +321,7 @@ fun EditScreen(
             } else {
                 Box(
                     Modifier.fillMaxWidth().aspectRatio(16f / 9f)
-                        .clip(RoundedCornerShape(9.dp)).background(Color(0xFFF4F4F5)),
+                        .clip(RoundedCornerShape(9.dp)) .background(StudioPanel),
                     contentAlignment = Alignment.Center
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -350,10 +350,10 @@ fun EditScreen(
                 Text(
                     tool,
                     modifier = Modifier.clip(RoundedCornerShape(9.dp))
-                        .background(if (selected) EditInk else Color(0xFFF4F4F5))
+                         .background(if (selected) StudioCyan else StudioPanel)
                         .clickable { activeTool = tool }
                         .padding(horizontal = 14.dp, vertical = 9.dp),
-                    color = if (selected) Color.White else EditInk,
+                    color = if (selected) Color(0xFF071013) else Color(0xFFD1D5DB),
                     fontSize = 12.sp,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
                 )
@@ -450,7 +450,22 @@ fun EditScreen(
                 Text(if (isSpeechRunning) "Đang nhận diện lời nói..." else "Nhận diện lời nói trong video")
             }
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                WorkflowRow("Nhận diện chữ trong hình (OCR)", "ML Kit chạy trực tiếp trên điện thoại", Icons.Outlined.TextFields)
+                WorkflowRow("Nhận diện chữ trong hình (OCR)", "Chỉ đọc nội dung bên trong khung chọn", Icons.Outlined.TextFields)
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        if (cropSelectionEnabled) "Vùng chọn OCR: bật" else "Vùng chọn OCR: tắt",
+                        color = StudioCyan,
+                        fontSize = 11.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedButton(onClick = { cropSelectionEnabled = !cropSelectionEnabled }) {
+                        Text(if (cropSelectionEnabled) "Toàn khung" else "Chọn vùng")
+                    }
+                    OutlinedButton(onClick = {
+                        cropLeft = 0.12f; cropTop = 0.25f; cropRight = 0.88f; cropBottom = 0.78f
+                        cropSelectionEnabled = true
+                    }) { Text("Đặt lại") }
+                }
                 Button(
                     onClick = {
                         val videoUri = selectedVideoUri
@@ -962,14 +977,12 @@ private fun parseEditorTimecode(value: String): Long? {
 private fun SectionCard(content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-            .background(EditSurface).border(1.dp, EditBorder, RoundedCornerShape(12.dp))
+            .background(StudioPanel).border(1.dp, EditBorder, RoundedCornerShape(12.dp))
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
         content = content
     )
 }
-
-@Composable
 
 @Composable
 private fun CropSelectionOverlay(
