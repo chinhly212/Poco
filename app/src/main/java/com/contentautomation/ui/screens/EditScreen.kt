@@ -148,6 +148,9 @@ fun EditScreen(
             if (duration > 0L && duration != androidx.media3.common.C.TIME_UNSET) {
                 videoDurationMs = duration
             }
+            if (exoPlayer.playbackState == Player.STATE_ENDED) {
+                previewIsPlaying = false
+            }
             if (previewIsPlaying) delay(33L) else delay(250L)
         }
     }
