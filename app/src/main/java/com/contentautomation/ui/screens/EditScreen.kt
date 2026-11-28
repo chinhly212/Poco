@@ -148,7 +148,7 @@ fun EditScreen(
             if (duration > 0L && duration != androidx.media3.common.C.TIME_UNSET) {
                 videoDurationMs = duration
             }
-            if (previewIsPlaying) delay(100L) else delay(250L)
+            if (previewIsPlaying) delay(33L) else delay(250L)
         }
     }
     val activePreviewCue = subtitles.firstOrNull {
