@@ -137,6 +137,12 @@ fun EditScreen(
     var contrast by remember { mutableStateOf(1f) }
     var saturation by remember { mutableStateOf(1f) }
     var originalAudioVolume by remember { mutableStateOf(100) }
+    var trimStartSeconds by remember { mutableStateOf("0") }
+    var trimEndSeconds by remember { mutableStateOf("0") }
+    var playbackSpeed by remember { mutableStateOf(1f) }
+    var videoFadeInMs by remember { mutableStateOf(0L) }
+    var audioFadeInMs by remember { mutableStateOf(0L) }
+    var voiceVolume by remember { mutableStateOf(100) }
     val speechModelManager = remember(context) { SherpaOnnxChineseModelManager(context) }
     var hasSpeechModel by remember(context) { mutableStateOf(speechModelManager.isInstalled()) }
     val processingProfile = when (selectedProfile) {
@@ -226,7 +232,13 @@ fun EditScreen(
                             overlayAlignment = overlayAlignment,
                             logoWidth = logoWidth,
                             logoPosition = logoPosition,
-                            logoOpacity = logoOpacity
+                            logoOpacity = logoOpacity,
+                            trimStartMs = ((trimStartSeconds.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0) * 1000).toLong(),
+                            trimEndMs = ((trimEndSeconds.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0) * 1000).toLong(),
+                            playbackSpeed = playbackSpeed,
+                            videoFadeInMs = videoFadeInMs,
+                            audioFadeInMs = audioFadeInMs,
+                            voiceVolume = voiceVolume
                         )
                     }
                     result.onSuccess {
@@ -709,7 +721,28 @@ fun EditScreen(
         }
 
         SectionCard {
-            SectionTitle("8. Khung hình, màu sắc và âm lượng", Icons.Outlined.Movie)
+            SectionTitle("8. Cắt, tốc độ và chuyển cảnh", Icons.Outlined.Movie)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(value = trimStartSeconds, onValueChange = { trimStartSeconds = it.filter { ch -> ch.isDigit() || ch == '.' } }, label = { Text("Bắt đầu (giây)") }, modifier = Modifier.weight(1f), singleLine = true)
+                OutlinedTextField(value = trimEndSeconds, onValueChange = { trimEndSeconds = it.filter { ch -> ch.isDigit() || ch == '.' } }, label = { Text("Kết thúc (0 = hết)") }, modifier = Modifier.weight(1f), singleLine = true)
+            }
+            GText("Tốc độ: " + String.format(java.util.Locale.US, "%.2fx", playbackSpeed), 12.sp, weight = FontWeight.Medium, color = EditInk)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(0.5f to "0.5×", 0.75f to "0.75×", 1f to "1×", 1.25f to "1.25×", 1.5f to "1.5×", 2f to "2×").forEach { (value, label) ->
+                    val selected = playbackSpeed == value
+                    Text(label, modifier = Modifier.clip(RoundedCornerShape(7.dp)).background(if (selected) EditInk else Color(0xFFF4F4F5)).clickable { playbackSpeed = value }.padding(horizontal = 8.dp, vertical = 7.dp), color = if (selected) Color.White else EditInk, fontSize = 10.sp)
+                }
+            }
+            GText("Mờ dần hình: " + (videoFadeInMs / 1000f) + " giây", 12.sp, weight = FontWeight.Medium, color = EditInk)
+            Slider(value = videoFadeInMs.toFloat(), onValueChange = { videoFadeInMs = it.toLong() }, valueRange = 0f..5000f)
+            GText("Mờ dần âm thanh: " + (audioFadeInMs / 1000f) + " giây", 12.sp, weight = FontWeight.Medium, color = EditInk)
+            Slider(value = audioFadeInMs.toFloat(), onValueChange = { audioFadeInMs = it.toLong() }, valueRange = 0f..5000f)
+            GText("Âm lượng giọng lồng tiếng: " + voiceVolume + "%", 12.sp, weight = FontWeight.Medium, color = EditInk)
+            Slider(value = voiceVolume.toFloat(), onValueChange = { voiceVolume = it.toInt() }, valueRange = 0f..200f)
+        }
+
+        SectionCard {
+            SectionTitle("9. Khung hình, màu sắc và âm lượng", Icons.Outlined.Movie)
             GText("Tỷ lệ khung hình", 12.sp, weight = FontWeight.Medium, color = EditInk)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf("original" to "Gốc", "16:9" to "16:9", "9:16" to "9:16", "1:1" to "1:1").forEach { (value, label) ->
