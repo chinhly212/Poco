@@ -35,6 +35,7 @@ import androidx.compose.material.icons.outlined.OndemandVideo
 import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Divider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -111,6 +112,7 @@ fun EditScreen(
     var isTranslationRunning by remember { mutableStateOf(false) }
     var isDubbingRunning by remember { mutableStateOf(false) }
     var isExportRunning by remember { mutableStateOf(false) }
+    var burnInSubtitles by remember { mutableStateOf(false) }
     val speechModelManager = remember(context) { SherpaOnnxChineseModelManager(context) }
     var hasSpeechModel by remember(context) { mutableStateOf(speechModelManager.isInstalled()) }
     val processingProfile = when (selectedProfile) {
@@ -156,11 +158,20 @@ fun EditScreen(
                 statusMessage = "Hãy chọn video nguồn trước khi xuất."
             } else if (!isExportRunning) {
                 isExportRunning = true
-                statusMessage = "Đang ghép giọng đọc và đóng gói video MP4..."
+                statusMessage = if (burnInSubtitles) {
+                    "Đang đốt phụ đề lên hình và xuất video MP4..."
+                } else {
+                    "Đang ghép giọng đọc và đóng gói video MP4..."
+                }
                 val exportCues = subtitles.toList()
                 coroutineScope.launch {
                     val result = runCatching {
-                        FfmpegDubbingExporter(context).export(videoUri, exportCues, uri)
+                        FfmpegDubbingExporter(context).export(
+                            videoUri = videoUri,
+                            cues = exportCues,
+                            outputUri = uri,
+                            burnInSubtitles = burnInSubtitles
+                        )
                     }
                     result.onSuccess {
                         statusMessage = "Đã xuất video MP4 có giọng lồng tiếng."
@@ -562,6 +573,20 @@ fun EditScreen(
                 11.sp,
                 color = EditMuted
             )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(
+                    checked = burnInSubtitles,
+                    onCheckedChange = { burnInSubtitles = it }
+                )
+                Column(Modifier.weight(1f)) {
+                    GText("Đốt phụ đề trực tiếp lên hình", 12.sp, weight = FontWeight.Medium, color = EditInk)
+                    GText(
+                        "Bật: phụ đề luôn hiển thị và video phải mã hóa lại. Tắt: giữ track phụ đề có thể bật/tắt.",
+                        10.sp,
+                        color = EditMuted
+                    )
+                }
+            }
             Button(
                 onClick = { exportVideoLauncher.launch("muchi-dubbed.mp4") },
                 enabled = selectedVideoUri != null &&
@@ -573,7 +598,11 @@ fun EditScreen(
                 Text(if (isExportRunning) "Đang xuất video..." else "Xuất video MP4 có lồng tiếng")
             }
             GText(
-                "Bản xuất giữ nguyên hình ảnh video, trộn tiếng gốc ở mức 22% với giọng đọc và nhúng phụ đề đã dịch thành track có thể bật/tắt trong trình phát. Phụ đề chưa được đốt trực tiếp lên hình ảnh.",
+                if (burnInSubtitles) {
+                    "Bản xuất mã hóa lại hình ảnh để phụ đề đã dịch luôn hiển thị trên video; tiếng gốc được giữ ở mức 22% và trộn với giọng đọc."
+                } else {
+                    "Bản xuất giữ nguyên hình ảnh video, trộn tiếng gốc ở mức 22% với giọng đọc và nhúng phụ đề thành track có thể bật/tắt."
+                },
                 11.sp,
                 color = EditMuted
             )
