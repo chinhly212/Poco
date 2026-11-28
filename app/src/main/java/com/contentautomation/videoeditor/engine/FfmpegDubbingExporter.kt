@@ -24,12 +24,18 @@ class FfmpegDubbingExporter(private val context: Context) {
         burnInSubtitles: Boolean = false,
         overlayText: String = "",
         overlayPosition: String = "bottom",
-        logoUri: Uri? = null
+        logoUri: Uri? = null,
+        blurStrength: Int = 0,
+        maskEnabled: Boolean = false,
+        maskX: Int = 30,
+        maskY: Int = 30,
+        maskWidth: Int = 40,
+        maskHeight: Int = 25
     ): Unit = withContext(Dispatchers.IO) {
         val voiceCues = cues.filter { !it.voiceAudioPath.isNullOrBlank() }
             .sortedBy { it.startMs }
         val hasSubtitles = cues.any { it.displayText(useTranslation = true).isNotBlank() }
-        require(voiceCues.isNotEmpty() || hasSubtitles || overlayText.isNotBlank() || logoUri != null) {
+        require(voiceCues.isNotEmpty() || hasSubtitles || overlayText.isNotBlank() || logoUri != null || hasVideoEffects) {
             "Hãy tạo phụ đề hoặc giọng lồng tiếng trước khi xuất video."
         }
 
@@ -43,6 +49,12 @@ class FfmpegDubbingExporter(private val context: Context) {
         val logoFile = File(workDir, "logo-$stamp")
         val hasLogo = logoUri != null
         val hasOverlayText = overlayText.isNotBlank()
+        val safeBlur = blurStrength.coerceIn(0, 20)
+        val safeMaskX = maskX.coerceIn(0, 95)
+        val safeMaskY = maskY.coerceIn(0, 95)
+        val safeMaskWidth = maskWidth.coerceIn(5, 100 - safeMaskX)
+        val safeMaskHeight = maskHeight.coerceIn(5, 100 - safeMaskY)
+        val hasVideoEffects = safeBlur > 0 || maskEnabled
 
         try {
             context.contentResolver.openInputStream(videoUri)?.use { input ->
@@ -71,6 +83,8 @@ class FfmpegDubbingExporter(private val context: Context) {
                         "PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=1," +
                         "Outline=2,Shadow=1,Alignment=2,MarginV=32'"
                 }
+                if (safeBlur > 0) videoFilters += "boxblur=$safeBlur:2"
+                if (maskEnabled) videoFilters += "drawbox=x=iw*$safeMaskX/100:y=ih*$safeMaskY/100:w=iw*$safeMaskWidth/100:h=ih*$safeMaskHeight/100:color=black@0.88:t=fill"
                 if (hasOverlayText) {
                     val textPath = overlayTextFile.absolutePath.replace("\\\\", "\\\\\\\\").replace(":", "\\\\:").replace("'", "\\\\'")
                     val y = if (overlayPosition == "top") "40" else "h-th-50"
@@ -93,7 +107,7 @@ class FfmpegDubbingExporter(private val context: Context) {
                     args += listOf("-map", "0:v:0")
                 }
                 args += listOf("-map", "0:a?")
-                if (videoFilters.isNotEmpty() || hasLogo) {
+                if (videoFilters.isNotEmpty() || hasLogo || hasVideoEffects) {
                     args += listOf("-c:v", "libx264", "-preset", "ultrafast", "-crf", "23", "-pix_fmt", "yuv420p")
                 } else {
                     args += listOf("-c:v", "copy")
@@ -142,12 +156,20 @@ class FfmpegDubbingExporter(private val context: Context) {
                         .replace("\\\\", "\\\\\\\\")
                         .replace(":", "\\\\:")
                         .replace("'", "\\\\'")
-                    val nextLabel = if (hasOverlayText || hasLogo) "[vsub]" else "[vout]"
+                    val nextLabel = if (hasOverlayText || hasLogo || hasVideoEffects) "[vsub]" else "[vout]"
                     filters += "$videoInput subtitles=filename='$escapedSubtitlePath':" +
                         "force_style='FontName=Arial,FontSize=22,PrimaryColour=&H00FFFFFF," +
                         "OutlineColour=&H00000000,BorderStyle=1,Outline=2,Shadow=1," +
                         "Alignment=2,MarginV=32'$nextLabel"
                     videoInput = nextLabel
+                }
+                if (safeBlur > 0 || maskEnabled) {
+                    val effectParts = mutableListOf<String>()
+                    if (safeBlur > 0) effectParts += "boxblur=$safeBlur:2"
+                    if (maskEnabled) effectParts += "drawbox=x=iw*$safeMaskX/100:y=ih*$safeMaskY/100:w=iw*$safeMaskWidth/100:h=ih*$safeMaskHeight/100:color=black@0.88:t=fill"
+                    val nextEffect = if (hasOverlayText || hasLogo) "[veffect]" else "[vout]"
+                    filters += "$videoInput${effectParts.joinToString(",")}$nextEffect"
+                    videoInput = nextEffect
                 }
                 if (hasOverlayText) {
                     overlayTextFile.writeText(overlayText.trim(), Charsets.UTF_8)
@@ -185,11 +207,11 @@ class FfmpegDubbingExporter(private val context: Context) {
 
                 val outputArgs = mutableListOf(
                     "-filter_complex", filters.joinToString(";"),
-                    "-map", if ((hasSubtitles && burnInSubtitles) || hasOverlayText || hasLogo) "[vout]" else "0:v:0",
+                    "-map", if ((hasSubtitles && burnInSubtitles) || hasOverlayText || hasLogo || hasVideoEffects) "[vout]" else "0:v:0",
                     "-map", "[aout]",
-                    "-c:v", if ((hasSubtitles && burnInSubtitles) || hasOverlayText) "libx264" else "copy"
+                    "-c:v", if ((hasSubtitles && burnInSubtitles) || hasOverlayText || hasLogo || hasVideoEffects) "libx264" else "copy"
                 )
-                if ((hasSubtitles && burnInSubtitles) || hasOverlayText) {
+                if ((hasSubtitles && burnInSubtitles) || hasOverlayText || hasLogo || hasVideoEffects) {
                     outputArgs += listOf("-preset", "ultrafast", "-crf", "23", "-pix_fmt", "yuv420p")
                 }
                 outputArgs += listOf(
