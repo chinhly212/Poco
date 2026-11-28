@@ -288,22 +288,31 @@ fun EditScreen(
                 GText(selectedVideoName ?: "Chưa chọn", 11.sp, color = EditMuted)
             }
             if (selectedVideoUri != null) {
-                AndroidView(
-                    modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)
-                        .clip(RoundedCornerShape(9.dp)).background(Color.Black),
-                    factory = { viewContext ->
-                        VideoView(viewContext).apply {
-                            setVideoURI(selectedVideoUri)
-                            setMediaController(MediaController(viewContext).also { it.setAnchorView(this) })
-                            setOnPreparedListener { player -> player.isLooping = false }
+                Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp)).background(Color.Black)) {
+                    AndroidView(
+                        modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
+                        factory = { viewContext ->
+                            VideoView(viewContext).apply {
+                                setVideoURI(selectedVideoUri)
+                                setMediaController(MediaController(viewContext).also { it.setAnchorView(this) })
+                                setOnPreparedListener { player -> player.isLooping = false }
+                            }
+                        },
+                        update = { view -> if (view.tag != selectedVideoUri.toString()) {
+                            view.tag = selectedVideoUri.toString()
+                            view.setVideoURI(selectedVideoUri)
+                        } }
+                    )
+                    if (cropSelectionEnabled) {
+                        CropSelectionOverlay(cropLeft, cropTop, cropRight, cropBottom) { l, t, r, b ->
+                            cropLeft = l
+                            cropTop = t
+                            cropRight = r
+                            cropBottom = b
                         }
-                    },
-                    update = { view -> if (view.tag != selectedVideoUri.toString()) {
-                        view.tag = selectedVideoUri.toString()
-                        view.setVideoURI(selectedVideoUri)
-                    } }
-                )
-                GText(selectedVideoName ?: "Video đã chọn", 12.sp, color = EditMuted)
+                    }
+                }
+                GText(selectedVideoName ?: "Video đã chọn", 11.sp, color = EditMuted)
             } else {
                 Box(
                     Modifier.fillMaxWidth().aspectRatio(16f / 9f)
@@ -451,7 +460,11 @@ fun EditScreen(
                                         videoUri = videoUri,
                                         sampleIntervalMs = 1500L,
                                         profile = processingProfile,
-                                        sourceLanguage = sourceLanguage
+                                        sourceLanguage = sourceLanguage,
+                                        cropLeft = if (cropSelectionEnabled) cropLeft else 0f,
+                                        cropTop = if (cropSelectionEnabled) cropTop else 0f,
+                                        cropRight = if (cropSelectionEnabled) cropRight else 1f,
+                                        cropBottom = if (cropSelectionEnabled) cropBottom else 1f
                                     )
                                 }
                             }
