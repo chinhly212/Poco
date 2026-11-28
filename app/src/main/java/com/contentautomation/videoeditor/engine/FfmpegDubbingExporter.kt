@@ -23,7 +23,8 @@ class FfmpegDubbingExporter(private val context: Context) {
         outputUri: Uri,
         burnInSubtitles: Boolean = false,
         overlayText: String = "",
-        overlayPosition: String = "bottom"
+        overlayPosition: String = "bottom",
+        logoUri: Uri? = null
     ): Unit = withContext(Dispatchers.IO) {
         val voiceCues = cues.filter { !it.voiceAudioPath.isNullOrBlank() }
             .sortedBy { it.startMs }
@@ -39,6 +40,8 @@ class FfmpegDubbingExporter(private val context: Context) {
         val outputVideo = File(workDir, "dubbed-$stamp.mp4")
         val subtitleFile = File(workDir, "subtitles-$stamp.srt")
         val overlayTextFile = File(workDir, "overlay-$stamp.txt")
+        val logoFile = File(workDir, "logo-$stamp")
+        val hasLogo = logoUri != null
         val hasOverlayText = overlayText.isNotBlank()
 
         try {
@@ -46,11 +49,18 @@ class FfmpegDubbingExporter(private val context: Context) {
                 inputVideo.outputStream().use { output -> input.copyTo(output) }
             } ?: error("Không đọc được video nguồn.")
 
-            if (voiceCues.isEmpty()) {
+            if (hasLogo) {
+                context.contentResolver.openInputStream(requireNotNull(logoUri))?.use { input -> logoFile.outputStream().use { output -> input.copyTo(output) } } ?: error("Không đọc được ảnh logo.")
+                check(logoFile.length() > 0L) { "Ảnh logo không hợp lệ." }
+            }
+
+            if (voiceCues.isEmpty())
                 if (hasSubtitles) subtitleFile.writeText(SrtCodec.format(cues, useTranslation = true), Charsets.UTF_8)
                 if (hasOverlayText) overlayTextFile.writeText(overlayText.trim(), Charsets.UTF_8)
                 val args = mutableListOf("-y", "-i", inputVideo.absolutePath)
                 if (hasSubtitles && !burnInSubtitles) args += listOf("-i", subtitleFile.absolutePath)
+                val logoInputIndex = if (hasSubtitles && !burnInSubtitles) 2 else 1
+                if (hasLogo) args += listOf("-i", logoFile.absolutePath)
                 val videoFilters = mutableListOf<String>()
                 if (hasSubtitles && burnInSubtitles) {
                     val escapedPath = subtitleFile.absolutePath
@@ -67,9 +77,23 @@ class FfmpegDubbingExporter(private val context: Context) {
                     videoFilters += "drawtext=fontfile=/system/fonts/Roboto-Regular.ttf:textfile='$textPath':" +
                         "fontcolor=white:fontsize=36:borderw=3:bordercolor=black:x=(w-text_w)/2:y=$y"
                 }
-                if (videoFilters.isNotEmpty()) args += listOf("-vf", videoFilters.joinToString(","))
-                args += listOf("-map", "0:v:0", "-map", "0:a?")
-                if (videoFilters.isNotEmpty()) {
+                if (hasLogo) {
+                    val logoGraph = mutableListOf<String>()
+                    var currentVideo = "[0:v]"
+                    videoFilters.forEachIndexed { index, filter ->
+                        val nextVideo = "[vf$index]"
+                        logoGraph += "$currentVideo$filter$nextVideo"
+                        currentVideo = nextVideo
+                    }
+                    logoGraph += "[$logoInputIndex:v]scale=180:-1[logo]"
+                    logoGraph += "$currentVideo[logo]overlay=W-w-24:H-h-24[vout]"
+                    args += listOf("-filter_complex", logoGraph.joinToString(";"), "-map", "[vout]")
+                } else {
+                    if (videoFilters.isNotEmpty()) args += listOf("-vf", videoFilters.joinToString(","))
+                    args += listOf("-map", "0:v:0")
+                }
+                args += listOf("-map", "0:a?")
+                if (videoFilters.isNotEmpty() || hasLogo) {
                     args += listOf("-c:v", "libx264", "-preset", "ultrafast", "-crf", "23", "-pix_fmt", "yuv420p")
                 } else {
                     args += listOf("-c:v", "copy")
@@ -107,6 +131,9 @@ class FfmpegDubbingExporter(private val context: Context) {
                 subtitleFile.writeText(SrtCodec.format(cues, useTranslation = true), Charsets.UTF_8)
             }
 
+            val logoInputIndex = 1 + audioFiles.size + if (hasSubtitles && !burnInSubtitles) 1 else 0
+            if (hasLogo) baseArgs += listOf("-i", logoFile.absolutePath)
+
             fun buildArguments(includeOriginalAudio: Boolean): List<String> {
                 val filters = mutableListOf<String>()
                 var videoInput = "[0:v]"
@@ -129,9 +156,15 @@ class FfmpegDubbingExporter(private val context: Context) {
                         .replace(":", "\\\\:")
                         .replace("'", "\\\\'")
                     val y = if (overlayPosition == "top") "40" else "h-th-50"
+                    val textOutput = if (hasLogo) "[vtext]" else "[vout]"
                     filters += "$videoInput drawtext=fontfile=/system/fonts/Roboto-Regular.ttf:" +
                         "textfile='$textPath':fontcolor=white:fontsize=36:borderw=3:" +
-                        "bordercolor=black:x=(w-text_w)/2:y=$y[vout]"
+                        "bordercolor=black:x=(w-text_w)/2:y=$y$textOutput"
+                    videoInput = textOutput
+                }
+                if (hasLogo) {
+                    filters += "[$logoInputIndex:v]scale=180:-1[logo]"
+                    filters += "$videoInput[logo]overlay=W-w-24:H-h-24[vout]"
                 }
                 voiceCues.forEachIndexed { index, cue ->
                     val delay = cue.startMs.coerceAtLeast(0L)
@@ -152,7 +185,7 @@ class FfmpegDubbingExporter(private val context: Context) {
 
                 val outputArgs = mutableListOf(
                     "-filter_complex", filters.joinToString(";"),
-                    "-map", if ((hasSubtitles && burnInSubtitles) || hasOverlayText) "[vout]" else "0:v:0",
+                    "-map", if ((hasSubtitles && burnInSubtitles) || hasOverlayText || hasLogo) "[vout]" else "0:v:0",
                     "-map", "[aout]",
                     "-c:v", if ((hasSubtitles && burnInSubtitles) || hasOverlayText) "libx264" else "copy"
                 )
@@ -200,6 +233,7 @@ class FfmpegDubbingExporter(private val context: Context) {
             outputVideo.delete()
             subtitleFile.delete()
             overlayTextFile.delete()
+            logoFile.delete()
         }
     }
 }
