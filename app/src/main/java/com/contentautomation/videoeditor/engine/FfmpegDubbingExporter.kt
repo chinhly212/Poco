@@ -43,7 +43,7 @@ class FfmpegDubbingExporter(private val context: Context) {
         val voiceCues = cues.filter { !it.voiceAudioPath.isNullOrBlank() }
             .sortedBy { it.startMs }
         val hasSubtitles = cues.any { it.displayText(useTranslation = true).isNotBlank() }
-        require(voiceCues.isNotEmpty() || hasSubtitles || overlayText.isNotBlank() || logoUri != null || blurStrength > 0 || maskEnabled || cropRatio != "original" || rotationDegrees % 360 != 0 || flipHorizontal || flipVertical || brightness != 0f || contrast != 1f || saturation != 1f) {
+        require(voiceCues.isNotEmpty() || hasSubtitles || overlayText.isNotBlank() || logoUri != null || blurStrength > 0 || maskEnabled || cropRatio != "original" || rotationDegrees % 360 != 0 || flipHorizontal || flipVertical || brightness != 0f || contrast != 1f || saturation != 1f || originalAudioVolume != 100) {
             "Hãy tạo phụ đề hoặc giọng lồng tiếng trước khi xuất video."
         }
 
