@@ -115,7 +115,13 @@ fun EditScreen(
     var burnInSubtitles by remember { mutableStateOf(false) }
     var overlayText by remember { mutableStateOf("") }
     var overlayPosition by remember { mutableStateOf("bottom") }
+    var overlayFontSize by remember { mutableStateOf(36) }
+    var overlayColor by remember { mutableStateOf("white") }
+    var overlayAlignment by remember { mutableStateOf("center") }
     var logoUri by remember { mutableStateOf<Uri?>(null) }
+    var logoWidth by remember { mutableStateOf(180) }
+    var logoPosition by remember { mutableStateOf("bottom-right") }
+    var logoOpacity by remember { mutableStateOf(1f) }
     var blurStrength by remember { mutableStateOf(0f) }
     var maskEnabled by remember { mutableStateOf(false) }
     var maskX by remember { mutableStateOf("30") }
@@ -213,7 +219,13 @@ fun EditScreen(
                             brightness = brightness,
                             contrast = contrast,
                             saturation = saturation,
-                            originalAudioVolume = originalAudioVolume
+                            originalAudioVolume = originalAudioVolume,
+                            overlayFontSize = overlayFontSize,
+                            overlayColor = overlayColor,
+                            overlayAlignment = overlayAlignment,
+                            logoWidth = logoWidth,
+                            logoPosition = logoPosition,
+                            logoOpacity = logoOpacity
                         )
                     }
                     result.onSuccess {
@@ -593,7 +605,7 @@ fun EditScreen(
                 maxLines = 4
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("top" to "Phía trên", "bottom" to "Phía dưới").forEach { (position, label) ->
+                listOf("top" to "Trên", "middle" to "Giữa", "bottom" to "Dưới").forEach { (position, label) ->
                     val selected = overlayPosition == position
                     Text(
                         label,
@@ -606,11 +618,28 @@ fun EditScreen(
                     )
                 }
             }
-            GText(
-                "Chữ được render trực tiếp vào hình khi xuất MP4, dùng font Roboto hệ thống, màu trắng có viền đen.",
-                11.sp,
-                color = EditMuted
-            )
+            GText("Cỡ chữ", 12.sp, weight = FontWeight.Medium, color = EditInk)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(20 to "Nhỏ", 36 to "Vừa", 56 to "Lớn", 76 to "Rất lớn").forEach { (value, label) ->
+                    val selected = overlayFontSize == value
+                    Text(label, modifier = Modifier.clip(RoundedCornerShape(7.dp)).background(if (selected) EditInk else Color(0xFFF4F4F5)).clickable { overlayFontSize = value }.padding(horizontal = 9.dp, vertical = 7.dp), color = if (selected) Color.White else EditInk, fontSize = 10.sp)
+                }
+            }
+            GText("Màu chữ", 12.sp, weight = FontWeight.Medium, color = EditInk)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("white" to "Trắng", "yellow" to "Vàng", "red" to "Đỏ", "cyan" to "Xanh", "black" to "Đen").forEach { (value, label) ->
+                    val selected = overlayColor == value
+                    Text(label, modifier = Modifier.clip(RoundedCornerShape(7.dp)).background(if (selected) EditInk else Color(0xFFF4F4F5)).clickable { overlayColor = value }.padding(horizontal = 9.dp, vertical = 7.dp), color = if (selected) Color.White else EditInk, fontSize = 10.sp)
+                }
+            }
+            GText("Căn chữ", 12.sp, weight = FontWeight.Medium, color = EditInk)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("left" to "Trái", "center" to "Giữa", "right" to "Phải").forEach { (value, label) ->
+                    val selected = overlayAlignment == value
+                    Text(label, modifier = Modifier.clip(RoundedCornerShape(7.dp)).background(if (selected) EditInk else Color(0xFFF4F4F5)).clickable { overlayAlignment = value }.padding(horizontal = 10.dp, vertical = 7.dp), color = if (selected) Color.White else EditInk, fontSize = 10.sp)
+                }
+            }
+            GText("Chữ được render trực tiếp vào hình khi xuất MP4, có thể tùy chỉnh cỡ, màu, vị trí và căn lề.", 11.sp, color = EditMuted)
         }
 
         SectionCard {
@@ -624,7 +653,25 @@ fun EditScreen(
                     Text("Xóa", modifier = Modifier.clickable { logoUri = null }.padding(6.dp), color = EditMuted, fontSize = 11.sp)
                 }
             }
-            GText("Logo được ghép ở góc dưới bên phải, chiều rộng tối đa 180 px và giữ tỷ lệ ảnh. Video sẽ mã hóa lại khi có logo.", 11.sp, color = EditMuted)
+            GText("Kích thước logo: " + logoWidth + " px", 12.sp, weight = FontWeight.Medium, color = EditInk)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(96 to "Nhỏ", 180 to "Vừa", 280 to "Lớn", 420 to "Rất lớn").forEach { (value, label) ->
+                    val selected = logoWidth == value
+                    Text(label, modifier = Modifier.clip(RoundedCornerShape(7.dp)).background(if (selected) EditInk else Color(0xFFF4F4F5)).clickable { logoWidth = value }.padding(horizontal = 9.dp, vertical = 7.dp), color = if (selected) Color.White else EditInk, fontSize = 10.sp)
+                }
+            }
+            GText("Vị trí logo", 12.sp, weight = FontWeight.Medium, color = EditInk)
+            listOf(listOf("top-left" to "Trên trái", "top-right" to "Trên phải"), listOf("bottom-left" to "Dưới trái", "bottom-right" to "Dưới phải")).forEach { line ->
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    line.forEach { (value, label) ->
+                        val selected = logoPosition == value
+                        Text(label, modifier = Modifier.clip(RoundedCornerShape(7.dp)).background(if (selected) EditInk else Color(0xFFF4F4F5)).clickable { logoPosition = value }.padding(horizontal = 10.dp, vertical = 7.dp), color = if (selected) Color.White else EditInk, fontSize = 10.sp)
+                    }
+                }
+            }
+            GText("Độ mờ logo: " + (logoOpacity * 100).toInt() + "%", 12.sp, weight = FontWeight.Medium, color = EditInk)
+            Slider(value = logoOpacity, onValueChange = { logoOpacity = it }, valueRange = 0.1f..1f)
+            GText("Logo giữ nguyên tỷ lệ ảnh. Khi có logo, video sẽ mã hóa lại để ghép lớp hình.", 11.sp, color = EditMuted)
         }
 
         SectionCard {
