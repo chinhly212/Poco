@@ -20,7 +20,8 @@ class FfmpegDubbingExporter(private val context: Context) {
     suspend fun export(
         videoUri: Uri,
         cues: List<SubtitleCue>,
-        outputUri: Uri
+        outputUri: Uri,
+        burnInSubtitles: Boolean = false
     ): Unit = withContext(Dispatchers.IO) {
         val voiceCues = cues.filter { !it.voiceAudioPath.isNullOrBlank() }
             .sortedBy { it.startMs }
@@ -50,13 +51,25 @@ class FfmpegDubbingExporter(private val context: Context) {
             val baseArgs = mutableListOf<String>()
             baseArgs += listOf("-y", "-i", inputVideo.absolutePath)
             audioFiles.forEach { baseArgs += listOf("-i", it.absolutePath) }
-            if (hasSubtitles) {
+            if (hasSubtitles && !burnInSubtitles) {
                 subtitleFile.writeText(SrtCodec.format(cues, useTranslation = true), Charsets.UTF_8)
                 baseArgs += listOf("-i", subtitleFile.absolutePath)
+            } else if (hasSubtitles) {
+                subtitleFile.writeText(SrtCodec.format(cues, useTranslation = true), Charsets.UTF_8)
             }
 
             fun buildArguments(includeOriginalAudio: Boolean): List<String> {
                 val filters = mutableListOf<String>()
+                if (hasSubtitles && burnInSubtitles) {
+                    val escapedSubtitlePath = subtitleFile.absolutePath
+                        .replace("\\", "\\\\")
+                        .replace(":", "\\:")
+                        .replace("'", "\\'")
+                    filters += "[0:v]subtitles=filename='$escapedSubtitlePath':" +
+                        "force_style='FontName=Arial,FontSize=22,PrimaryColour=&H00FFFFFF," +
+                        "OutlineColour=&H00000000,BorderStyle=1,Outline=2,Shadow=1," +
+                        "Alignment=2,MarginV=32'[vout]"
+                }
                 voiceCues.forEachIndexed { index, cue ->
                     val delay = cue.startMs.coerceAtLeast(0L)
                     filters += "[${index + 1}:a]adelay=$delay|$delay[dub$index]"
@@ -76,13 +89,18 @@ class FfmpegDubbingExporter(private val context: Context) {
 
                 val outputArgs = mutableListOf(
                     "-filter_complex", filters.joinToString(";"),
-                    "-map", "0:v:0",
+                    "-map", if (hasSubtitles && burnInSubtitles) "[vout]" else "0:v:0",
                     "-map", "[aout]",
-                    "-c:v", "copy",
+                    "-c:v", if (hasSubtitles && burnInSubtitles) "libx264" else "copy"
+                )
+                if (hasSubtitles && burnInSubtitles) {
+                    outputArgs += listOf("-preset", "ultrafast", "-crf", "23", "-pix_fmt", "yuv420p")
+                }
+                outputArgs += listOf(
                     "-c:a", "aac",
                     "-b:a", "192k"
                 )
-                if (hasSubtitles) {
+                if (hasSubtitles && !burnInSubtitles) {
                     outputArgs += listOf("-map", "${audioFiles.size + 1}:s:0", "-c:s", "mov_text")
                 }
                 outputArgs += listOf(
