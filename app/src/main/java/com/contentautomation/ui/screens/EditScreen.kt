@@ -180,7 +180,7 @@ fun EditScreen(
                         )
                     }
                     result.onSuccess {
-                        statusMessage = if (exportCues.any { !it.voiceAudioPath.isNullOrBlank() }) "Đã xuất video MP4 có giọng lồng tiếng và phụ đề." else "Đã xuất video MP4 kèm phụ đề."
+                        statusMessage = if (exportCues.any { !it.voiceAudioPath.isNullOrBlank() }) "Đã xuất video MP4 có giọng lồng tiếng và lớp biên tập." else if (exportCues.any { it.displayText(useTranslation = true).isNotBlank() }) "Đã xuất video MP4 kèm phụ đề." else "Đã xuất video MP4 có lớp văn bản."
                     }.onFailure {
                         statusMessage = "Xuất video thất bại: ${it.message ?: "Lỗi không xác định"}"
                     }
