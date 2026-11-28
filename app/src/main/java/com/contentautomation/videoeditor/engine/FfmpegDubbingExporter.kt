@@ -29,7 +29,7 @@ class FfmpegDubbingExporter(private val context: Context) {
         val voiceCues = cues.filter { !it.voiceAudioPath.isNullOrBlank() }
             .sortedBy { it.startMs }
         val hasSubtitles = cues.any { it.displayText(useTranslation = true).isNotBlank() }
-        require(voiceCues.isNotEmpty() || hasSubtitles || overlayText.isNotBlank()) {
+        require(voiceCues.isNotEmpty() || hasSubtitles || overlayText.isNotBlank() || logoUri != null) {
             "Hãy tạo phụ đề hoặc giọng lồng tiếng trước khi xuất video."
         }
 
@@ -54,7 +54,7 @@ class FfmpegDubbingExporter(private val context: Context) {
                 check(logoFile.length() > 0L) { "Ảnh logo không hợp lệ." }
             }
 
-            if (voiceCues.isEmpty())
+            if (voiceCues.isEmpty()) {
                 if (hasSubtitles) subtitleFile.writeText(SrtCodec.format(cues, useTranslation = true), Charsets.UTF_8)
                 if (hasOverlayText) overlayTextFile.writeText(overlayText.trim(), Charsets.UTF_8)
                 val args = mutableListOf("-y", "-i", inputVideo.absolutePath)
