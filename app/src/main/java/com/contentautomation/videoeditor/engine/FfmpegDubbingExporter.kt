@@ -140,7 +140,7 @@ class FfmpegDubbingExporter(private val context: Context) {
                     args += listOf("-c:v", "copy")
                 }
                 if (hasSubtitles && !burnInSubtitles) args += listOf("-map", "1:s:0", "-c:s", "mov_text")
-                args += listOf("-af", "volume=${safeVolume / 100f}", "-c:a", if (safeVolume == 100) "copy" else "aac")
+                if (safeVolume == 100) args += listOf("-c:a", "copy") else args += listOf("-af", "volume=${safeVolume / 100f}", "-c:a", "aac")
                 args += listOf("-movflags", "+faststart", "-f", "mp4", outputVideo.absolutePath)
                 val subtitleSession = FFmpegKit.executeWithArguments(args.toTypedArray())
                 check(ReturnCode.isSuccess(subtitleSession.returnCode)) {
