@@ -142,7 +142,7 @@ class FfmpegDubbingExporter(private val context: Context) {
                         .replace("\\\\", "\\\\\\\\")
                         .replace(":", "\\\\:")
                         .replace("'", "\\\\'")
-                    val nextLabel = if (hasOverlayText) "[vsub]" else "[vout]"
+                    val nextLabel = if (hasOverlayText || hasLogo) "[vsub]" else "[vout]"
                     filters += "$videoInput subtitles=filename='$escapedSubtitlePath':" +
                         "force_style='FontName=Arial,FontSize=22,PrimaryColour=&H00FFFFFF," +
                         "OutlineColour=&H00000000,BorderStyle=1,Outline=2,Shadow=1," +
