@@ -99,7 +99,7 @@ class FfmpegDubbingExporter(private val context: Context) {
         val safeLogoOpacity = logoOpacity.coerceIn(0f, 1f)
         val logoX = if (safeLogoPosition.endsWith("left")) "24" else "W-w-24"
         val logoY = if (safeLogoPosition.startsWith("top")) "24" else "H-h-24"
-        val hasTransformEffects = cropRatio != "original" || safeRotation != 0 || flipHorizontal || flipVertical || safeBrightness != 0f || safeContrast != 1f || safeSaturation != 1f
+        val hasTransformEffects = cropRatio != "original" || safeRotation != 0 || flipHorizontal || flipVertical || safeBrightness != 0f || safeContrast != 1f || safeSaturation != 1f || safeSpeed != 1f || safeVideoFade > 0L
         val hasVideoEffects = safeBlur > 0 || maskEnabled || hasTransformEffects || safeSpeed != 1f || safeVideoFade > 0L
 
         try {
@@ -118,7 +118,7 @@ class FfmpegDubbingExporter(private val context: Context) {
                 val args = mutableListOf("-y")
                 if (safeTrimStart > 0L) args += listOf("-ss", "%.3f".format(java.util.Locale.US, safeTrimStart / 1000.0))
                 args += listOf("-i", inputVideo.absolutePath)
-                if (clipDurationMs > 0L) args += listOf("-t", "%.3f".format(java.util.Locale.US, clipDurationMs / 1000.0 / safeSpeed))
+
                 if (hasSubtitles && !burnInSubtitles) args += listOf("-i", subtitleFile.absolutePath)
                 val logoInputIndex = if (hasSubtitles && !burnInSubtitles) 2 else 1
                 if (hasLogo) args += listOf("-i", logoFile.absolutePath)
@@ -183,6 +183,7 @@ class FfmpegDubbingExporter(private val context: Context) {
                 if (safeSpeed != 1f) audioFilters += "atempo=$safeSpeed"
                 if (safeAudioFade > 0L) audioFilters += "afade=t=in:st=0:d=${safeAudioFade / 1000.0}"
                 if (audioFilters.isEmpty()) args += listOf("-c:a", "copy") else args += listOf("-af", audioFilters.joinToString(","), "-c:a", "aac")
+                if (clipDurationMs > 0L) args += listOf("-t", "%.3f".format(java.util.Locale.US, clipDurationMs / 1000.0 / safeSpeed))
                 args += listOf("-movflags", "+faststart", "-f", "mp4", outputVideo.absolutePath)
                 val subtitleSession = FFmpegKit.executeWithArguments(args.toTypedArray())
                 check(ReturnCode.isSuccess(subtitleSession.returnCode)) {
@@ -209,7 +210,7 @@ class FfmpegDubbingExporter(private val context: Context) {
             baseArgs += listOf("-y")
             if (safeTrimStart > 0L) baseArgs += listOf("-ss", "%.3f".format(java.util.Locale.US, safeTrimStart / 1000.0))
             baseArgs += listOf("-i", inputVideo.absolutePath)
-            if (clipDurationMs > 0L) baseArgs += listOf("-t", "%.3f".format(java.util.Locale.US, clipDurationMs / 1000.0 / safeSpeed))
+
             audioFiles.forEach { baseArgs += listOf("-i", it.absolutePath) }
             if (hasSubtitles && !burnInSubtitles) {
                 subtitleFile.writeText(SrtCodec.format(exportCues, useTranslation = true), Charsets.UTF_8)
@@ -324,6 +325,7 @@ class FfmpegDubbingExporter(private val context: Context) {
                 if (hasSubtitles && !burnInSubtitles) {
                     outputArgs += listOf("-map", "${audioFiles.size + 1}:s:0", "-c:s", "mov_text")
                 }
+                if (clipDurationMs > 0L) outputArgs += listOf("-t", "%.3f".format(java.util.Locale.US, clipDurationMs / 1000.0 / safeSpeed))
                 outputArgs += listOf(
                     "-movflags", "+faststart",
                     "-f", "mp4",
