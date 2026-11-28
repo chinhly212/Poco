@@ -44,12 +44,30 @@ class FfmpegDubbingExporter(private val context: Context) {
         overlayAlignment: String = "center",
         logoWidth: Int = 180,
         logoPosition: String = "bottom-right",
-        logoOpacity: Float = 1f
+        logoOpacity: Float = 1f,
+        trimStartMs: Long = 0L,
+        trimEndMs: Long = 0L,
+        playbackSpeed: Float = 1f,
+        videoFadeInMs: Long = 0L,
+        audioFadeInMs: Long = 0L,
+        voiceVolume: Int = 100
     ): Unit = withContext(Dispatchers.IO) {
-        val voiceCues = cues.filter { !it.voiceAudioPath.isNullOrBlank() }
-            .sortedBy { it.startMs }
-        val hasSubtitles = cues.any { it.displayText(useTranslation = true).isNotBlank() }
-        require(voiceCues.isNotEmpty() || hasSubtitles || overlayText.isNotBlank() || logoUri != null || blurStrength > 0 || maskEnabled || cropRatio != "original" || rotationDegrees % 360 != 0 || flipHorizontal || flipVertical || brightness != 0f || contrast != 1f || saturation != 1f || originalAudioVolume != 100) {
+        val safeTrimStart = trimStartMs.coerceAtLeast(0L)
+        val safeTrimEnd = trimEndMs.coerceAtLeast(0L)
+        require(safeTrimEnd == 0L || safeTrimEnd > safeTrimStart) { "Thời điểm kết thúc phải sau thời điểm bắt đầu." }
+        val safeSpeed = playbackSpeed.coerceIn(0.5f, 2f)
+        val safeVideoFade = videoFadeInMs.coerceIn(0L, 10_000L)
+        val safeAudioFade = audioFadeInMs.coerceIn(0L, 10_000L)
+        val safeVoiceVolume = voiceVolume.coerceIn(0, 200)
+        val clipDurationMs = if (safeTrimEnd > 0L) safeTrimEnd - safeTrimStart else 0L
+        val voiceCues = cues.filter { !it.voiceAudioPath.isNullOrBlank() && it.endMs > safeTrimStart && (safeTrimEnd == 0L || it.startMs < safeTrimEnd) }.sortedBy { it.startMs }
+        val exportCues = cues.filter { it.displayText(useTranslation = true).isNotBlank() && it.endMs > safeTrimStart && (safeTrimEnd == 0L || it.startMs < safeTrimEnd) }.mapNotNull { cue ->
+            val start = ((cue.startMs.coerceAtLeast(safeTrimStart) - safeTrimStart) / safeSpeed).toLong()
+            val end = ((cue.endMs.coerceAtMost(if (safeTrimEnd > 0L) safeTrimEnd else cue.endMs) - safeTrimStart) / safeSpeed).toLong()
+            if (end <= start) null else cue.copy(startMs = start, endMs = end)
+        }
+        val hasSubtitles = exportCues.isNotEmpty()
+        require(voiceCues.isNotEmpty() || hasSubtitles || overlayText.isNotBlank() || logoUri != null || blurStrength > 0 || maskEnabled || cropRatio != "original" || rotationDegrees % 360 != 0 || flipHorizontal || flipVertical || brightness != 0f || contrast != 1f || saturation != 1f || originalAudioVolume != 100 || safeTrimStart > 0L || safeTrimEnd > 0L || safeSpeed != 1f || safeVideoFade > 0L || safeAudioFade > 0L || safeVoiceVolume != 100) {
             "Hãy tạo phụ đề hoặc giọng lồng tiếng trước khi xuất video."
         }
 
@@ -82,7 +100,7 @@ class FfmpegDubbingExporter(private val context: Context) {
         val logoX = if (safeLogoPosition.endsWith("left")) "24" else "W-w-24"
         val logoY = if (safeLogoPosition.startsWith("top")) "24" else "H-h-24"
         val hasTransformEffects = cropRatio != "original" || safeRotation != 0 || flipHorizontal || flipVertical || safeBrightness != 0f || safeContrast != 1f || safeSaturation != 1f
-        val hasVideoEffects = safeBlur > 0 || maskEnabled || hasTransformEffects
+        val hasVideoEffects = safeBlur > 0 || maskEnabled || hasTransformEffects || safeSpeed != 1f || safeVideoFade > 0L
 
         try {
             context.contentResolver.openInputStream(videoUri)?.use { input ->
@@ -95,9 +113,12 @@ class FfmpegDubbingExporter(private val context: Context) {
             }
 
             if (voiceCues.isEmpty()) {
-                if (hasSubtitles) subtitleFile.writeText(SrtCodec.format(cues, useTranslation = true), Charsets.UTF_8)
+                if (hasSubtitles) subtitleFile.writeText(SrtCodec.format(exportCues, useTranslation = true), Charsets.UTF_8)
                 if (hasOverlayText) overlayTextFile.writeText(overlayText.trim(), Charsets.UTF_8)
-                val args = mutableListOf("-y", "-i", inputVideo.absolutePath)
+                val args = mutableListOf("-y")
+                if (safeTrimStart > 0L) args += listOf("-ss", "%.3f".format(java.util.Locale.US, safeTrimStart / 1000.0))
+                args += listOf("-i", inputVideo.absolutePath)
+                if (clipDurationMs > 0L) args += listOf("-t", "%.3f".format(java.util.Locale.US, clipDurationMs / 1000.0 / safeSpeed))
                 if (hasSubtitles && !burnInSubtitles) args += listOf("-i", subtitleFile.absolutePath)
                 val logoInputIndex = if (hasSubtitles && !burnInSubtitles) 2 else 1
                 if (hasLogo) args += listOf("-i", logoFile.absolutePath)
@@ -112,6 +133,8 @@ class FfmpegDubbingExporter(private val context: Context) {
                         "Outline=2,Shadow=1,Alignment=2,MarginV=32'"
                 }
                 if (safeBlur > 0) videoFilters += "boxblur=$safeBlur:2"
+                if (safeSpeed != 1f) videoFilters += "setpts=PTS/${safeSpeed}"
+                if (safeVideoFade > 0L) videoFilters += "fade=t=in:st=0:d=${safeVideoFade / 1000.0}"
                 when (safeRotation) {
                     90 -> videoFilters += "transpose=1"
                     180 -> videoFilters += "hflip,vflip"
@@ -155,7 +178,11 @@ class FfmpegDubbingExporter(private val context: Context) {
                     args += listOf("-c:v", "copy")
                 }
                 if (hasSubtitles && !burnInSubtitles) args += listOf("-map", "1:s:0", "-c:s", "mov_text")
-                if (safeVolume == 100) args += listOf("-c:a", "copy") else args += listOf("-af", "volume=${safeVolume / 100f}", "-c:a", "aac")
+                val audioFilters = mutableListOf<String>()
+                if (safeVolume != 100) audioFilters += "volume=${safeVolume / 100f}"
+                if (safeSpeed != 1f) audioFilters += "atempo=$safeSpeed"
+                if (safeAudioFade > 0L) audioFilters += "afade=t=in:st=0:d=${safeAudioFade / 1000.0}"
+                if (audioFilters.isEmpty()) args += listOf("-c:a", "copy") else args += listOf("-af", audioFilters.joinToString(","), "-c:a", "aac")
                 args += listOf("-movflags", "+faststart", "-f", "mp4", outputVideo.absolutePath)
                 val subtitleSession = FFmpegKit.executeWithArguments(args.toTypedArray())
                 check(ReturnCode.isSuccess(subtitleSession.returnCode)) {
@@ -179,10 +206,13 @@ class FfmpegDubbingExporter(private val context: Context) {
             }
 
             val baseArgs = mutableListOf<String>()
-            baseArgs += listOf("-y", "-i", inputVideo.absolutePath)
+            baseArgs += listOf("-y")
+            if (safeTrimStart > 0L) baseArgs += listOf("-ss", "%.3f".format(java.util.Locale.US, safeTrimStart / 1000.0))
+            baseArgs += listOf("-i", inputVideo.absolutePath)
+            if (clipDurationMs > 0L) baseArgs += listOf("-t", "%.3f".format(java.util.Locale.US, clipDurationMs / 1000.0 / safeSpeed))
             audioFiles.forEach { baseArgs += listOf("-i", it.absolutePath) }
             if (hasSubtitles && !burnInSubtitles) {
-                subtitleFile.writeText(SrtCodec.format(cues, useTranslation = true), Charsets.UTF_8)
+                subtitleFile.writeText(SrtCodec.format(exportCues, useTranslation = true), Charsets.UTF_8)
                 baseArgs += listOf("-i", subtitleFile.absolutePath)
             } else if (hasSubtitles) {
                 subtitleFile.writeText(SrtCodec.format(cues, useTranslation = true), Charsets.UTF_8)
@@ -215,6 +245,8 @@ class FfmpegDubbingExporter(private val context: Context) {
                     videoInput = nextEffect
                 }
                 val transformFilters = mutableListOf<String>()
+                if (safeSpeed != 1f) transformFilters += "setpts=PTS/${safeSpeed}"
+                if (safeVideoFade > 0L) transformFilters += "fade=t=in:st=0:d=${safeVideoFade / 1000.0}"
                 when (safeRotation) {
                     90 -> transformFilters += "transpose=1"
                     180 -> transformFilters += "hflip,vflip"
@@ -252,20 +284,28 @@ class FfmpegDubbingExporter(private val context: Context) {
                     filters += "$videoInput[logo]overlay=$logoX:$logoY[vout]"
                 }
                 voiceCues.forEachIndexed { index, cue ->
-                    val delay = cue.startMs.coerceAtLeast(0L)
-                    filters += "[${index + 1}:a]adelay=$delay|$delay[dub$index]"
+                    val trimOffset = (safeTrimStart - cue.startMs).coerceAtLeast(0L)
+                    val delay = ((cue.startMs - safeTrimStart).coerceAtLeast(0L) / safeSpeed).toLong()
+                    val voiceFilters = mutableListOf<String>()
+                    if (trimOffset > 0L) voiceFilters += "atrim=start=${trimOffset / 1000.0},asetpts=PTS-STARTPTS"
+                    if (safeSpeed != 1f) voiceFilters += "atempo=$safeSpeed"
+                    if (safeVoiceVolume != 100) voiceFilters += "volume=${safeVoiceVolume / 100f}"
+                    voiceFilters += "adelay=$delay|$delay"
+                    filters += "[${index + 1}:a]${voiceFilters.joinToString(",")}[dub$index]"
                 }
 
                 val dubbedInputs = voiceCues.indices.joinToString("") { "[dub$it]" }
                 if (includeOriginalAudio) {
-                    filters += "[0:a]volume=${safeVolume / 100f}[original]"
+                    val originalFilters = mutableListOf<String>("volume=${safeVolume / 100f}")
+                    if (safeSpeed != 1f) originalFilters += "atempo=$safeSpeed"
+                    filters += "[0:a]${originalFilters.joinToString(",")}[original]"
                     filters += "[original]$dubbedInputs" +
-                        "amix=inputs=${voiceCues.size + 1}:duration=longest:" +
-                        "dropout_transition=0:normalize=0[aout]"
+                        "amix=inputs=${voiceCues.size + 1}:duration=longest:dropout_transition=0:normalize=0[amixed]"
+                    if (safeAudioFade > 0L) filters += "[amixed]afade=t=in:st=0:d=${safeAudioFade / 1000.0}[aout]" else filters += "[amixed]anull[aout]"
                 } else {
                     filters += dubbedInputs +
-                        "amix=inputs=${voiceCues.size}:duration=longest:" +
-                        "dropout_transition=0:normalize=0[aout]"
+                        "amix=inputs=${voiceCues.size}:duration=longest:dropout_transition=0:normalize=0[amixed]"
+                    if (safeAudioFade > 0L) filters += "[amixed]afade=t=in:st=0:d=${safeAudioFade / 1000.0}[aout]" else filters += "[amixed]anull[aout]"
                 }
 
                 val outputArgs = mutableListOf(
