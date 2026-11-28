@@ -158,12 +158,14 @@ fun EditScreen(
                 statusMessage = "Hãy chọn video nguồn trước khi xuất."
             } else if (!isExportRunning) {
                 isExportRunning = true
-                statusMessage = if (burnInSubtitles) {
-                    "Đang đốt phụ đề lên hình và xuất video MP4..."
-                } else {
-                    "Đang ghép giọng đọc và đóng gói video MP4..."
-                }
                 val exportCues = subtitles.toList()
+                val hasVoice = exportCues.any { !it.voiceAudioPath.isNullOrBlank() }
+                statusMessage = when {
+                    burnInSubtitles && hasVoice -> "Đang đốt phụ đề, trộn giọng đọc và xuất MP4..."
+                    burnInSubtitles -> "Đang đốt phụ đề lên hình và xuất MP4..."
+                    hasVoice -> "Đang ghép giọng đọc và đóng gói video MP4..."
+                    else -> "Đang nhúng phụ đề vào video MP4..."
+                }
                 coroutineScope.launch {
                     val result = runCatching {
                         FfmpegDubbingExporter(context).export(
@@ -588,7 +590,7 @@ fun EditScreen(
                 }
             }
             Button(
-                onClick = { exportVideoLauncher.launch("muchi-dubbed.mp4") },
+                onClick = { exportVideoLauncher.launch("muchi-export.mp4") },
                 enabled = selectedVideoUri != null &&
                     (subtitles.any { it.displayText(useTranslation = true).isNotBlank() } ||
                         subtitles.any { !it.voiceAudioPath.isNullOrBlank() }) &&
