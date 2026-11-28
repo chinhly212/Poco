@@ -113,6 +113,8 @@ fun EditScreen(
     var isDubbingRunning by remember { mutableStateOf(false) }
     var isExportRunning by remember { mutableStateOf(false) }
     var burnInSubtitles by remember { mutableStateOf(false) }
+    var overlayText by remember { mutableStateOf("") }
+    var overlayPosition by remember { mutableStateOf("bottom") }
     val speechModelManager = remember(context) { SherpaOnnxChineseModelManager(context) }
     var hasSpeechModel by remember(context) { mutableStateOf(speechModelManager.isInstalled()) }
     val processingProfile = when (selectedProfile) {
@@ -172,7 +174,9 @@ fun EditScreen(
                             videoUri = videoUri,
                             cues = exportCues,
                             outputUri = uri,
-                            burnInSubtitles = burnInSubtitles
+                            burnInSubtitles = burnInSubtitles,
+                            overlayText = overlayText,
+                            overlayPosition = overlayPosition
                         )
                     }
                     result.onSuccess {
@@ -541,7 +545,39 @@ fun EditScreen(
         }
 
         SectionCard {
-            SectionTitle("5. Timeline và lớp biên tập", Icons.Outlined.OndemandVideo)
+            SectionTitle("5. Lớp văn bản", Icons.Outlined.TextFields)
+            OutlinedTextField(
+                value = overlayText,
+                onValueChange = { overlayText = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Chữ phủ lên video") },
+                placeholder = { Text("Nhập tiêu đề, watermark hoặc ghi chú...") },
+                minLines = 2,
+                maxLines = 4
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("top" to "Phía trên", "bottom" to "Phía dưới").forEach { (position, label) ->
+                    val selected = overlayPosition == position
+                    Text(
+                        label,
+                        modifier = Modifier.clip(RoundedCornerShape(8.dp))
+                            .background(if (selected) EditInk else Color(0xFFF4F4F5))
+                            .clickable { overlayPosition = position }
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        color = if (selected) Color.White else EditInk,
+                        fontSize = 11.sp
+                    )
+                }
+            }
+            GText(
+                "Chữ được render trực tiếp vào hình khi xuất MP4, dùng font Roboto hệ thống, màu trắng có viền đen.",
+                11.sp,
+                color = EditMuted
+            )
+        }
+
+        SectionCard {
+            SectionTitle("6. Timeline và lớp biên tập", Icons.Outlined.OndemandVideo)
             TimelineTrack("Video", "Hình ảnh gốc")
             TimelineTrack("Phụ đề", "${subtitles.size} đoạn")
             TimelineTrack("Lồng tiếng", "${subtitles.count { !it.voiceAudioPath.isNullOrBlank() }} tệp âm thanh")
@@ -549,7 +585,7 @@ fun EditScreen(
         }
 
         SectionCard {
-            SectionTitle("6. Cấu hình xử lý và xuất", Icons.Outlined.Download)
+            SectionTitle("7. Cấu hình xử lý và xuất", Icons.Outlined.Download)
             GText("Mức sử dụng tài nguyên thiết bị", 12.sp, color = EditMuted)
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 listOf("Tiết kiệm", "Cân bằng", "Hiệu năng").forEach { profile ->
@@ -593,7 +629,7 @@ fun EditScreen(
                 onClick = { exportVideoLauncher.launch("muchi-export.mp4") },
                 enabled = selectedVideoUri != null &&
                     (subtitles.any { it.displayText(useTranslation = true).isNotBlank() } ||
-                        subtitles.any { !it.voiceAudioPath.isNullOrBlank() }) &&
+                        subtitles.any { !it.voiceAudioPath.isNullOrBlank() } || overlayText.isNotBlank()) &&
                     !isExportRunning,
                 colors = ButtonDefaults.buttonColors(containerColor = EditInk),
                 modifier = Modifier.fillMaxWidth()
