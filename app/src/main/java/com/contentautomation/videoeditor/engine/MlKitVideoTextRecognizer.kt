@@ -41,7 +41,8 @@ class MlKitVideoTextRecognizer : VideoTextRecognizer {
         cropLeft: Float,
         cropTop: Float,
         cropRight: Float,
-        cropBottom: Float
+        cropBottom: Float,
+        onProgress: suspend (Float) -> Unit = {}
     ): List<OcrSegment> {
         require(sampleIntervalMs > 0L) { "Khoảng lấy mẫu phải lớn hơn 0." }
         val language = sourceLanguage.trim().lowercase()
@@ -106,6 +107,7 @@ class MlKitVideoTextRecognizer : VideoTextRecognizer {
                     }
                 }
                 timeMs += intervalMs
+                onProgress((timeMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f))
             }
             return mergeAdjacentDuplicates(segments.sortedBy { it.startMs })
         } finally {
