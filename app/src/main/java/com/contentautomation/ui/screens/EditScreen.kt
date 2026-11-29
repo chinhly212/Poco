@@ -135,6 +135,7 @@ fun EditScreen(
     var activeTool by remember { mutableStateOf("AI") }
     var playbackPositionMs by remember { mutableStateOf(0L) }
     var videoDurationMs by remember { mutableStateOf(0L) }
+    var videoAspectRatio by remember { mutableStateOf(16f / 9f) }
     var previewIsPlaying by remember { mutableStateOf(false) }
     var subtitleDisplayMode by remember { mutableStateOf("Dịch VI") }
     var selectedSubtitleId by remember { mutableStateOf<Long?>(null) }
@@ -148,6 +149,7 @@ fun EditScreen(
         previewIsPlaying = false
         playbackPositionMs = 0L
         videoDurationMs = 0L
+        videoAspectRatio = 16f / 9f
         if (selectedVideoUri != null) {
             exoPlayer.setMediaItem(MediaItem.fromUri(selectedVideoUri))
             exoPlayer.prepare()
@@ -159,6 +161,10 @@ fun EditScreen(
     LaunchedEffect(exoPlayer, previewIsPlaying, selectedVideoUri) {
         while (isActive && selectedVideoUri != null) {
             playbackPositionMs = exoPlayer.currentPosition.coerceAtLeast(0L)
+            val frameSize = exoPlayer.videoSize
+            if (frameSize.width > 0 && frameSize.height > 0) {
+                videoAspectRatio = (frameSize.width * frameSize.pixelWidthHeightRatio / frameSize.height).coerceIn(0.35f, 3f)
+            }
             val duration = exoPlayer.duration
             if (duration > 0L && duration != androidx.media3.common.C.TIME_UNSET) {
                 videoDurationMs = duration
@@ -339,15 +345,15 @@ fun EditScreen(
     Column(Modifier.fillMaxSize().background(StudioBg).padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
 
         Column(
-            Modifier.fillMaxWidth().padding(top = 4.dp),
+            Modifier.fillMaxWidth().padding(top = 4.dp, start = 48.dp),
             verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 GText("MUCHI Edit", 16.sp, weight = FontWeight.Bold, color = Color.White)
                 Text("AI UHD", modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(StudioCyan.copy(alpha = 0.16f)).padding(horizontal = 6.dp, vertical = 3.dp), color = StudioCyan, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
-                OutlinedButton(onClick = onImportVideo) { Text(if (selectedVideoName == null) "+ Video" else "Đổi video") }
-                OutlinedButton(onClick = { activeTool = "Xuất" }) { Text("Xuất") }
+                OutlinedButton(onClick = onImportVideo, colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) { Text(if (selectedVideoName == null) "+ Thêm video" else "Đổi video") }
+                OutlinedButton(onClick = { activeTool = "Xuất" }, colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) { Text("Xuất") }
             }
         }
 
@@ -359,7 +365,7 @@ fun EditScreen(
             }
             if (selectedVideoUri != null) {
                 Box(
-                    Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+                    Modifier.fillMaxWidth().aspectRatio(videoAspectRatio)
                         .clip(RoundedCornerShape(12.dp)).background(Color.Black)
                 ) {
                     AndroidView(
@@ -397,7 +403,7 @@ fun EditScreen(
                         }
                     }
                     if (cropSelectionEnabled) {
-                        CropSelectionOverlay(cropLeft, cropTop, cropRight, cropBottom) { l, t, r, b ->
+                        CropSelectionOverlay(cropLeft, cropTop, cropRight, cropBottom, videoAspectRatio) { l, t, r, b ->
                             cropLeft = l
                             cropTop = t
                             cropRight = r
@@ -455,7 +461,7 @@ fun EditScreen(
                 GText(selectedVideoName ?: "Video đã chọn", 11.sp, color = EditMuted)
             } else {
                 Box(
-                    Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+                    Modifier.fillMaxWidth().aspectRatio(videoAspectRatio)
                         .clip(RoundedCornerShape(9.dp)).background(StudioPanel),
                     contentAlignment = Alignment.Center
                 ) {
@@ -463,43 +469,6 @@ fun EditScreen(
                         androidx.compose.material3.Icon(Icons.Outlined.Movie, contentDescription = null, tint = EditMuted, modifier = Modifier.size(30.dp))
                         GText("Chưa có video", 13.sp, color = EditMuted)
                     }
-                }
-            }
-        }
-
-        val editorTools = listOf(
-            "AI" to "Dịch & AI",
-            "Phụ đề" to "Phụ đề",
-            "Lồng tiếng" to "Lồng tiếng",
-            "Hình ảnh" to "Hình ảnh",
-            "Điều chỉnh" to "Điều chỉnh",
-            "Xuất" to "Xuất"
-        )
-        Column(
-            Modifier.fillMaxWidth().padding(vertical = 2.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp)
-        ) {
-            editorTools.chunked(3).forEach { toolRow ->
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    toolRow.forEach { (tool, label) ->
-                        val selected = activeTool == tool
-                        Text(
-                            label,
-                            modifier = Modifier.weight(1f).clip(RoundedCornerShape(8.dp))
-                                .background(if (selected) StudioCyan else StudioPanel)
-                                .clickable { activeTool = tool }
-                                .padding(horizontal = 5.dp, vertical = 9.dp),
-                            color = if (selected) Color(0xFF071013) else Color(0xFFD1D5DB),
-                            fontSize = 11.sp,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                            maxLines = 1
-                        )
-                    }
-                    repeat(3 - toolRow.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }
@@ -1186,6 +1155,32 @@ fun EditScreen(
 
         GText(statusMessage, 11.sp, color = EditMuted)
         }
+
+        Row(
+            Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            listOf(
+                "AI" to "Dịch & AI",
+                "Lồng tiếng" to "Lồng tiếng",
+                "Điều chỉnh" to "Điều chỉnh",
+                "Hình ảnh" to "Logo & hình mờ"
+            ).forEach { (tool, label) ->
+                val selected = activeTool == tool
+                Text(
+                    label,
+                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(9.dp))
+                        .background(if (selected) StudioCyan else StudioPanel)
+                        .clickable { activeTool = tool }
+                        .padding(horizontal = 3.dp, vertical = 12.dp),
+                    color = if (selected) Color(0xFF071013) else Color.White,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    maxLines = 2
+                )
+            }
+        }
     }
 }
 
@@ -1222,6 +1217,7 @@ private fun CropSelectionOverlay(
     top: Float,
     right: Float,
     bottom: Float,
+    aspectRatio: Float,
     onChange: (Float, Float, Float, Float) -> Unit
 ) {
     var resizing by remember { mutableStateOf(false) }
@@ -1231,8 +1227,8 @@ private fun CropSelectionOverlay(
     val currentBottom by rememberUpdatedState(bottom)
     val currentOnChange by rememberUpdatedState(onChange)
     Canvas(
-        Modifier.fillMaxWidth().aspectRatio(16f / 9f)
-            .pointerInput(Unit) {
+        Modifier.fillMaxWidth().aspectRatio(aspectRatio)
+            .pointerInput(aspectRatio) {
                 detectDragGestures(
                     onDragStart = { point ->
                         resizing = point.x >= size.width * currentRight - 34.dp.toPx() &&
