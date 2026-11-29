@@ -31,3 +31,7 @@
 -keep interface com.contentautomation.data.network.AutomationApi {
     @retrofit2.http.* <methods>;
 }
+
+# Preserve PaddleOCR ONNX Runtime and OpenCV JNI classes.
+-keep class ai.onnxruntime.** { *; }
+-keep class org.opencv.** { *; }

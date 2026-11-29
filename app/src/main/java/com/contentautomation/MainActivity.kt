@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import android.widget.VideoView
+import android.widget.Toast
 import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -120,7 +121,33 @@ class MainActivity : ComponentActivity() {
                         }
                     )
                 } else {
-                    AppNavHost(vm)
+                    AppNavHost(
+                        vm = vm,
+                        onCheckForUpdates = {
+                            scope.launch {
+                                updateState = UpdateUiState.Checking
+                                try {
+                                    val update = updateManager.checkForUpdate()
+                                    updateState = if (update != null) {
+                                        UpdateUiState.Available(update)
+                                    } else {
+                                        UpdateUiState.Idle
+                                    }
+                                    if (update == null) {
+                                        Toast.makeText(
+                                            this@MainActivity,
+                                            "Bạn đang sử dụng phiên bản mới nhất.",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                } catch (error: Exception) {
+                                    updateState = UpdateUiState.CheckFailed(
+                                        error.message ?: "Không thể kiểm tra cập nhật. Hãy thử lại."
+                                    )
+                                }
+                            }
+                        }
+                    )
                 }
 
                 AppUpdateDialog(

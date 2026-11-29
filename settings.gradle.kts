@@ -20,4 +20,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "Poco"
 
-include(":app")
+include(":app", ":ppocr-sdk")

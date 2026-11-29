@@ -78,6 +78,7 @@ fun SettingsScreen(
     onSetAccountEnabled: (String, Boolean) -> Unit,
     onDeleteAccount: (String) -> Unit,
     onOpenApi: () -> Unit,
+    onCheckForUpdates: () -> Unit,
     onLogout: () -> Unit,
     notificationsGranted: Boolean,
     storagePermissionRequired: Boolean,
@@ -338,6 +339,14 @@ fun SettingsScreen(
             Row(Modifier.fillMaxWidth().height(50.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Phiên bản ứng dụng", modifier = Modifier.weight(1f), fontSize = 14.sp, color = SettingsInk)
                 Text(appVersion, fontSize = 13.sp, color = SettingsMuted, fontWeight = FontWeight.SemiBold)
+            }
+            SettingsDivider()
+            Row(Modifier.fillMaxWidth().heightIn(min = 54.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Cập nhật MUCHI", fontSize = 14.sp, color = SettingsInk, fontWeight = FontWeight.Medium)
+                    Text("Tải và cài phiên bản mới ngay trong ứng dụng", fontSize = 11.sp, color = SettingsMuted)
+                }
+                SmallAction("Kiểm tra", onCheckForUpdates)
             }
         }
 
