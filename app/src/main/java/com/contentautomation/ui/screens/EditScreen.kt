@@ -638,20 +638,35 @@ fun EditScreen(
                                     val cropB = if (cropSelectionEnabled) cropBottom else 1f
                                     val mlKitRecognizer = MlKitVideoTextRecognizer()
                                     if (chineseSource || automaticSource) {
-                                        val paddleResults = PaddleVideoTextRecognizer(
-                                            PaddleOcrModelManager(context)
-                                        ).recognize(
-                                            context = context,
-                                            videoUri = videoUri,
-                                            sampleIntervalMs = 1500L,
-                                            profile = processingProfile,
-                                            sourceLanguage = sourceLanguage,
-                                            cropLeft = cropL,
-                                            cropTop = cropT,
-                                            cropRight = cropR,
-                                            cropBottom = cropB
-                                        )
-                                        if (automaticSource && paddleResults.isEmpty()) {
+                                        try {
+                                            val paddleResults = PaddleVideoTextRecognizer(
+                                                PaddleOcrModelManager(context)
+                                            ).recognize(
+                                                context = context,
+                                                videoUri = videoUri,
+                                                sampleIntervalMs = 1500L,
+                                                profile = processingProfile,
+                                                sourceLanguage = sourceLanguage,
+                                                cropLeft = cropL,
+                                                cropTop = cropT,
+                                                cropRight = cropR,
+                                                cropBottom = cropB
+                                            )
+                                            if (automaticSource && paddleResults.isEmpty()) {
+                                                mlKitRecognizer.recognize(
+                                                    context = context,
+                                                    videoUri = videoUri,
+                                                    sampleIntervalMs = 1500L,
+                                                    profile = processingProfile,
+                                                    sourceLanguage = sourceLanguage,
+                                                    cropLeft = cropL,
+                                                    cropTop = cropT,
+                                                    cropRight = cropR,
+                                                    cropBottom = cropB
+                                                )
+                                            } else paddleResults
+                                        } catch (error: Exception) {
+                                            if (!automaticSource) throw error
                                             mlKitRecognizer.recognize(
                                                 context = context,
                                                 videoUri = videoUri,
@@ -663,7 +678,7 @@ fun EditScreen(
                                                 cropRight = cropR,
                                                 cropBottom = cropB
                                             )
-                                        } else paddleResults
+                                        }
                                     } else {
                                         mlKitRecognizer.recognize(
                                             context = context,
