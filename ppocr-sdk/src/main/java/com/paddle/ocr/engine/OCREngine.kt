@@ -24,6 +24,7 @@ import com.paddle.ocr.model.OCRResult
 import com.paddle.ocr.postprocess.BoxSorter
 import com.paddle.ocr.postprocess.QuadTextCrop
 import com.paddle.ocr.util.BitmapUtils
+import com.paddle.ocr.util.OpenCVUtils
 
 class OCREngine(
     context: Context,
@@ -39,6 +40,7 @@ class OCREngine(
     val coldLoadTimeMs: Long get() = ortManager.coldLoadTimeMs
 
     init {
+        check(OpenCVUtils.init(context)) { "Không thể khởi tạo thư viện OpenCV cho OCR." }
         val configured = try {
             ortManager.loadModels(detModelAsset, recModelAsset)
             val recModelConfig = ModelConfig.parse(context, recConfigAsset)
