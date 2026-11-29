@@ -15,6 +15,7 @@
 package com.paddle.ocr.model
 
 import android.content.Context
+import java.io.File
 import com.paddle.ocr.util.YamlUtils
 
 data class ModelConfig(
@@ -27,17 +28,32 @@ data class ModelConfig(
             } catch (t: Throwable) {
                 throw OCRError.ConfigParseFailed(assetPath, t)
             }
+            return parseContent(content, assetPath)
+        }
+
+        fun parse(configFile: File): ModelConfig {
+            val content = try {
+                if (!configFile.isFile || configFile.length() <= 0L) {
+                    throw IllegalStateException("OCR config file is missing or empty")
+                }
+                configFile.readText(Charsets.UTF_8)
+            } catch (t: Throwable) {
+                throw OCRError.ConfigParseFailed(configFile.absolutePath, t)
+            }
+            return parseContent(content, configFile.absolutePath)
+        }
+
+        private fun parseContent(content: String, source: String): ModelConfig {
             val characterDict = try {
-                extractCharacterDict(content, assetPath)
+                extractCharacterDict(content, source)
             } catch (e: OCRError.ConfigParseFailed) {
                 throw e
             } catch (t: Throwable) {
-                throw OCRError.ConfigParseFailed(assetPath, t)
+                throw OCRError.ConfigParseFailed(source, t)
             }
             val charListWithSpace = characterDict.toMutableList().apply {
                 if (lastOrNull() != " ") add(" ")
             }
-
             return ModelConfig(characterList = charListWithSpace)
         }
 
