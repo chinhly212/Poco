@@ -89,6 +89,8 @@ import com.contentautomation.videoeditor.engine.AndroidTextToSpeechDubbingEngine
 import com.contentautomation.videoeditor.engine.FfmpegDubbingExporter
 import com.contentautomation.ui.MainViewModel
 import com.contentautomation.videoeditor.engine.MlKitVideoTextRecognizer
+import com.contentautomation.videoeditor.engine.PaddleOcrModelManager
+import com.contentautomation.videoeditor.engine.PaddleVideoTextRecognizer
 import com.contentautomation.videoeditor.engine.SherpaOnnxChineseModelManager
 import com.contentautomation.videoeditor.engine.SherpaOnnxVideoSpeechRecognizer
 import com.contentautomation.videoeditor.domain.ProcessingProfile
@@ -622,17 +624,39 @@ fun EditScreen(
                         coroutineScope.launch {
                             val result = runCatching {
                                 withContext(Dispatchers.IO) {
-                                    MlKitVideoTextRecognizer().recognize(
-                                        context = context,
-                                        videoUri = videoUri,
-                                        sampleIntervalMs = 1500L,
-                                        profile = processingProfile,
-                                        sourceLanguage = sourceLanguage,
-                                        cropLeft = if (cropSelectionEnabled) cropLeft else 0f,
-                                        cropTop = if (cropSelectionEnabled) cropTop else 0f,
-                                        cropRight = if (cropSelectionEnabled) cropRight else 1f,
-                                        cropBottom = if (cropSelectionEnabled) cropBottom else 1f
-                                    )
+                                    val chineseSource = sourceLanguage.trim().lowercase().let { language ->
+                                        language.contains("中文") || language.contains("chinese") ||
+                                            language.contains("trung") || language == "zh" || language.startsWith("zh-")
+                                    }
+                                    val cropL = if (cropSelectionEnabled) cropLeft else 0f
+                                    val cropT = if (cropSelectionEnabled) cropTop else 0f
+                                    val cropR = if (cropSelectionEnabled) cropRight else 1f
+                                    val cropB = if (cropSelectionEnabled) cropBottom else 1f
+                                    if (chineseSource) {
+                                        PaddleVideoTextRecognizer(PaddleOcrModelManager(context)).recognize(
+                                            context = context,
+                                            videoUri = videoUri,
+                                            sampleIntervalMs = 1500L,
+                                            profile = processingProfile,
+                                            sourceLanguage = sourceLanguage,
+                                            cropLeft = cropL,
+                                            cropTop = cropT,
+                                            cropRight = cropR,
+                                            cropBottom = cropB
+                                        )
+                                    } else {
+                                        MlKitVideoTextRecognizer().recognize(
+                                            context = context,
+                                            videoUri = videoUri,
+                                            sampleIntervalMs = 1500L,
+                                            profile = processingProfile,
+                                            sourceLanguage = sourceLanguage,
+                                            cropLeft = cropL,
+                                            cropTop = cropT,
+                                            cropRight = cropR,
+                                            cropBottom = cropB
+                                        )
+                                    }
                                 }
                             }
                             result.onSuccess { found ->
