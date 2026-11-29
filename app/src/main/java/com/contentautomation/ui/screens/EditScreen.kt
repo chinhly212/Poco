@@ -624,16 +624,23 @@ fun EditScreen(
                         coroutineScope.launch {
                             val result = runCatching {
                                 withContext(Dispatchers.IO) {
-                                    val chineseSource = sourceLanguage.trim().lowercase().let { language ->
-                                        language.contains("中文") || language.contains("chinese") ||
-                                            language.contains("trung") || language == "zh" || language.startsWith("zh-")
-                                    }
+                                    val normalizedSource = sourceLanguage.trim().lowercase()
+                                    val chineseSource = normalizedSource.contains("中文") ||
+                                        normalizedSource.contains("chinese") ||
+                                        normalizedSource.contains("trung") ||
+                                        normalizedSource == "zh" || normalizedSource.startsWith("zh-")
+                                    val automaticSource = normalizedSource.contains("tự động") ||
+                                        normalizedSource.contains("auto") ||
+                                        normalizedSource.isBlank()
                                     val cropL = if (cropSelectionEnabled) cropLeft else 0f
                                     val cropT = if (cropSelectionEnabled) cropTop else 0f
                                     val cropR = if (cropSelectionEnabled) cropRight else 1f
                                     val cropB = if (cropSelectionEnabled) cropBottom else 1f
-                                    if (chineseSource) {
-                                        PaddleVideoTextRecognizer(PaddleOcrModelManager(context)).recognize(
+                                    val mlKitRecognizer = MlKitVideoTextRecognizer()
+                                    if (chineseSource || automaticSource) {
+                                        val paddleResults = PaddleVideoTextRecognizer(
+                                            PaddleOcrModelManager(context)
+                                        ).recognize(
                                             context = context,
                                             videoUri = videoUri,
                                             sampleIntervalMs = 1500L,
@@ -644,8 +651,21 @@ fun EditScreen(
                                             cropRight = cropR,
                                             cropBottom = cropB
                                         )
+                                        if (automaticSource && paddleResults.isEmpty()) {
+                                            mlKitRecognizer.recognize(
+                                                context = context,
+                                                videoUri = videoUri,
+                                                sampleIntervalMs = 1500L,
+                                                profile = processingProfile,
+                                                sourceLanguage = sourceLanguage,
+                                                cropLeft = cropL,
+                                                cropTop = cropT,
+                                                cropRight = cropR,
+                                                cropBottom = cropB
+                                            )
+                                        } else paddleResults
                                     } else {
-                                        MlKitVideoTextRecognizer().recognize(
+                                        mlKitRecognizer.recognize(
                                             context = context,
                                             videoUri = videoUri,
                                             sampleIntervalMs = 1500L,
