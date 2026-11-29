@@ -46,7 +46,8 @@ class PaddleVideoTextRecognizer(
         cropLeft: Float,
         cropTop: Float,
         cropRight: Float,
-        cropBottom: Float
+        cropBottom: Float,
+        onProgress: suspend (Float) -> Unit = {}
     ): List<OcrSegment> = withContext(Dispatchers.IO) {
         require(sampleIntervalMs > 0L) { "Khoảng lấy mẫu phải lớn hơn 0." }
         val files = modelManager.ensureModels()
@@ -130,6 +131,7 @@ class PaddleVideoTextRecognizer(
                     }
                 }
                 timeMs += intervalMs
+                onProgress((timeMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f))
             }
             mergeRepeatedLines(output)
         } finally {
