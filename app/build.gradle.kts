@@ -84,7 +84,7 @@ android {
         jniLibs {
             useLegacyPackaging = true
             // OpenCV and FFmpeg ship the same C++ runtime; package one copy.
-            pickFirsts += setOf("**/libc++_shared.so")
+            pickFirsts += setOf("**/libc++_shared.so", "**/libonnxruntime.so")
         }
 
         resources {
@@ -134,7 +134,7 @@ dependencies {
 
     // Android AAR includes the native runtime. Exclude the duplicate JVM jar
     // pulled transitively by the published sherpa artifact.
-    implementation("com.github.k2-fsa:sherpa-onnx:v1.13.5")
+    implementation("com.github.k2-fsa:sherpa-onnx:v1.13.8")
 
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
