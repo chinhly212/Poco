@@ -100,6 +100,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":ppocr-sdk"))
     val composeBom = platform("androidx.compose:compose-bom:2024.09.02")
     implementation(composeBom)
 
