@@ -70,7 +70,7 @@ class MlKitVideoTextRecognizer : VideoTextRecognizer {
             var timeMs = 0L
 
             while (timeMs < durationMs) {
-                val original = retriever.getFrameAtTime(timeMs * 1000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                val original = retriever.getFrameAtTime(timeMs * 1000L, MediaMetadataRetriever.OPTION_CLOSEST)
                 if (original != null) {
                     val scaled = downscale(original, 1280)
                     val left = (cropLeft.coerceIn(0f, 0.98f) * scaled.width).toInt()
