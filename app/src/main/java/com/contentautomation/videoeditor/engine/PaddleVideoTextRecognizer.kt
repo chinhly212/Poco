@@ -15,7 +15,7 @@ import kotlin.math.min
 
 /** PP-OCRv5 Mobile detection + Chinese recognition for video frames. */
 class PaddleVideoTextRecognizer(
-    private val modelManager: PaddleOcrModelManager = PaddleOcrModelManagerHolder.create()
+    private val modelManager: PaddleOcrModelManager
 ) : VideoTextRecognizer {
 
     override suspend fun capability(context: Context) = EngineCapability(
@@ -176,9 +176,3 @@ class PaddleVideoTextRecognizer(
     }
 }
 
-/** Factory avoids retaining an Activity context in the OCR engine. */
-private object PaddleOcrModelManagerHolder {
-    fun create(): PaddleOcrModelManager = throw IllegalStateException(
-        "PaddleOcrModelManager phải được khởi tạo bằng Context."
-    )
-}
