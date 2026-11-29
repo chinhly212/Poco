@@ -56,13 +56,27 @@ class AiSubtitleTranslator {
             val clean = responseText.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
             val list = runCatching { JSONObject(clean).optJSONArray("translations") }.getOrNull()
                 ?: throw IOException("Gemini trả JSON dịch không hợp lệ ở nhóm ${batchIndex + 1}.")
+            val expectedIds = batch.map { it.id }.toSet()
+            val receivedIds = mutableSetOf<Long>()
             for (i in 0 until list.length()) {
-                val row = list.optJSONObject(i) ?: continue
+                val row = list.optJSONObject(i)
+                    ?: throw IOException("Gemini trả phần tử không hợp lệ ở nhóm ${batchIndex + 1}.")
                 val id = row.optLong("id", Long.MIN_VALUE)
                 val text = row.optString("text").trim()
-                if (id != Long.MIN_VALUE && text.isNotBlank()) translated[id] = text
+                if (id == Long.MIN_VALUE || id !in expectedIds) {
+                    throw IOException("Gemini trả ID ngoài nhóm dịch ở nhóm ${batchIndex + 1}.")
+                }
+                if (!receivedIds.add(id)) {
+                    throw IOException("Gemini trả ID trùng lặp ở nhóm ${batchIndex + 1}.")
+                }
+                if (text.isBlank()) {
+                    throw IOException("Gemini trả dòng dịch rỗng ở nhóm ${batchIndex + 1}.")
+                }
+                translated[id] = text
             }
-            if (batch.any { translated[it.id].isNullOrBlank() }) throw IOException("Gemini dịch thiếu đoạn ở nhóm ${batchIndex + 1}; không áp dụng.")
+            if (receivedIds != expectedIds) {
+                throw IOException("Gemini dịch thiếu hoặc sai số dòng ở nhóm ${batchIndex + 1}; không áp dụng.")
+            }
         }
         cues.map { cue -> cue.copy(translatedText = translated[cue.id] ?: throw IOException("Thiếu bản dịch #${cue.id}.")) }
     }
