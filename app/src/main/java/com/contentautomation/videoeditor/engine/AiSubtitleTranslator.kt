@@ -21,10 +21,24 @@ class AiSubtitleTranslator {
         require(cues.isNotEmpty()) { "Chưa có phụ đề để dịch." }
         require(geminiApiKey.isNotBlank()) { "Chưa lưu API Gemini. Vào Cài đặt > API để nhập khóa Gemini." }
         val translated = linkedMapOf<Long, String>()
-        cues.sortedBy { it.startMs }.chunked(12).forEachIndexed { batchIndex, batch ->
+        val orderedCues = cues.sortedBy { it.startMs }
+        orderedCues.chunked(12).forEachIndexed { batchIndex, batch ->
             val items = JSONArray()
             batch.forEach { items.put(JSONObject().put("id", it.id).put("text", it.sourceText)) }
-            val prompt = "Dịch phụ đề từ $sourceLanguage sang $targetLanguage. Giữ ý nghĩa, sắc thái, tên riêng và cách xưng hô. Không giải thích. Trả JSON duy nhất dạng {translations:[{id,text}]}, giữ ID và dịch đủ. Dữ liệu: $items"
+            // Context is supplied as reference only; neighboring lines are not re-translated.
+            val contextStart = (batchIndex * 12)
+            val previousContext = orderedCues
+                .subList((contextStart - 3).coerceAtLeast(0), contextStart)
+                .joinToString("\\n") { it.sourceText }
+            val nextStart = (contextStart + batch.size).coerceAtMost(orderedCues.size)
+            val nextContext = orderedCues
+                .subList(nextStart, (nextStart + 3).coerceAtMost(orderedCues.size))
+                .joinToString("\\n") { it.sourceText }
+            val prompt = "Bạn là biên dịch viên phụ đề chuyên nghiệp. Dịch từ $sourceLanguage sang $targetLanguage. " +
+                "Dùng ngữ cảnh trước/sau để hiểu mạch hội thoại, đại từ, tên riêng và sắc thái; không dịch lại phần ngữ cảnh. " +
+                "Giữ nguyên ID, số lượng dòng, ý nghĩa và cách xưng hô nhất quán. Mỗi dòng ngắn gọn, tự nhiên, phù hợp lời thoại. " +
+                "Không thêm giải thích, không gộp hoặc bỏ dòng. Chỉ trả JSON hợp lệ dạng {translations:[{id,text}]}. " +
+                "Ngữ cảnh trước: $previousContext. Ngữ cảnh sau: $nextContext. Các dòng cần dịch: $items"
             val body = JSONObject().put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
                 .put("generationConfig", JSONObject().put("temperature", 0.2).put("responseMimeType", "application/json"))
             val request = Request.Builder().url("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent")
