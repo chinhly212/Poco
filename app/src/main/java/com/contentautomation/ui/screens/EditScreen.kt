@@ -620,7 +620,8 @@ fun EditScreen(
                             }
                         }
                         result.onSuccess { found ->
-                            val nextId = (subtitles.maxOfOrNull { it.id } ?: 0L) + 1L
+                            subtitles.clear()
+                            val nextId = 1L
                             subtitles.addAll(found.mapIndexed { index, item ->
                                 SubtitleCue(
                                     id = nextId + index,
@@ -745,7 +746,8 @@ fun EditScreen(
                                 }
                             }
                             result.onSuccess { found ->
-                                val nextId = (subtitles.maxOfOrNull { it.id } ?: 0L) + 1L
+                                subtitles.clear()
+                                val nextId = 1L
                                 val converted = found.mapIndexed { index, item ->
                                     SubtitleCue(
                                         id = nextId + index,
@@ -779,7 +781,7 @@ fun EditScreen(
                 onClick = {
                     if (isTranslationRunning || subtitles.isEmpty()) return@Button
                     isTranslationRunning = true
-                    statusMessage = "Đang dịch phụ đề theo từng nhóm..."
+                    statusMessage = "Đang khởi động hai mô hình dịch dự phòng..."
                     val sourceCues = subtitles.toList()
                     coroutineScope.launch {
                         val result = runCatching {
@@ -788,7 +790,10 @@ fun EditScreen(
                                     cues = sourceCues,
                                     sourceLanguage = sourceLanguage,
                                     targetLanguage = targetLanguage,
-                                    geminiApiKey = vm.getSavedApiKeys()["gemini"].orEmpty()
+                                    geminiApiKey = vm.getSavedApiKeys()["gemini"].orEmpty(),
+                                    onProgress = { message ->
+                                        withContext(Dispatchers.Main) { statusMessage = message }
+                                    }
                                 )
                             }
                         }
