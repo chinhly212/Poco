@@ -22,6 +22,7 @@ import com.paddle.ocr.model.OCRRunResult
 import com.paddle.ocr.model.OCRError
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.File
 
 class PaddleOCR private constructor(
     private val engine: OCREngine,
@@ -47,6 +48,28 @@ class PaddleOCR private constructor(
             val appContext = context.applicationContext
             return withContext(Dispatchers.IO) {
                 val engine = OCREngine(appContext, config, engineConfig)
+                PaddleOCR(engine)
+            }
+        }
+
+        suspend fun createFromFiles(
+            context: Context,
+            detModelFile: File,
+            recModelFile: File,
+            recConfigFile: File,
+            config: PaddleOCRConfig = PaddleOCRConfig(),
+            engineConfig: EngineConfig = EngineConfig(),
+        ): PaddleOCR {
+            val appContext = context.applicationContext
+            return withContext(Dispatchers.IO) {
+                val engine = OCREngine(
+                    appContext,
+                    config,
+                    engineConfig,
+                    detModelFile = detModelFile,
+                    recModelFile = recModelFile,
+                    recConfigFile = recConfigFile,
+                )
                 PaddleOCR(engine)
             }
         }
