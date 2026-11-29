@@ -35,6 +35,11 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -322,7 +327,7 @@ fun AppNavHost(vm: MainViewModel, onCheckForUpdates: () -> Unit) {
             containerColor = Color.Transparent,
 
             bottomBar = {
-                if (!isChatDetail) {
+                if (!isChatDetail && currentRoute !in setOf(MuChiRoutes.EDIT, MuChiRoutes.AI, MuChiRoutes.CHAT)) {
                 GlassBottomBar(
                     items = listOf(
                         BottomItem(
@@ -509,6 +514,22 @@ fun AppNavHost(vm: MainViewModel, onCheckForUpdates: () -> Unit) {
                 composable(MuChiRoutes.API) {
                     ApiSettingsScreen(vm = vm, onBack = { navController.popBackStack() })
                 }
+            }
+        }
+
+        if (currentRoute in setOf(MuChiRoutes.EDIT, MuChiRoutes.AI, MuChiRoutes.CHAT)) {
+            IconButton(
+                onClick = { navigateTo(MuChiRoutes.HOME) },
+                modifier = Modifier
+                    .align(androidx.compose.ui.Alignment.TopStart)
+                    .padding(start = 8.dp, top = 8.dp)
+                    .background(Color(0xDD17191F), CircleShape)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Close,
+                    contentDescription = "Quay lại trang chủ",
+                    tint = Color.White
+                )
             }
         }
     }
