@@ -30,7 +30,8 @@ class AiSubtitleTranslator {
         cues: List<SubtitleCue>,
         sourceLanguage: String,
         targetLanguage: String,
-        geminiApiKey: String
+        geminiApiKey: String,
+        onProgress: suspend (String) -> Unit = {}
     ): List<SubtitleCue> = withContext(Dispatchers.IO) {
         require(cues.isNotEmpty()) { "Chưa có phụ đề để dịch." }
         require(geminiApiKey.isNotBlank()) { "Chưa lưu API Gemini. Vào Cài đặt > API để nhập khóa Gemini." }
@@ -39,6 +40,7 @@ class AiSubtitleTranslator {
         val orderedCues = cues.sortedBy { it.startMs }
 
         orderedCues.chunked(12).forEachIndexed { batchIndex, batch ->
+            onProgress("Đang chuẩn bị nhóm phụ đề ${batchIndex + 1}/${(orderedCues.size + 11) / 12}...")
             val contextStart = batchIndex * 12
             val previousContext = orderedCues
                 .subList((contextStart - 3).coerceAtLeast(0), contextStart)
@@ -67,8 +69,9 @@ class AiSubtitleTranslator {
             var batchTranslation: Map<Long, String>? = null
             val failures = mutableListOf<String>()
 
-            for (model in models) {
+            for ((modelIndex, model) in models.withIndex()) {
                 var modelSucceeded = false
+                onProgress("Đang dịch nhóm ${batchIndex + 1}: mô hình ${modelIndex + 1}/${models.size}...")
                 for (attempt in 0..2) {
                     try {
                         val request = Request.Builder()
@@ -124,7 +127,9 @@ class AiSubtitleTranslator {
                         val retryable = error !is TranslationHttpException ||
                             error.statusCode == 408 || error.statusCode == 429 || error.statusCode in 500..599
                         if (retryable && attempt < 2) {
-                            delay(if (attempt == 0) 5_000L else 10_000L)
+                            val waitSeconds = if (attempt == 0) 5 else 10
+                            onProgress("Mô hình tạm lỗi. Thử lại sau ${waitSeconds} giây...")
+                            delay(waitSeconds * 1_000L)
                         } else {
                             break
                         }
@@ -138,6 +143,7 @@ class AiSubtitleTranslator {
                     failures.takeLast(4).joinToString(" | ")
             )
             translated.putAll(result)
+            onProgress("Đã dịch ${translated.size}/${orderedCues.size} đoạn phụ đề.")
         }
 
         cues.map { cue ->
