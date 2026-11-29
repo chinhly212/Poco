@@ -362,6 +362,7 @@ fun AppNavHost(vm: MainViewModel, onCheckForUpdates: () -> Unit) {
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
+                    .padding(top = if (currentRoute in setOf(MuChiRoutes.EDIT, MuChiRoutes.AI, MuChiRoutes.CHAT)) 52.dp else 0.dp)
             ) {
 
                 composable(MuChiRoutes.HOME) {
