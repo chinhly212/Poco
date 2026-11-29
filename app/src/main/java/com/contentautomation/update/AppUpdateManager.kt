@@ -1,7 +1,6 @@
 package com.contentautomation.update
 
 import android.content.Context
-import android.net.Uri
 import android.os.Build
 import com.cundong.utils.PatchUtils
 import com.google.gson.JsonParser
@@ -37,7 +36,7 @@ data class AvailableUpdate(
 
 class AppUpdateManager(private val context: Context) {
     private val client = OkHttpClient()
-    private val githubApi = "https://api.github.com/repos/chinhly212/Poco"
+    private val latestManifestUrl = "https://github.com/chinhly212/Poco/releases/latest/download/update.json"
 
     suspend fun checkForUpdate(): AvailableUpdate? = withContext(Dispatchers.IO) {
         clearTemporaryUpdateFiles()
@@ -152,48 +151,26 @@ class AppUpdateManager(private val context: Context) {
     }
 
     /**
-     * GitHub browser_download_url có thể trả HTTP 403 qua redirect CDN.
-     * Tra cứu asset ID từ Releases API rồi tải bằng endpoint chính thức của GitHub.
+     * Đọc manifest qua URL tải trực tiếp của GitHub Releases.
+     * Không gọi /releases/latest API vì endpoint API công khai có giới hạn
+     * rate-limit và có thể trả HTTP 403 trên mạng di động.
      */
     private fun readLatestReleaseAsset(fileName: String): String {
-        val assetUrl = latestReleaseAssetApiUrl(fileName)
+        if (fileName != "update.json") {
+            throw IOException("Tệp manifest cập nhật không hợp lệ")
+        }
         val request = Request.Builder()
-            .url(assetUrl)
+            .url(latestManifestUrl)
+            .header("User-Agent", "MUCHI-Android-Updater")
             .header("Accept", "application/octet-stream")
-            .header("X-GitHub-Api-Version", "2022-11-28")
             .get()
             .build()
         return client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) {
-                throw IOException("Không thể tải $fileName (HTTP ${response.code})")
+                throw IOException("Không thể tải thông tin cập nhật (HTTP ${response.code})")
             }
-            response.body?.string() ?: throw IOException("Tệp $fileName không có dữ liệu")
+            response.body?.string() ?: throw IOException("Tệp update.json không có dữ liệu")
         }
-    }
-
-    private fun latestReleaseAssetApiUrl(fileName: String): String {
-        val request = Request.Builder()
-            .url("$githubApi/releases/latest")
-            .header("Accept", "application/vnd.github+json")
-            .header("X-GitHub-Api-Version", "2022-11-28")
-            .get()
-            .build()
-        val releaseJson = client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) {
-                throw IOException("Không thể lấy thông tin bản phát hành (HTTP ${response.code})")
-            }
-            response.body?.string() ?: throw IOException("GitHub không trả thông tin bản phát hành")
-        }
-
-        val release = JsonParser.parseString(releaseJson).asJsonObject
-        val assets = release.getAsJsonArray("assets")
-            ?: throw IOException("Bản phát hành không có danh sách tệp")
-        val asset = assets.firstOrNull {
-            it.asJsonObject.get("name")?.asString == fileName
-        }?.asJsonObject ?: throw IOException("Không tìm thấy tệp $fileName trong bản phát hành")
-        val assetId = asset.get("id")?.asLong
-            ?: throw IOException("GitHub không trả mã tệp $fileName")
-        return "$githubApi/releases/assets/$assetId"
     }
 
     private fun clearTemporaryUpdateFiles() {
@@ -239,14 +216,14 @@ class AppUpdateManager(private val context: Context) {
 
     private fun download(url: String, destination: File) {
         destination.parentFile?.mkdirs()
-        val fileName = Uri.parse(url).lastPathSegment
-            ?: throw IOException("Đường dẫn tệp cập nhật không hợp lệ")
+        if (!url.startsWith("https://github.com/chinhly212/Poco/releases/download/")) {
+            throw IOException("Đường dẫn APK cập nhật không thuộc GitHub Releases của MUCHI")
+        }
         try {
-            val assetUrl = latestReleaseAssetApiUrl(fileName)
             val request = Request.Builder()
-                .url(assetUrl)
-                .header("Accept", "application/octet-stream")
-                .header("X-GitHub-Api-Version", "2022-11-28")
+                .url(url)
+                .header("User-Agent", "MUCHI-Android-Updater")
+                .header("Accept", "application/vnd.android.package-archive")
                 .get()
                 .build()
             client.newCall(request).execute().use { response ->
