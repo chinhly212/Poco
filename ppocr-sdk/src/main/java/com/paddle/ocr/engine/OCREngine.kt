@@ -16,6 +16,7 @@ package com.paddle.ocr.engine
 
 import android.content.Context
 import android.graphics.Bitmap
+import java.io.File
 import com.paddle.ocr.EngineConfig
 import com.paddle.ocr.PaddleOCRConfig
 import com.paddle.ocr.model.ModelConfig
@@ -33,6 +34,9 @@ class OCREngine(
     detModelAsset: String = "models/det/inference.onnx",
     recModelAsset: String = "models/rec/inference.onnx",
     recConfigAsset: String = "models/rec/inference.yml",
+    detModelFile: File? = null,
+    recModelFile: File? = null,
+    recConfigFile: File? = null,
 ) {
     private val ortManager = ORTSessionManager(context, engineConfig)
     private val detectionEngine: DetectionEngine
@@ -42,9 +46,17 @@ class OCREngine(
     init {
         check(OpenCVUtils.init(context)) { "Không thể khởi tạo thư viện OpenCV cho OCR." }
         val configured = try {
-            ortManager.loadModels(detModelAsset, recModelAsset)
-            val recModelConfig = ModelConfig.parse(context, recConfigAsset)
-            recModelConfig
+            val externalFiles = listOf(detModelFile, recModelFile, recConfigFile)
+            if (externalFiles.any { it != null } && externalFiles.any { it == null }) {
+                throw IllegalArgumentException("Phải cung cấp đủ det, rec và recConfig file cho PP-OCR.")
+            }
+            if (detModelFile != null && recModelFile != null && recConfigFile != null) {
+                ortManager.loadModels(detModelFile, recModelFile)
+                ModelConfig.parse(recConfigFile)
+            } else {
+                ortManager.loadModels(detModelAsset, recModelAsset)
+                ModelConfig.parse(context, recConfigAsset)
+            }
         } catch (t: Throwable) {
             ortManager.release()
             throw t
