@@ -129,13 +129,39 @@ class MlKitVideoTextRecognizer : VideoTextRecognizer {
     private fun mergeAdjacentDuplicates(input: List<OcrSegment>): List<OcrSegment> {
         val output = mutableListOf<OcrSegment>()
         input.forEach { current ->
-            val previous = output.lastOrNull()
-            if (previous != null && previous.text.equals(current.text, ignoreCase = true) &&
-                current.startMs <= previous.endMs + 500L
-            ) {
-                output[output.lastIndex] = previous.copy(endMs = max(previous.endMs, current.endMs))
+            // A repeated string in a different screen region is a different caption.
+            // Match both text and geometry so separate labels are never collapsed.
+            val matchIndex = output.indexOfLast { previous ->
+                val sameText = previous.text.equals(current.text, ignoreCase = true)
+                val nearInTime = current.startMs <= previous.endMs + 500L
+                val left = max(previous.left, current.left)
+                val top = max(previous.top, current.top)
+                val right = minOf(previous.right, current.right)
+                val bottom = minOf(previous.bottom, current.bottom)
+                val intersection = max(0f, right - left) * max(0f, bottom - top)
+                val areaA = max(0f, previous.right - previous.left) *
+                    max(0f, previous.bottom - previous.top)
+                val areaB = max(0f, current.right - current.left) *
+                    max(0f, current.bottom - current.top)
+                val union = areaA + areaB - intersection
+                val iou = if (union > 0f) intersection / union else 0f
+                val centerDistance = kotlin.math.hypot(
+                    ((previous.left + previous.right) - (current.left + current.right)) / 2f,
+                    ((previous.top + previous.bottom) - (current.top + current.bottom)) / 2f
+                )
+                sameText && nearInTime && (iou >= 0.35f || centerDistance <= 0.06f)
+            }
+            if (matchIndex >= 0) {
+                val previous = output[matchIndex]
+                output[matchIndex] = previous.copy(
+                    endMs = max(previous.endMs, current.endMs),
+                    left = minOf(previous.left, current.left),
+                    top = minOf(previous.top, current.top),
+                    right = max(previous.right, current.right),
+                    bottom = max(previous.bottom, current.bottom)
+                )
             } else output += current
         }
-        return output
+        return output.sortedBy { it.startMs }
     }
 }
