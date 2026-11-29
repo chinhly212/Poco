@@ -41,7 +41,16 @@ class SherpaOnnxVideoSpeechRecognizer(
         videoUri: Uri,
         profile: ProcessingProfile,
         sourceLanguage: String
+    ): List<SpeechSegment> = recognizeWithProgress(context, videoUri, profile, sourceLanguage) { _, _ -> }
+
+    suspend fun recognizeWithProgress(
+        context: Context,
+        videoUri: Uri,
+        profile: ProcessingProfile,
+        sourceLanguage: String,
+        onProgress: suspend (Float, String) -> Unit
     ): List<SpeechSegment> = withContext(Dispatchers.IO) {
+        onProgress(0.02f, "Đang chuẩn bị tách âm thanh video...")
         require(modelManager.isInstalled()) { "Chưa có mô hình STT. Hãy tải mô hình tiếng Trung trước." }
         val normalizedLanguage = sourceLanguage.trim().lowercase()
         require(
@@ -67,6 +76,7 @@ class SherpaOnnxVideoSpeechRecognizer(
                 input.outputStream().use { target -> source.copyTo(target) }
             } ?: error("Không mở được video nguồn.")
 
+            onProgress(0.08f, "Đang tách âm thanh và chuẩn hóa 16 kHz...")
             val command = "-y -i ${quote(input.absolutePath)} -vn -ac 1 -ar 16000 -f s16le ${quote(pcm.absolutePath)}"
             val session = FFmpegKit.execute(command)
             if (!ReturnCode.isSuccess(session.returnCode)) {
@@ -74,6 +84,7 @@ class SherpaOnnxVideoSpeechRecognizer(
             }
             require(pcm.length() >= 2L) { "Video không có luồng âm thanh hợp lệ." }
 
+            onProgress(0.18f, "Đã tách âm thanh. Đang nhận diện từng đoạn...")
             val threads = when (profile) {
                 ProcessingProfile.LOW_MEMORY -> 1
                 ProcessingProfile.BALANCED -> 2
@@ -90,7 +101,9 @@ class SherpaOnnxVideoSpeechRecognizer(
                 config = OfflineRecognizerConfig(modelConfig = modelConfig)
             )
             try {
-                decodeInChunks(recognizer, pcm)
+                decodeInChunks(recognizer, pcm) { progress ->
+                    onProgress(0.18f + progress * 0.82f, "Đang nhận diện lời nói: ${(progress * 100).toInt()}%")
+                }
             } finally {
                 recognizer.release()
             }
@@ -100,9 +113,10 @@ class SherpaOnnxVideoSpeechRecognizer(
         }
     }
 
-    private fun decodeInChunks(
+    private suspend fun decodeInChunks(
         recognizer: OfflineRecognizer,
-        pcmFile: File
+        pcmFile: File,
+        onProgress: suspend (Float) -> Unit
     ): List<SpeechSegment> {
         val sampleRate = 16_000
         val chunkSamples = sampleRate * 10
@@ -137,6 +151,7 @@ class SherpaOnnxVideoSpeechRecognizer(
                     }
                 }
                 startSample += sampleCount
+                onProgress((startSample.toFloat() / totalSamples.toFloat()).coerceIn(0f, 1f))
             }
         }
         return output
