@@ -133,6 +133,7 @@ fun EditScreen(
     var subtitleDraft by remember { mutableStateOf("") }
     var statusMessage by remember { mutableStateOf("Chọn video để bắt đầu dự án.") }
     var activeTool by remember { mutableStateOf("AI") }
+    var recognitionMode by remember { mutableStateOf("OCR") }
     var playbackPositionMs by remember { mutableStateOf(0L) }
     var videoDurationMs by remember { mutableStateOf(0L) }
     var videoAspectRatio by remember { mutableStateOf(16f / 9f) }
@@ -473,6 +474,48 @@ fun EditScreen(
             }
         }
 
+        if (subtitles.isNotEmpty()) {
+            SectionCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SectionTitle("Phụ đề • ${subtitles.size} đoạn", Icons.Outlined.ClosedCaption)
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        formatEditorTime(playbackPositionMs),
+                        color = StudioCyan,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                subtitles.forEachIndexed { index, cue ->
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                            .background(if (selectedSubtitleId == cue.id) EditSurface else Color.Transparent)
+                            .clickable { selectedSubtitleId = cue.id }
+                            .padding(7.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Text(
+                            "${index + 1}  ${formatEditorTime(cue.startMs)} – ${formatEditorTime(cue.endMs)}",
+                            color = StudioCyan,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        OutlinedTextField(
+                            value = cue.translatedText.ifBlank { cue.sourceText },
+                            onValueChange = { edited ->
+                                subtitles[index] = cue.copy(translatedText = edited)
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Nội dung phụ đề", color = EditMuted) },
+                            textStyle = androidx.compose.ui.text.TextStyle(color = EditInk, fontSize = 13.sp),
+                            minLines = 1,
+                            maxLines = 3
+                        )
+                    }
+                }
+            }
+        }
+
         Column(
             Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp))
                 .background(StudioPanel).verticalScroll(rememberScrollState()).padding(10.dp),
@@ -495,6 +538,23 @@ fun EditScreen(
                 label = { Text("Ngôn ngữ đích") },
                 singleLine = true
             )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("OCR" to "Nhận diện chữ", "STT" to "Nhận diện lời nói").forEach { (mode, label) ->
+                    val selected = recognitionMode == mode
+                    Text(
+                        label,
+                        modifier = Modifier.weight(1f).clip(RoundedCornerShape(9.dp))
+                            .background(if (selected) StudioCyan else EditSurface)
+                            .clickable { recognitionMode = mode }
+                            .padding(vertical = 11.dp, horizontal = 6.dp),
+                        color = if (selected) Color(0xFF071013) else Color.White,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                }
+            }
+            if (recognitionMode == "STT") {
             WorkflowRow("Nhận diện lời nói (STT)", "Tạo văn bản kèm mốc thời gian", Icons.Outlined.Mic)
             Button(
                 onClick = {
@@ -567,6 +627,8 @@ fun EditScreen(
             ) {
                 Text(if (isSpeechRunning) "Đang nhận diện lời nói..." else "Nhận diện lời nói trong video")
             }
+            }
+            if (recognitionMode == "OCR") {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 WorkflowRow("Nhận diện chữ trong hình (OCR)", "Chỉ đọc nội dung bên trong khung chọn", Icons.Outlined.TextFields)
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -691,6 +753,7 @@ fun EditScreen(
                 ) {
                     Text(if (isOcrRunning) "Đang nhận diện..." else "Quét chữ trong video")
                 }
+            }
             }
             WorkflowRow("Dịch theo ngữ cảnh", "Dùng API Gemini đã lưu trong Cài đặt > API", Icons.Outlined.Language, status = "AI API")
             Button(
