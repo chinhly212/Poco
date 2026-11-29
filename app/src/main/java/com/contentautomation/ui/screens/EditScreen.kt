@@ -80,7 +80,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import com.contentautomation.ui.components.GText
+import com.contentautomation.ui.components.GText as BaseGText
 import com.contentautomation.videoeditor.domain.SrtCodec
 import com.contentautomation.videoeditor.domain.SubtitleCue
 import com.contentautomation.videoeditor.engine.AndroidDeviceResourceMonitor
@@ -103,6 +103,18 @@ private val EditSurface = Color(0xFF14161A)
 private val StudioBg = Color(0xFF0B0C0E)
 private val StudioPanel = Color(0xFF1A1D23)
 private val StudioCyan = Color(0xFF18D2D8)
+
+@Composable
+private fun GText(
+    text: String,
+    size: androidx.compose.ui.unit.TextUnit,
+    modifier: Modifier = Modifier,
+    weight: FontWeight = FontWeight.Normal,
+    color: Color = EditInk,
+    align: androidx.compose.ui.text.style.TextAlign? = null
+) {
+    BaseGText(text, size, modifier, weight, color, align)
+}
 
 @OptIn(UnstableApi::class)
 @Composable
