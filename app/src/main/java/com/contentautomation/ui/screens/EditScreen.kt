@@ -358,8 +358,9 @@ fun EditScreen(
                 GText("MUCHI Edit", 16.sp, weight = FontWeight.Bold, color = Color.White)
                 Text("AI UHD", modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(StudioCyan.copy(alpha = 0.16f)).padding(horizontal = 6.dp, vertical = 3.dp), color = StudioCyan, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
-                OutlinedButton(onClick = onImportVideo, colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) { Text(if (selectedVideoName == null) "+ Thêm video" else "Đổi video") }
-                OutlinedButton(onClick = { activeTool = "Xuất"; showToolSheet = true }, colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) { Text("Xuất") }
+                if (selectedVideoUri == null) {
+                    OutlinedButton(onClick = onImportVideo, colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) { Text("+ Thêm video") }
+                }
             }
         }
 
@@ -652,7 +653,7 @@ fun EditScreen(
                     }
                 },
                 enabled = selectedVideoUri != null && hasSpeechModel && !isSpeechRunning,
-                colors = ButtonDefaults.buttonColors(containerColor = EditInk),
+                colors = ButtonDefaults.buttonColors(containerColor = StudioCyan, contentColor = Color(0xFF071013), disabledContainerColor = StudioPanel, disabledContentColor = EditMuted),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(if (isSpeechRunning) "Đang nhận diện lời nói..." else "Nhận diện lời nói trong video")
@@ -1122,6 +1123,13 @@ fun EditScreen(
         }
 
         if (activeTool == "Điều chỉnh") {
+        SectionCard {
+            Button(
+                onClick = { activeTool = "Xuất" },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = StudioCyan, contentColor = Color(0xFF071013))
+            ) { Text("Cấu hình và xuất video") }
+        }
         SectionCard {
             SectionTitle("8. Cắt, tốc độ và chuyển cảnh", Icons.Outlined.Movie)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
