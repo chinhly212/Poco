@@ -361,6 +361,10 @@ fun EditScreen(
             }
         }
 
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
         SectionCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 GText("Video", 13.sp, weight = FontWeight.SemiBold, color = EditInk)
@@ -1234,6 +1238,8 @@ fun EditScreen(
         GText(statusMessage, 11.sp, color = EditMuted)
                 }
             }
+        }
+
         }
 
         Row(
