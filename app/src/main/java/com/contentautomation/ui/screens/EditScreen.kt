@@ -59,6 +59,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -202,6 +203,7 @@ fun EditScreen(
 
         val coroutineScope = rememberCoroutineScope()
     var isOcrRunning by remember { mutableStateOf(false) }
+    var recognitionProgress by remember { mutableStateOf(0f) }
     var isSpeechModelDownloading by remember { mutableStateOf(false) }
     var isSpeechRunning by remember { mutableStateOf(false) }
     var isTranslationRunning by remember { mutableStateOf(false) }
@@ -651,6 +653,15 @@ fun EditScreen(
             if (recognitionMode == "OCR") {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 WorkflowRow("Nhận diện chữ trong hình (OCR)", "Chỉ đọc nội dung bên trong khung chọn", Icons.Outlined.TextFields)
+                if (isOcrRunning) {
+                    LinearProgressIndicator(
+                        progress = recognitionProgress,
+                        modifier = Modifier.fillMaxWidth(),
+                        color = StudioCyan,
+                        trackColor = EditBorder
+                    )
+                    Text("Đang quét khung hình: ${(recognitionProgress * 100).toInt()}%", color = EditMuted, fontSize = 11.sp)
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         if (cropSelectionEnabled) "Vùng chọn OCR: bật" else "Vùng chọn OCR: tắt",
@@ -671,7 +682,8 @@ fun EditScreen(
                         val videoUri = selectedVideoUri
                         if (videoUri == null || isOcrRunning) return@Button
                         isOcrRunning = true
-                        statusMessage = "Đang quét chữ trong video..."
+                        recognitionProgress = 0f
+                        statusMessage = "Đang chuẩn bị mô hình và quét vùng chữ đã chọn..."
                         coroutineScope.launch {
                             val result = runCatching {
                                 withContext(Dispatchers.IO) {
@@ -701,7 +713,13 @@ fun EditScreen(
                                                 cropLeft = cropL,
                                                 cropTop = cropT,
                                                 cropRight = cropR,
-                                                cropBottom = cropB
+                                                cropBottom = cropB,
+                                                onProgress = { progress ->
+                                                    withContext(Dispatchers.Main) {
+                                                        recognitionProgress = progress
+                                                        statusMessage = "Đang nhận diện chữ: ${(progress * 100).toInt()}%"
+                                                    }
+                                                }
                                             )
                                             if (automaticSource && paddleResults.isEmpty()) {
                                                 mlKitRecognizer.recognize(
@@ -766,6 +784,7 @@ fun EditScreen(
                                 statusMessage = "OCR thất bại: ${it.message ?: "Lỗi không xác định"}"
                             }
                             isOcrRunning = false
+                            if (result.isSuccess) recognitionProgress = 1f
                         }
                     },
                     enabled = selectedVideoUri != null && !isOcrRunning,
