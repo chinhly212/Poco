@@ -609,15 +609,22 @@ fun EditScreen(
                     val videoUri = selectedVideoUri ?: return@Button
                     if (isSpeechRunning) return@Button
                     isSpeechRunning = true
-                    statusMessage = "Đang tách âm thanh và nhận diện lời nói..."
+                    recognitionProgress = 0f
+                    statusMessage = "Đang chuẩn bị nhận diện lời nói..."
                     coroutineScope.launch {
                         val result = runCatching {
                             withContext(Dispatchers.IO) {
-                                SherpaOnnxVideoSpeechRecognizer(speechModelManager).recognize(
+                                SherpaOnnxVideoSpeechRecognizer(speechModelManager).recognizeWithProgress(
                                     context = context,
                                     videoUri = videoUri,
                                     profile = processingProfile,
-                                    sourceLanguage = sourceLanguage
+                                    sourceLanguage = sourceLanguage,
+                                    onProgress = { progress, message ->
+                                        withContext(Dispatchers.Main) {
+                                            recognitionProgress = progress
+                                            statusMessage = message
+                                        }
+                                    }
                                 )
                             }
                         }
@@ -641,6 +648,7 @@ fun EditScreen(
                             statusMessage = "STT thất bại: " + (it.message ?: "Lỗi không xác định")
                         }
                         isSpeechRunning = false
+                        if (result.isSuccess) recognitionProgress = 1f
                     }
                 },
                 enabled = selectedVideoUri != null && hasSpeechModel && !isSpeechRunning,
