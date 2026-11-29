@@ -210,6 +210,7 @@ fun EditScreen(
     var isSpeechModelDownloading by remember { mutableStateOf(false) }
     var isSpeechRunning by remember { mutableStateOf(false) }
     var isTranslationRunning by remember { mutableStateOf(false) }
+    var translationProgress by remember { mutableStateOf(0f) }
     var isDubbingRunning by remember { mutableStateOf(false) }
     var isExportRunning by remember { mutableStateOf(false) }
     var burnInSubtitles by remember { mutableStateOf(false) }
@@ -805,11 +806,16 @@ fun EditScreen(
                 }
             }
             }
-            WorkflowRow("Dịch theo ngữ cảnh", "Dùng API Gemini đã lưu trong Cài đặt > API", Icons.Outlined.Language, status = "AI API")
+            WorkflowRow("Dịch theo ngữ cảnh", "Hai mô hình Gemini dự phòng • API trong Cài đặt", Icons.Outlined.Language, status = "2 AI")
+            if (isTranslationRunning) {
+                LinearProgressIndicator(progress = translationProgress, modifier = Modifier.fillMaxWidth(), color = StudioCyan, trackColor = EditBorder)
+                Text(statusMessage, color = EditMuted, fontSize = 11.sp)
+            }
             Button(
                 onClick = {
                     if (isTranslationRunning || subtitles.isEmpty()) return@Button
                     isTranslationRunning = true
+                    translationProgress = 0f
                     statusMessage = "Đang khởi động hai mô hình dịch dự phòng..."
                     val sourceCues = subtitles.toList()
                     coroutineScope.launch {
@@ -821,7 +827,14 @@ fun EditScreen(
                                     targetLanguage = targetLanguage,
                                     geminiApiKey = vm.getSavedApiKeys()["gemini"].orEmpty(),
                                     onProgress = { message ->
-                                        withContext(Dispatchers.Main) { statusMessage = message }
+                                        withContext(Dispatchers.Main) {
+                                            statusMessage = message
+                                            Regex("(\\\\d+)/(\\\\d+) đoạn").find(message)?.let { match ->
+                                                val done = match.groupValues[1].toFloatOrNull() ?: 0f
+                                                val total = match.groupValues[2].toFloatOrNull() ?: 1f
+                                                translationProgress = (done / total).coerceIn(0f, 1f)
+                                            }
+                                        }
                                     }
                                 )
                             }
@@ -829,6 +842,7 @@ fun EditScreen(
                         result.onSuccess { translated ->
                             subtitles.clear()
                             subtitles.addAll(translated)
+                            translationProgress = 1f
                             statusMessage = "Đã dịch ${translated.size} đoạn phụ đề sang ${targetLanguage}."
                         }.onFailure {
                             statusMessage = "Dịch phụ đề thất bại: ${it.message ?: "Lỗi không xác định"}"
