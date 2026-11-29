@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -58,6 +59,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -118,7 +120,7 @@ private fun GText(
     BaseGText(text, size, modifier, weight, color, align)
 }
 
-@OptIn(UnstableApi::class)
+@OptIn(UnstableApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun EditScreen(
     vm: MainViewModel,
@@ -133,6 +135,7 @@ fun EditScreen(
     var subtitleDraft by remember { mutableStateOf("") }
     var statusMessage by remember { mutableStateOf("Chọn video để bắt đầu dự án.") }
     var activeTool by remember { mutableStateOf("AI") }
+    var showToolSheet by remember { mutableStateOf(false) }
     var recognitionMode by remember { mutableStateOf("OCR") }
     var playbackPositionMs by remember { mutableStateOf(0L) }
     var videoDurationMs by remember { mutableStateOf(0L) }
@@ -354,7 +357,7 @@ fun EditScreen(
                 Text("AI UHD", modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(StudioCyan.copy(alpha = 0.16f)).padding(horizontal = 6.dp, vertical = 3.dp), color = StudioCyan, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
                 OutlinedButton(onClick = onImportVideo, colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) { Text(if (selectedVideoName == null) "+ Thêm video" else "Đổi video") }
-                OutlinedButton(onClick = { activeTool = "Xuất" }, colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) { Text("Xuất") }
+                OutlinedButton(onClick = { activeTool = "Xuất"; showToolSheet = true }, colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) { Text("Xuất") }
             }
         }
 
@@ -516,11 +519,23 @@ fun EditScreen(
             }
         }
 
-        Column(
-            Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp))
-                .background(StudioPanel).verticalScroll(rememberScrollState()).padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
+        if (showToolSheet) {
+            ModalBottomSheet(
+                onDismissRequest = { showToolSheet = false },
+                containerColor = StudioPanel,
+                contentColor = EditInk,
+                dragHandle = {
+                    Box(
+                        Modifier.padding(vertical = 8.dp).size(width = 42.dp, height = 4.dp)
+                            .clip(RoundedCornerShape(4.dp)).background(EditMuted)
+                    )
+                }
+            ) {
+                Column(
+                    Modifier.fillMaxWidth().heightIn(max = 560.dp)
+                        .verticalScroll(rememberScrollState()).padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                 if (activeTool == "AI") {
         SectionCard {
             SectionTitle("2. Nhận diện và dịch", Icons.Outlined.Language)
@@ -1217,6 +1232,8 @@ fun EditScreen(
         }
 
         GText(statusMessage, 11.sp, color = EditMuted)
+                }
+            }
         }
 
         Row(
@@ -1234,7 +1251,7 @@ fun EditScreen(
                     label,
                     modifier = Modifier.weight(1f).clip(RoundedCornerShape(9.dp))
                         .background(if (selected) StudioCyan else StudioPanel)
-                        .clickable { activeTool = tool }
+                        .clickable { activeTool = tool; showToolSheet = true }
                         .padding(horizontal = 3.dp, vertical = 12.dp),
                     color = if (selected) Color(0xFF071013) else Color.White,
                     fontSize = 10.sp,
