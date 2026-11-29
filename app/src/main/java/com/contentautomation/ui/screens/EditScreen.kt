@@ -54,6 +54,9 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Divider
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
@@ -546,19 +549,17 @@ fun EditScreen(
                 if (activeTool == "AI") {
         SectionCard {
             SectionTitle("2. Nhận diện và dịch", Icons.Outlined.Language)
-            OutlinedTextField(
+            LanguageDropdown(
+                label = "Ngôn ngữ nguồn",
                 value = sourceLanguage,
-                onValueChange = { sourceLanguage = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text("Ngôn ngữ nguồn") },
-                singleLine = true
+                options = listOf("Tự động nhận diện", "Tiếng Trung", "Tiếng Anh", "Tiếng Việt", "Tiếng Nhật", "Tiếng Hàn"),
+                onSelect = { sourceLanguage = it }
             )
-            OutlinedTextField(
+            LanguageDropdown(
+                label = "Ngôn ngữ đích",
                 value = targetLanguage,
-                onValueChange = { targetLanguage = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text("Ngôn ngữ đích") },
-                singleLine = true
+                options = listOf("Tiếng Việt", "Tiếng Anh", "Tiếng Trung", "Tiếng Nhật", "Tiếng Hàn"),
+                onSelect = { targetLanguage = it }
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("OCR" to "Nhận diện chữ", "STT" to "Nhận diện lời nói").forEach { (mode, label) ->
@@ -1390,6 +1391,45 @@ private fun CropSelectionOverlay(
         drawRect(StudioCyan, topLeft = Offset(l, t), size = Size(r - l, b - t), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
         drawCircle(StudioCyan, radius = 7.dp.toPx(), center = Offset(r, b))
         drawCircle(Color.White, radius = 2.5.dp.toPx(), center = Offset(r, b))
+    }
+}
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun LanguageDropdown(
+    label: String,
+    value: String,
+    options: List<String>,
+    onSelect: (String) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    ExposedDropdownMenuBox(
+        expanded = expanded,
+        onExpandedChange = { expanded = !expanded }
+    ) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = {},
+            readOnly = true,
+            label = { Text(label, color = EditMuted) },
+            modifier = Modifier.fillMaxWidth().menuAnchor(),
+            singleLine = true,
+            textStyle = androidx.compose.ui.text.TextStyle(color = EditInk, fontSize = 14.sp)
+        )
+        ExposedDropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false }
+        ) {
+            options.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(option) },
+                    onClick = {
+                        onSelect(option)
+                        expanded = false
+                    }
+                )
+            }
+        }
     }
 }
 
