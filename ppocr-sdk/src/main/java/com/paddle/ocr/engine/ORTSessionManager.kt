@@ -21,6 +21,7 @@ import android.content.Context
 import com.paddle.ocr.EngineConfig
 import com.paddle.ocr.model.OCRError
 import java.nio.FloatBuffer
+import java.io.File
 
 class ORTSessionManager(
     private val context: Context,
@@ -35,6 +36,16 @@ class ORTSessionManager(
         private set
 
     fun loadModels(detAssetPath: String, recAssetPath: String) {
+        loadModelsFromBytes(readModelAsset(detAssetPath), readModelAsset(recAssetPath))
+    }
+
+    fun loadModels(detModelFile: File, recModelFile: File) {
+        val detBytes = readModelFile(detModelFile, "detection")
+        val recBytes = readModelFile(recModelFile, "recognition")
+        loadModelsFromBytes(detBytes, recBytes)
+    }
+
+    private fun loadModelsFromBytes(detBytes: ByteArray, recBytes: ByteArray) {
         val loadStart = System.currentTimeMillis()
         env = OrtEnvironment.getEnvironment()
         val opts = OrtSession.SessionOptions().apply {
@@ -43,8 +54,6 @@ class ORTSessionManager(
         }
         try {
             val ortEnv = env ?: throw OCRError.ModelLoadFailed("OCR", Exception("Environment not initialized"))
-            val detBytes = readModelAsset(detAssetPath)
-            val recBytes = readModelAsset(recAssetPath)
             try {
                 detSession = ortEnv.createSession(detBytes, opts)
             } catch (t: Throwable) {
@@ -101,6 +110,15 @@ class ORTSessionManager(
                 recSession = null
                 env = null
             }
+        }
+    }
+
+    private fun readModelFile(file: File, modelName: String): ByteArray {
+        return try {
+            if (!file.isFile || file.length() <= 0L) throw IllegalStateException("Model file is missing or empty")
+            file.readBytes()
+        } catch (t: Throwable) {
+            throw OCRError.ModelNotFound(file.absolutePath, t)
         }
     }
 
