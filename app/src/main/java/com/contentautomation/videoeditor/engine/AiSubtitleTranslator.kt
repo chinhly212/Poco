@@ -29,11 +29,11 @@ class AiSubtitleTranslator {
             val contextStart = (batchIndex * 12)
             val previousContext = orderedCues
                 .subList((contextStart - 3).coerceAtLeast(0), contextStart)
-                .joinToString("\\n") { it.sourceText }
+                .joinToString("\n") { it.sourceText }
             val nextStart = (contextStart + batch.size).coerceAtMost(orderedCues.size)
             val nextContext = orderedCues
                 .subList(nextStart, (nextStart + 3).coerceAtMost(orderedCues.size))
-                .joinToString("\\n") { it.sourceText }
+                .joinToString("\n") { it.sourceText }
             val prompt = "Bạn là biên dịch viên phụ đề chuyên nghiệp. Dịch từ $sourceLanguage sang $targetLanguage. " +
                 "Dùng ngữ cảnh trước/sau để hiểu mạch hội thoại, đại từ, tên riêng và sắc thái; không dịch lại phần ngữ cảnh. " +
                 "Giữ nguyên ID, số lượng dòng, ý nghĩa và cách xưng hô nhất quán. Mỗi dòng ngắn gọn, tự nhiên, phù hợp lời thoại. " +
