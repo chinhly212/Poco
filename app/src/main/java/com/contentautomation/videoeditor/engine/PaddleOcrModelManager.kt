@@ -70,7 +70,7 @@ class PaddleOcrModelManager(context: Context) {
             setRequestProperty("User-Agent", "MUCHI-Android/1.0")
         }
 
-        try {
+        return try {
             connection.connect()
             val status = connection.responseCode
             if (status !in 200..299) {
