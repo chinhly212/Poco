@@ -84,7 +84,7 @@ android {
         jniLibs {
             useLegacyPackaging = true
             // OpenCV and FFmpeg ship the same C++ runtime; package one copy.
-            pickFirsts += setOf("**/libc++_shared.so", "**/libonnxruntime.so")
+            pickFirsts += setOf("**/libc++_shared.so", "**/libonnxruntime.so", "**/libonnxruntime4j_jni.so")
         }
 
         resources {
