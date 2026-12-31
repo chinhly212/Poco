@@ -57,7 +57,9 @@ internal object EditorRenderProcessor {
         output.delete()
 
         fun quote(file: File) = "'" + file.absolutePath.replace("'", "'\\''") + "'"
-        val command = StringBuilder("-y -i ${quote(source)}")
+        // Apply the input rotation matrix to the actual frames during export.
+        // Clear the output rotation tag so players do not rotate the frames twice.
+        val command = StringBuilder("-y -autorotate -i ${quote(source)}")
         if (music != null) command.append(" -i ${quote(music)}")
         if (logo != null) command.append(" -i ${quote(logo)}")
 
@@ -172,7 +174,7 @@ internal object EditorRenderProcessor {
         // Bound the output by the source video's duration. Do not use -shortest:
         // an early-ending source audio stream must not truncate the video.
         fun executeExport(videoEncoderOptions: String) = FFmpegKit.execute(
-            "$baseCommand $videoEncoderOptions -c:a aac -b:a 192k -t $durationSeconds -movflags +faststart ${quote(output)}"
+            "$baseCommand $videoEncoderOptions -c:a aac -b:a 192k -t $durationSeconds -metadata:s:v:0 rotate=0 -movflags +faststart ${quote(output)}"
         )
 
         // Prefer Android's hardware H.264 encoder; fall back to FFmpeg's built-in MPEG-4
