@@ -97,7 +97,7 @@ internal object EditorRenderProcessor {
                 return "%02d:%02d:%02d,%03d".format(hours, minutes, seconds, millis)
             }
             val subtitleFile = File(output.parentFile ?: source.parentFile, "muchi-editor-subtitle.srt")
-            val subtitleBody = cleanedSubtitle.replace("\r\n", "\n").replace("\r", "\n").trim()
+            val subtitleBody = cleanedSubtitle.replace("\r\n", "\n").replace("\r", "\n").replace("\uFEFF", "").trim()
             val hasTimedCues = subtitleBody.contains("-->")
             if (hasTimedCues) {
                 val blocks = subtitleBody.split(Regex("\\n[ \\t]*\\n"))
