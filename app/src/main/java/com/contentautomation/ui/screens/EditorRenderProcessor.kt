@@ -42,6 +42,14 @@ internal object EditorRenderProcessor {
             ?: error("Không đọc được thông tin video nguồn.")
         val durationSeconds = sourceInfo.duration?.toDoubleOrNull()
             ?: error("Không xác định được thời lượng video nguồn.")
+        val sourceHasAudio = sourceInfo.streams?.any { it.type == "audio" } == true
+        if (music != null) {
+            val musicInfo = FFprobeKit.getMediaInformation(music.absolutePath).mediaInformation
+                ?: error("Không đọc được thông tin tệp nhạc.")
+            require(musicInfo.streams?.any { it.type == "audio" } == true) {
+                "Tệp nhạc không chứa luồng âm thanh hợp lệ."
+            }
+        }
         require(durationSeconds.isFinite() && durationSeconds > 0.0) {
             "Thời lượng video nguồn không hợp lệ."
         }
@@ -137,15 +145,12 @@ internal object EditorRenderProcessor {
             videoLabel = "withsubtitles"
         }
 
-        val sourceHasAudio = if (music != null) {
-            FFprobeKit.getMediaInformation(source.absolutePath)
-                .mediaInformation?.streams?.any { it.type == "audio" } == true
-        } else false
-
         if (music != null && sourceHasAudio) {
             filters += "[0:a:0]volume=1.0[originalAudio]"
             filters += "[1:a:0]volume=$musicVolume[musicAudio]"
-            filters += "[originalAudio][musicAudio]amix=inputs=2:duration=first:dropout_transition=2[mixedAudio]"
+            // Keep whichever input lasts longer, then pad silence if both end
+            // before the video. The output -t option caps this at video duration.
+            filters += "[originalAudio][musicAudio]amix=inputs=2:duration=longest:dropout_transition=2,apad[mixedAudio]"
         }
 
         if (filters.isNotEmpty()) {
@@ -155,7 +160,7 @@ internal object EditorRenderProcessor {
         else command.append(" -map 0:v:0")
 
         when {
-            music == null -> command.append(" -map 0:a?")
+            music == null -> command.append(" -map 0:a:0?")
             sourceHasAudio -> command.append(" -map '[mixedAudio]'")
             else -> {
                 // Pad a short background track with silence so -shortest is
