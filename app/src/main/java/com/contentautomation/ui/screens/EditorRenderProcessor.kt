@@ -19,7 +19,12 @@ internal object EditorRenderProcessor {
         subtitleText: String = "",
         logoScale: Float = 0.20f,
         logoX: Float = 0.90f,
-        logoY: Float = 0.90f
+        logoY: Float = 0.90f,
+        blurX: Float = 0.25f,
+        blurY: Float = 0.25f,
+        blurWidth: Float = 0.40f,
+        blurHeight: Float = 0.30f,
+        blurStrength: Float = 10f
     ) = withContext(Dispatchers.IO) {
         require(source.exists() && source.length() > 0L) { "Không tìm thấy video nguồn." }
         require(music == null || (music.exists() && music.length() > 0L)) { "Tệp nhạc không hợp lệ." }
@@ -27,6 +32,9 @@ internal object EditorRenderProcessor {
         require(musicVolume in 0f..2f) { "Âm lượng nhạc phải nằm trong khoảng 0–200%." }
         require(logoScale in 0.10f..0.50f) { "Kích thước logo không hợp lệ." }
         require(logoX in 0f..1f && logoY in 0f..1f) { "Vị trí logo không hợp lệ." }
+        require(blurX in 0f..1f && blurY in 0f..1f) { "Vị trí vùng làm mờ không hợp lệ." }
+        require(blurWidth in 0.10f..0.90f && blurHeight in 0.10f..0.90f) { "Kích thước vùng làm mờ không hợp lệ." }
+        require(blurStrength in 2f..20f) { "Độ mạnh làm mờ không hợp lệ." }
         output.parentFile?.mkdirs()
         output.delete()
 
@@ -39,7 +47,14 @@ internal object EditorRenderProcessor {
         var videoLabel: String? = null
         var currentVideo = "0:v"
         if (blur) {
-            filters += "[0:v]boxblur=10:1[blurred]"
+            val blurInput = if (currentVideo == "0:v") "[0:v]" else "[$currentVideo]"
+            filters += "$blurInput" +
+                "split[blurBase][blurSource];" +
+                "[blurSource]crop=w='max(2,trunc(iw*$blurWidth/2)*2)':" +
+                "h='max(2,trunc(ih*$blurHeight/2)*2)':" +
+                "x='(iw-ow)*$blurX':y='(ih-oh)*$blurY'," +
+                "boxblur=$blurStrength:1[blurPatch];" +
+                "[blurBase][blurPatch]overlay=x=(W-w)*$blurX:y=(H-h)*$blurY[blurred]"
             currentVideo = "blurred"
         }
         if (logo != null) {
