@@ -154,10 +154,19 @@ internal object EditorRenderProcessor {
             sourceHasAudio -> command.append(" -map '[mixedAudio]'")
             else -> command.append(" -map 1:a:0")
         }
-        command.append(" -c:v libx264 -preset ultrafast -crf 23 -c:a aac -b:a 192k -movflags +faststart -shortest ")
-            .append(quote(output))
+        val baseCommand = command.toString()
+        fun executeExport(videoEncoderOptions: String) = FFmpegKit.execute(
+            "$baseCommand $videoEncoderOptions -c:a aac -b:a 192k -movflags +faststart -shortest ${quote(output)}"
+        )
 
-        val session = FFmpegKit.execute(command.toString())
+        // Prefer Android's hardware H.264 encoder; fall back to FFmpeg's built-in MPEG-4
+        // encoder on devices whose MediaCodec encoder is unavailable or rejects the input.
+        var session = executeExport("-c:v h264_mediacodec -b:v 4M")
+        if (!ReturnCode.isSuccess(session.returnCode) || !output.exists() || output.length() == 0L) {
+            output.delete()
+            session = executeExport("-c:v mpeg4 -q:v 3")
+        }
+
         check(ReturnCode.isSuccess(session.returnCode) && output.exists() && output.length() > 0L) {
             output.delete()
             "Xuất video thất bại: ${(session.failStackTrace ?: session.allLogsAsString).take(500)}"
