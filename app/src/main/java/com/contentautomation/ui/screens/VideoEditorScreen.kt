@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.os.StatFs
 import android.provider.MediaStore
 import android.widget.VideoView
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -35,6 +36,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 private val editorTools = listOf("Phụ đề", "Thuyết minh", "Nhạc nền", "Làm mờ", "Logo")
 
@@ -491,15 +494,36 @@ private fun copyDocumentToCache(
     val temporary = File(context.cacheDir, "$fileName.part")
     try {
         val copiedBytes = context.contentResolver.openInputStream(uri)?.use { input ->
-            temporary.outputStream().buffered().use { output -> input.copyTo(output) }
+            temporary.outputStream().buffered().use { output ->
+                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                var total = 0L
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    if (count == 0) continue
+                    val availableBytes = StatFs(context.cacheDir.absolutePath).availableBytes
+                    require(availableBytes >= count.toLong()) {
+                        "Không đủ dung lượng bộ nhớ để nhập tệp. Hãy giải phóng dung lượng rồi thử lại."
+                    }
+                    output.write(buffer, 0, count)
+                    total += count
+                }
+                total
+            }
         } ?: error(readError)
         require(copiedBytes > 0L && temporary.isFile && temporary.length() == copiedBytes) {
             "Tệp đã chọn rỗng hoặc được sao chép chưa đầy đủ."
         }
-        if (target.exists() && !target.delete()) {
-            error("Không thể thay thế tệp đã nhập trước đó.")
-        }
-        require(temporary.renameTo(target)) { "Không thể hoàn tất tệp trong bộ nhớ tạm." }
+        runCatching {
+            Files.move(
+                temporary.toPath(),
+                target.toPath(),
+                StandardCopyOption.REPLACE_EXISTING,
+                StandardCopyOption.ATOMIC_MOVE
+            )
+        }.recoverCatching {
+            Files.move(temporary.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        }.getOrThrow()
         return target
     } catch (error: Exception) {
         temporary.delete()
