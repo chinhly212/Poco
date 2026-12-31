@@ -62,12 +62,12 @@ internal object EditorRenderProcessor {
                 return "%02d:%02d:%02d,%03d".format(hours, minutes, seconds, millis)
             }
             val subtitleFile = File(output.parentFile ?: source.parentFile, "muchi-editor-subtitle.srt")
-            val subtitleBody = cleanedSubtitle.replace("\\r\\n", "\\n").replace("\\r", "\\n")
-            subtitleFile.writeText("1\\n${stamp(0)} --> ${stamp(endMs)}\\n$subtitleBody\\n", Charsets.UTF_8)
+            val subtitleBody = cleanedSubtitle.replace("\r\n", "\n").replace("\r", "\n")
+            subtitleFile.writeText("1\n\${stamp(0)} --> \${stamp(endMs)}\n$subtitleBody\n", Charsets.UTF_8)
             val subtitlePath = subtitleFile.absolutePath
-                .replace("\\\\", "\\\\\\\\")
-                .replace(":", "\\\\:")
-                .replace("'", "\\\\'")
+                .replace("\\", "\\\\")
+                .replace(":", "\\:")
+                .replace("'", "\\'")
             val inputLabel = if (videoLabel == null) "[0:v]" else "[$videoLabel]"
             filters += "${inputLabel}subtitles='$subtitlePath':force_style='FontSize=22,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=1,Outline=2,Alignment=2,MarginV=28'[withsubtitles]"
             videoLabel = "withsubtitles"
