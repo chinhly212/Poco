@@ -56,6 +56,7 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
     var musicFile by remember { mutableStateOf<File?>(null) }
     var logoFile by remember { mutableStateOf<File?>(null) }
     var blurEnabled by remember { mutableStateOf(false) }
+    var musicVolume by remember { mutableFloatStateOf(0.25f) }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -212,7 +213,7 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
             editorTools.forEach { tool ->
                 TextButton(onClick = {
                     when (tool) {
-                        "Nhạc nền" -> musicPicker.launch(arrayOf("audio/*"))
+                        "Nhạc nền" -> selectedTool = "Nhạc nền"
                         "Logo" -> logoPicker.launch(arrayOf("image/*"))
                         "Làm mờ" -> {
                             blurEnabled = !blurEnabled
@@ -243,9 +244,16 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                         "Phụ đề" -> "Nhận diện lời nói bằng Gemini và dịch sang tiếng Việt bằng DeepSeek, dùng API key đã lưu trong MuChi."
                         "Thuyết minh" -> "Tạo giọng đọc tiếng Việt từ bản dịch rồi ghép vào video bằng FFmpeg của MuChi."
                         "Xuất video" -> "Xuất video cùng các tuỳ chọn nhạc nền, logo và làm mờ đã chọn."
+                        "Nhạc nền" -> "Chọn nhạc nền và điều chỉnh âm lượng so với âm thanh gốc."
                         else -> "Chọn tệp nhạc hoặc logo từ điện thoại. Các tuỳ chọn đã chọn sẽ được áp dụng khi xuất video."
                     })
                     if (tool == "Phụ đề" && translatedText.isNotBlank()) Text("Bản dịch: " + translatedText)
+                    if (tool == "Nhạc nền") {
+                        Text(if (musicFile == null) "Chưa chọn tệp nhạc" else "Đã chọn: ${musicFile?.name}", color = Color.White)
+                        Text("Âm lượng nhạc: ${(musicVolume * 100).toInt()}%", color = Color.White)
+                        Slider(value = musicVolume, onValueChange = { musicVolume = it }, valueRange = 0f..1f)
+                        OutlinedButton(onClick = { musicPicker.launch(arrayOf("audio/*")) }, enabled = !busy) { Text("Chọn tệp nhạc") }
+                    }
                 }
             },
             confirmButton = {
@@ -286,6 +294,7 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                             selectedTool = null
                         }
                     }) { Text("Tạo thuyết minh") }
+                    "Nhạc nền" -> TextButton(onClick = { selectedTool = null }) { Text("Xong") }
                     "Xuất video" -> TextButton(enabled = !busy, onClick = {
                         val file = sourceFile ?: return@TextButton
                         scope.launch {
@@ -293,7 +302,7 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                             runCatching {
                             val output = File(context.cacheDir, "muchi-editor-export.mp4")
                             status = "Đang kết xuất video…"
-                            EditorRenderProcessor.render(file, output, musicFile, logoFile, blurEnabled)
+                            EditorRenderProcessor.render(file, output, musicFile, logoFile, blurEnabled, musicVolume)
                             withContext(Dispatchers.IO) { saveVideoToGallery(context, output) }
                             status = "Đã xuất video vào Movies/MuChi."
                         }
