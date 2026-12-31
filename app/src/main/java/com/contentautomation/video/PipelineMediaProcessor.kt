@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import com.arthenica.ffmpegkit.FFmpegKit
+import com.arthenica.ffmpegkit.FFprobeKit
 import com.arthenica.ffmpegkit.ReturnCode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -34,7 +35,17 @@ class PipelineMediaProcessor(private val context: Context) {
             require(geminiApiKey.isNotBlank()) { "Chưa có Gemini API key để nhận diện lời nói." }
             require(video.exists() && video.length() > 0L) { "Không tìm thấy video để nhận diện lời nói." }
 
-            val audio = File(video.absoluteFile.parentFile, "source-audio-" + UUID.randomUUID() + ".m4a")
+            val sourceInfo = FFprobeKit.getMediaInformation(video.absolutePath).mediaInformation
+                ?: error("Không đọc được thông tin video để nhận diện.")
+            require(sourceInfo.streams?.any { it.type == "audio" } == true) {
+                "Video không có âm thanh để nhận diện lời nói."
+            }
+
+            val audio = File.createTempFile(
+                "muchi-source-audio-",
+                ".m4a",
+                video.absoluteFile.parentFile
+            )
             try {
                 val escapedVideo = video.absolutePath.replace("'", "'\\''")
                 val escapedAudio = audio.absolutePath.replace("'", "'\\''")
@@ -43,6 +54,11 @@ class PipelineMediaProcessor(private val context: Context) {
                 if (!ReturnCode.isSuccess(extractSession.returnCode) ||
                     !audio.exists() || audio.length() <= 0L) {
                     throw IllegalStateException("Không tách được âm thanh để nhận diện: ${(extractSession.failStackTrace ?: "").take(300)}")
+                }
+                val extractedInfo = FFprobeKit.getMediaInformation(audio.absolutePath).mediaInformation
+                    ?: error("Không xác minh được âm thanh đã tách.")
+                require(extractedInfo.streams?.any { it.type == "audio" } == true) {
+                    "Tệp âm thanh tách ra không có luồng âm thanh hợp lệ."
                 }
                 if (audio.length() > 18L * 1024L * 1024L) {
                     throw IllegalStateException("Âm thanh vượt giới hạn gửi trực tiếp Gemini. Hãy dùng video ngắn hơn.")
