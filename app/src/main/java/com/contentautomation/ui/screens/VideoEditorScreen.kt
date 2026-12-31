@@ -294,7 +294,10 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                     if (tool == "Làm mờ") {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("Trạng thái: ${if (blurEnabled) "Đang bật" else "Đang tắt"}", color = Color.White, modifier = Modifier.weight(1f))
-                            Switch(checked = blurEnabled, onCheckedChange = { blurEnabled = it })
+                            Switch(checked = blurEnabled, onCheckedChange = { enabled ->
+                                blurEnabled = enabled
+                                status = if (enabled) "Đã bật làm mờ vùng được chọn." else "Đã tắt làm mờ vùng."
+                            })
                         }
                         Text("Vị trí ngang: ${(blurX * 100).toInt()}%", color = Color.White)
                         Slider(value = blurX, onValueChange = { blurX = it }, valueRange = 0f..1f)
