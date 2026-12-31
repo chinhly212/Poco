@@ -60,6 +60,11 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
     var logoScale by remember { mutableFloatStateOf(0.20f) }
     var logoX by remember { mutableFloatStateOf(0.90f) }
     var logoY by remember { mutableFloatStateOf(0.90f) }
+    var blurX by remember { mutableFloatStateOf(0.25f) }
+    var blurY by remember { mutableFloatStateOf(0.25f) }
+    var blurWidth by remember { mutableFloatStateOf(0.40f) }
+    var blurHeight by remember { mutableFloatStateOf(0.30f) }
+    var blurStrength by remember { mutableFloatStateOf(10f) }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -228,10 +233,7 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                     when (tool) {
                         "Nhạc nền" -> selectedTool = "Nhạc nền"
                         "Logo" -> selectedTool = "Logo"
-                        "Làm mờ" -> {
-                            blurEnabled = !blurEnabled
-                            status = if (blurEnabled) "Đã bật làm mờ toàn khung hình." else "Đã tắt làm mờ."
-                        }
+                        "Làm mờ" -> selectedTool = "Làm mờ"
                         else -> selectedTool = tool
                     }
                 }, enabled = sourceFile != null && !busy) {
@@ -259,6 +261,7 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                         "Xuất video" -> "Xuất video cùng các tuỳ chọn nhạc nền, logo và làm mờ đã chọn."
                         "Nhạc nền" -> "Chọn nhạc nền và điều chỉnh âm lượng so với âm thanh gốc."
                         "Logo" -> "Chọn ảnh logo, sau đó điều chỉnh kích thước và vị trí tương đối trên video."
+                        "Làm mờ" -> "Bật làm mờ một vùng hình chữ nhật trong video. Kích thước và vị trí được tính theo tỷ lệ khung hình."
                         else -> "Các tuỳ chọn đã chọn sẽ được áp dụng khi xuất video."
                     })
                     if (tool == "Phụ đề") {
@@ -287,6 +290,22 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                         Slider(value = logoX, onValueChange = { logoX = it }, valueRange = 0f..1f)
                         Text("Vị trí dọc: ${(logoY * 100).toInt()}%", color = Color.White)
                         Slider(value = logoY, onValueChange = { logoY = it }, valueRange = 0f..1f)
+                    }
+                    if (tool == "Làm mờ") {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Trạng thái: ${if (blurEnabled) "Đang bật" else "Đang tắt"}", color = Color.White, modifier = Modifier.weight(1f))
+                            Switch(checked = blurEnabled, onCheckedChange = { blurEnabled = it })
+                        }
+                        Text("Vị trí ngang: ${(blurX * 100).toInt()}%", color = Color.White)
+                        Slider(value = blurX, onValueChange = { blurX = it }, valueRange = 0f..1f)
+                        Text("Vị trí dọc: ${(blurY * 100).toInt()}%", color = Color.White)
+                        Slider(value = blurY, onValueChange = { blurY = it }, valueRange = 0f..1f)
+                        Text("Chiều rộng vùng: ${(blurWidth * 100).toInt()}%", color = Color.White)
+                        Slider(value = blurWidth, onValueChange = { blurWidth = it }, valueRange = 0.10f..0.90f)
+                        Text("Chiều cao vùng: ${(blurHeight * 100).toInt()}%", color = Color.White)
+                        Slider(value = blurHeight, onValueChange = { blurHeight = it }, valueRange = 0.10f..0.90f)
+                        Text("Độ mạnh: ${blurStrength.toInt()}", color = Color.White)
+                        Slider(value = blurStrength, onValueChange = { blurStrength = it }, valueRange = 2f..20f)
                     }
                 }
             },
@@ -336,7 +355,7 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                             runCatching {
                             val output = File(context.cacheDir, "muchi-editor-export.mp4")
                             status = "Đang kết xuất video…"
-                            EditorRenderProcessor.render(file, output, musicFile, logoFile, blurEnabled, musicVolume, translatedText, logoScale, logoX, logoY)
+                            EditorRenderProcessor.render(file, output, musicFile, logoFile, blurEnabled, musicVolume, translatedText, logoScale, logoX, logoY, blurX, blurY, blurWidth, blurHeight, blurStrength)
                             withContext(Dispatchers.IO) { saveVideoToGallery(context, output) }
                             status = "Đã xuất video vào Movies/MuChi."
                         }
