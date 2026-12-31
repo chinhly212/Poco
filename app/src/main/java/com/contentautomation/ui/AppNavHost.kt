@@ -395,7 +395,7 @@ fun AppNavHost(vm: MainViewModel) {
                 }
 
                 composable(MuChiRoutes.EDITOR) {
-                    VideoEditorScreen(onBack = { navController.popBackStack() })
+                    VideoEditorScreen(vm = vm, onBack = { navController.popBackStack() })
                 }
 
                 composable(MuChiRoutes.WORK) {
