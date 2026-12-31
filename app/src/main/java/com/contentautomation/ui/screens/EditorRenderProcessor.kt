@@ -112,7 +112,8 @@ internal object EditorRenderProcessor {
 
         val cleanedSubtitle = subtitleText.trim()
         if (cleanedSubtitle.isNotBlank()) {
-            val endMs = (durationSeconds * 1000.0).toLong().coerceAtLeast(1000L)
+            // Keep generated subtitles inside even very short clips (< 1 second).
+            val endMs = (durationSeconds * 1000.0).toLong().coerceAtLeast(1L)
             fun stamp(ms: Long): String {
                 val safe = ms.coerceAtLeast(0L)
                 val hours = safe / 3_600_000L
@@ -129,7 +130,7 @@ internal object EditorRenderProcessor {
                     .filter { it.isNotBlank() }
                 require(blocks.isNotEmpty()) { "Tệp SRT không có đoạn phụ đề." }
                 val timestampPattern = Regex(
-                    """^(\d{2}):(\d{2}):(\d{2})[,.](\d{3})[ \t]+-->[ \t]+(\d{2}):(\d{2}):(\d{2})[,.](\d{3})$"""
+                    """^(\d{2}):(\d{2}):(\d{2})[,.](\d{3})[ \t]+-->[ \t]+(\d{2}):(\d{2}):(\d{2})[,.](\d{3})(?:[ \t]+.*)?$"""
                 )
                 fun parseTimestamp(match: MatchResult, offset: Int): Long {
                     val hours = match.groupValues[offset].toLong()
