@@ -85,24 +85,49 @@ class PipelineMediaProcessor(private val context: Context) {
         sourceText: String,
         apiKeys: Map<String, String>
     ): String = withContext(Dispatchers.IO) {
-        val input = sourceText.trim().take(7000)
+        val input = sourceText.trim()
         require(input.isNotBlank()) { "Nội dung nguồn đang trống." }
         require(apiKeys.values.any { it.isNotBlank() }) {
             "Chưa có API key. Vào Cài đặt → API để kết nối ít nhất một nhà cung cấp."
         }
 
-        // Route translation through MuChi's existing AI server instead of
-        // calling the DeepSeek vendor endpoint directly from the editor.
-        val result = api.sendChat(
-            message = "Hãy dịch nội dung tiếng Trung sau sang tiếng Việt tự nhiên, đúng ngữ cảnh. " +
-                "Chỉ trả về bản dịch, không giải thích, không thêm lời dẫn. Giữ nguyên tên riêng và con số.\n\n" +
-                input,
-            apiKeys = apiKeys
-        )
-        require(result.message.isNotBlank()) { "Máy chủ AI không trả về bản dịch." }
-        result.message.trim()
-    }
+        // Keep each request below the server chat limit without silently dropping transcript text.
+        val maxChunkLength = 4500
+        val chunks = mutableListOf<String>()
+        var remaining = input
+        while (remaining.isNotEmpty()) {
+            if (remaining.length <= maxChunkLength) {
+                chunks += remaining
+                break
+            }
+            val window = remaining.substring(0, maxChunkLength)
+            val newline = window.lastIndexOf("\n")
+            val space = window.lastIndexOf(' ')
+            val splitAt = when {
+                newline >= maxChunkLength / 2 -> newline
+                space >= maxChunkLength / 2 -> space
+                else -> maxChunkLength
+            }
+            chunks += remaining.substring(0, splitAt).trim()
+            remaining = remaining.substring(splitAt).trimStart()
+        }
 
+        val translations = mutableListOf<String>()
+        for ((index, chunk) in chunks.withIndex()) {
+            val result = api.sendChat(
+                message = "Hãy dịch nội dung tiếng Trung sau sang tiếng Việt tự nhiên, đúng ngữ cảnh. " +
+                    "Chỉ trả về bản dịch, không giải thích, không thêm lời dẫn. Giữ nguyên tên riêng và con số. " +
+                    "Đây là phần ${index + 1}/${chunks.size}; chỉ dịch nội dung được cung cấp.\n\n" +
+                    chunk,
+                apiKeys = apiKeys
+            )
+            require(result.message.isNotBlank()) {
+                "Máy chủ AI không trả về bản dịch phần ${index + 1}."
+            }
+            translations += result.message.trim()
+        }
+        translations.joinToString("\n")
+    }
     suspend fun synthesizeVietnamese(text: String, output: File) {
         require(text.isNotBlank()) { "Nội dung giọng đọc đang trống." }
         val outputDirectory = output.absoluteFile.parentFile
