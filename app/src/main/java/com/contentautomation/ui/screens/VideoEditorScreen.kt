@@ -396,7 +396,8 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
 }
 
 private fun saveVideoToGallery(context: android.content.Context, source: File) {
-    require(source.exists() && source.length() > 0L) { "Không có tệp video để xuất." }
+    require(source.isFile && source.length() > 0L) { "Không có tệp video để xuất." }
+    val expectedBytes = source.length()
     val values = ContentValues().apply {
         put(MediaStore.Video.Media.DISPLAY_NAME, "MuChi_" + System.currentTimeMillis() + ".mp4")
         put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
@@ -409,10 +410,20 @@ private fun saveVideoToGallery(context: android.content.Context, source: File) {
     val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
         ?: error("Không tạo được tệp trong thư viện video.")
     try {
-        resolver.openOutputStream(uri, "w")?.use { output -> source.inputStream().use { input -> input.copyTo(output) } }
-            ?: error("Không ghi được video vào thư viện.")
+        val copiedBytes = resolver.openOutputStream(uri, "w")?.use { output ->
+            source.inputStream().buffered().use { input -> input.copyTo(output) }
+        } ?: error("Không ghi được video vào thư viện.")
+        require(copiedBytes == expectedBytes && source.length() == expectedBytes) {
+            "Video được sao chép chưa đầy đủ. Hãy thử xuất lại."
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            resolver.update(uri, ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }, null, null)
+            val updatedRows = resolver.update(
+                uri,
+                ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) },
+                null,
+                null
+            )
+            require(updatedRows > 0) { "Không thể hoàn tất lưu video vào thư viện." }
         }
     } catch (error: Exception) {
         resolver.delete(uri, null, null)
