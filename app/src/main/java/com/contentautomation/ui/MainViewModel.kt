@@ -767,21 +767,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val videos = adapter.getAllVideos(account.accountIdentifier, cookie) { pageVideos, totalSoFar, hasMore ->
                     for (item in pageVideos) {
                         if (visibleVideos.putIfAbsent(item.id, item) == null) {
-                            val existing = dao.findByAccountAndExternalId(account.id, item.id)
-                            if (existing == null) {
-                                val inserted = dao.insert(
-                                    SourceVideo(
-                                        sourceAccountId = account.id,
-                                        externalVideoId = item.id,
-                                        sourceUrl = item.url,
-                                        title = item.title,
-                                        descriptionZh = item.description,
-                                        publishedAt = item.publishedAt,
-                                        status = VideoStatus.NEW.name
-                                    )
+                            // The unique index on (source_account_id, external_video_id)
+                            // already prevents duplicates; INSERT IGNORE avoids a SELECT per video.
+                            val inserted = dao.insert(
+                                SourceVideo(
+                                    sourceAccountId = account.id,
+                                    externalVideoId = item.id,
+                                    sourceUrl = item.url,
+                                    title = item.title,
+                                    descriptionZh = item.description,
+                                    publishedAt = item.publishedAt,
+                                    status = VideoStatus.NEW.name
                                 )
-                                if (inserted != -1L) savedToDatabase++
-                            }
+                            )
+                            if (inserted != -1L) savedToDatabase++
                         }
                     }
                     val currentVideos = visibleVideos.values.toList()
