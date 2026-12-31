@@ -79,11 +79,11 @@ internal object EditorRenderProcessor {
         require(outputDirectory == null || outputDirectory.canWrite()) {
             "Không có quyền ghi vào thư mục lưu video."
         }
-        val renderOutput = File(
-            output.absoluteFile.parentFile,
-            "${output.nameWithoutExtension}.render-${System.nanoTime()}.mp4"
+        val renderOutput = File.createTempFile(
+            "${output.nameWithoutExtension}.render-",
+            ".mp4",
+            output.absoluteFile.parentFile
         )
-        require(!renderOutput.exists()) { "Không tạo được tên tệp tạm để kết xuất video." }
 
         fun quoteArgument(value: String) = "'" + value.replace("'", "'\\''") + "'"
         fun quote(file: File) = quoteArgument(file.absolutePath)
@@ -177,9 +177,10 @@ internal object EditorRenderProcessor {
             } else {
                 "1\n${stamp(0)} --> ${stamp(endMs)}\n$subtitleBody"
             }
-            val subtitleFile = File(
-                output.absoluteFile.parentFile,
-                "muchi-editor-subtitle-${System.nanoTime()}.srt"
+            val subtitleFile = File.createTempFile(
+                "muchi-editor-subtitle-",
+                ".srt",
+                output.absoluteFile.parentFile
             )
             subtitleTempFile = subtitleFile
             try {
