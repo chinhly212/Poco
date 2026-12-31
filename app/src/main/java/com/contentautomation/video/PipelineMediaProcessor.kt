@@ -12,30 +12,15 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
 import java.util.UUID
-import java.util.concurrent.TimeUnit
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.MultipartBody
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.asRequestBody
-import okhttp3.RequestBody.Companion.toRequestBody
-import org.json.JSONObject
 import kotlin.coroutines.resume
 
 /**
  * Real translation, Vietnamese speech synthesis and video/audio muxing for MuChi.
- * Chinese dialogue is transcribed with Gemini using the saved Gemini API key.
- * Translation is performed directly by DeepSeek using its saved API key.
+ * Audio transcription and text translation are routed through MuChi's existing AI server.
+ * The user's saved Gemini key is sent only as a request header for transcription.
  */
 class PipelineMediaProcessor(private val context: Context) {
     private val api = AiVideoServerClient()
-    private val transcriptionClient = OkHttpClient.Builder()
-        .connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(180, TimeUnit.SECONDS)
-        .writeTimeout(60, TimeUnit.SECONDS)
-        .callTimeout(240, TimeUnit.SECONDS)
-        .build()
-
     /**
      * Extracts a small mono audio track and transcribes Chinese speech with Gemini.
      * The API key is passed per request and is never written to logs or disk.
@@ -60,41 +45,7 @@ class PipelineMediaProcessor(private val context: Context) {
                     throw IllegalStateException("Âm thanh vượt giới hạn gửi trực tiếp Gemini. Hãy dùng video ngắn hơn.")
                 }
 
-                val encodedAudio = android.util.Base64.encodeToString(audio.readBytes(), android.util.Base64.NO_WRAP)
-                val audioPart = JSONObject()
-                    .put("mime_type", "audio/mp4")
-                    .put("data", encodedAudio)
-                val parts = org.json.JSONArray()
-                    .put(JSONObject().put("text", "Nghe âm thanh và chép lại chính xác toàn bộ lời nói tiếng Trung bằng chữ giản thể. Không dịch, không tóm tắt, không thêm mô tả. Nếu có nhiều người nói, giữ nội dung theo thứ tự."))
-                    .put(JSONObject().put("inline_data", audioPart))
-                val content = JSONObject().put("parts", parts)
-                val contents = org.json.JSONArray().put(content)
-                val generationConfig = JSONObject().put("temperature", 0)
-                val payload = JSONObject()
-                    .put("contents", contents)
-                    .put("generationConfig", generationConfig)
-                val request = Request.Builder()
-                    .url("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent")
-                    .header("x-goog-api-key", geminiApiKey)
-                    .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
-                    .build()
-
-                transcriptionClient.newCall(request).execute().use { response ->
-                    val body = response.body?.string().orEmpty()
-                    if (!response.isSuccessful) {
-                        val detail = runCatching {
-                            JSONObject(body).optJSONObject("error")?.optString("message")
-                        }.getOrNull()?.takeIf { it.isNotBlank() }
-                        throw IllegalStateException("Gemini nhận diện HTTP ${response.code}: ${detail ?: body.take(300)}")
-                    }
-                    val candidates = JSONObject(body).optJSONArray("candidates")
-                    val parts = candidates?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")
-                    val transcript = (0 until (parts?.length() ?: 0))
-                        .mapNotNull { parts?.optJSONObject(it)?.optString("text") }
-                        .joinToString("\n").trim()
-                    require(transcript.isNotBlank()) { "Gemini không nhận diện được lời nói trong video." }
-                    transcript
-                }
+                api.transcribeAudio(audio, geminiApiKey)
             } finally {
                 audio.delete()
             }
