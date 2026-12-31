@@ -81,6 +81,96 @@ class PipelineMediaProcessor(private val context: Context) {
             require(transcripts.isNotEmpty()) { "Gemini không nhận diện được lời nói trong video." }
             transcripts.joinToString("\n")
         }
+    /**
+     * Creates translated SRT cues from short, timestamped source-audio windows.
+     * Each cue is aligned to its extracted 15-second window; this is segment-level,
+     * not word-level alignment.
+     */
+    suspend fun transcribeAndTranslateToSrt(
+        video: File,
+        geminiApiKey: String,
+        apiKeys: Map<String, String>
+    ): String = withContext(Dispatchers.IO) {
+        FfmpegKitCompatibility.requireSupported()
+        require(geminiApiKey.isNotBlank()) { "Chưa có Gemini API key để nhận diện lời nói." }
+        require(apiKeys.values.any { it.isNotBlank() }) { "Chưa có API key dịch tiếng Việt." }
+        require(video.isFile && video.length() > 0L) { "Không tìm thấy video để tạo phụ đề." }
+
+        val sourceInfo = FFprobeKit.getMediaInformation(video.absolutePath).mediaInformation
+            ?: error("Không đọc được thông tin video để tạo phụ đề.")
+        require(sourceInfo.streams?.any { it.type == "audio" } == true) {
+            "Video không có âm thanh để nhận diện lời nói."
+        }
+        val duration = sourceInfo.duration?.toDoubleOrNull()
+            ?: error("Không xác định được thời lượng video.")
+        require(duration.isFinite() && duration > 0.0) { "Thời lượng video không hợp lệ." }
+
+        // Short windows provide real segment boundaries without inventing word timings.
+        val chunkDurationSeconds = 15.0
+        val chunkCount = kotlin.math.ceil(duration / chunkDurationSeconds).toInt()
+        require(chunkCount in 1..120) {
+            "Video dài hơn 30 phút. Hãy chia video thành các phần ngắn hơn để tạo phụ đề có mốc thời gian."
+        }
+
+        fun srtTime(seconds: Double): String {
+            val totalMillis = (seconds * 1000.0).toLong().coerceAtLeast(0L)
+            val hours = totalMillis / 3_600_000L
+            val minutes = (totalMillis / 60_000L) % 60L
+            val secs = (totalMillis / 1000L) % 60L
+            val millis = totalMillis % 1000L
+            return "%02d:%02d:%02d,%03d".format(hours, minutes, secs, millis)
+        }
+
+        val cues = mutableListOf<String>()
+        for (index in 0 until chunkCount) {
+            val startSeconds = index * chunkDurationSeconds
+            val endSeconds = minOf(duration, startSeconds + chunkDurationSeconds)
+            val segmentSeconds = endSeconds - startSeconds
+            val audio = File.createTempFile(
+                "muchi-subtitle-${index + 1}-",
+                ".m4a",
+                video.absoluteFile.parentFile
+            )
+            try {
+                val escapedVideo = video.absolutePath.replace("'", "'\\''")
+                val escapedAudio = audio.absolutePath.replace("'", "'\\''")
+                val command = "-y -ss $startSeconds -i '$escapedVideo' -t $segmentSeconds -vn -ac 1 -ar 16000 -c:a aac -b:a 32k -f ipod '$escapedAudio'"
+                val extractSession = FFmpegKit.execute(command)
+                if (!ReturnCode.isSuccess(extractSession.returnCode) || !audio.isFile || audio.length() <= 0L) {
+                    throw IllegalStateException("Không tách được đoạn âm thanh ${index + 1}/$chunkCount.")
+                }
+                require(audio.length() <= 18L * 1024L * 1024L) {
+                    "Đoạn âm thanh ${index + 1} vượt giới hạn gửi Gemini."
+                }
+                val extractedInfo = FFprobeKit.getMediaInformation(audio.absolutePath).mediaInformation
+                    ?: error("Không xác minh được đoạn âm thanh ${index + 1}.")
+                require(extractedInfo.streams?.any { it.type == "audio" } == true) {
+                    "Đoạn âm thanh ${index + 1} không có luồng âm thanh hợp lệ."
+                }
+
+                val source = api.transcribeAudio(audio, geminiApiKey).trim()
+                if (source.isNotBlank()) {
+                    val translated = translateToVietnamese(source, apiKeys).trim()
+                    if (translated.isNotBlank()) {
+                        cues += buildString {
+                            append(cues.size + 1)
+                            append('\n')
+                            append(srtTime(startSeconds))
+                            append(" --> ")
+                            append(srtTime(endSeconds))
+                            append('\n')
+                            append(translated.replace("\r\n", "\n").trim())
+                        }
+                    }
+                }
+            } finally {
+                audio.delete()
+            }
+        }
+        require(cues.isNotEmpty()) { "Không nhận diện được lời nói để tạo phụ đề." }
+        cues.joinToString("\n\n") + "\n"
+    }
+
     suspend fun translateToVietnamese(
         sourceText: String,
         apiKeys: Map<String, String>
