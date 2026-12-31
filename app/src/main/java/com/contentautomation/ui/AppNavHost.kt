@@ -83,7 +83,7 @@ fun AppNavHost(vm: MainViewModel) {
     val context = LocalContext.current
     val auth = remember(context) { SupabaseAuth(context.applicationContext) }
     val authScope = rememberCoroutineScope()
-    var authenticated by remember { mutableStateOf(true) }
+    var authenticated by remember { mutableStateOf(!auth.currentAccessToken().isNullOrBlank()) }
     var accountStatus by remember { mutableStateOf<MuChiAccountStatus?>(null) }
     var accountStatusLoading by remember { mutableStateOf(!auth.currentAccessToken().isNullOrBlank()) }
 
@@ -190,6 +190,14 @@ fun AppNavHost(vm: MainViewModel) {
                 Toast.makeText(context, error.message ?: "Không thể kết nối Google Drive.", Toast.LENGTH_LONG).show()
             }
     }
+    if (!authenticated) {
+        SupabaseLoginScreen(
+            auth = auth,
+            onSignedIn = { authenticated = true }
+        )
+        return
+    }
+
     if (accountStatusLoading) {
         Box(modifier = Modifier.fillMaxSize()) {
             Text("Đang xác minh trạng thái tài khoản MuChi…")
