@@ -189,7 +189,17 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
 
         Row(Modifier.fillMaxWidth().background(Color(0xFF111111)).padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
             editorTools.forEach { tool ->
-                TextButton(onClick = { selectedTool = tool }, enabled = sourceFile != null && !busy) {
+                TextButton(onClick = {
+                    when (tool) {
+                        "Nhạc nền" -> musicPicker.launch(arrayOf("audio/*"))
+                        "Logo" -> logoPicker.launch(arrayOf("image/*"))
+                        "Làm mờ" -> {
+                            blurEnabled = !blurEnabled
+                            status = if (blurEnabled) "Đã bật làm mờ toàn khung hình." else "Đã tắt làm mờ."
+                        }
+                        else -> selectedTool = tool
+                    }
+                }, enabled = sourceFile != null && !busy) {
                     Text(when (tool) {
                         "Nhạc nền" -> if (musicFile != null) "Nhạc ✓" else tool
                         "Logo" -> if (logoFile != null) "Logo ✓" else tool
