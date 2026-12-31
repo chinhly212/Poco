@@ -225,12 +225,20 @@ internal object EditorRenderProcessor {
             check(ReturnCode.isSuccess(session.returnCode) && renderOutput.isFile && renderOutput.length() > 0L) {
                 "Xuất video thất bại: ${(session.failStackTrace ?: session.allLogsAsString).take(500)}"
             }
-            Files.move(
-                renderOutput.toPath(),
-                outputPath.toPath(),
-                StandardCopyOption.REPLACE_EXISTING,
-                StandardCopyOption.ATOMIC_MOVE
-            )
+            runCatching {
+                Files.move(
+                    renderOutput.toPath(),
+                    outputPath.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE
+                )
+            }.recoverCatching {
+                Files.move(
+                    renderOutput.toPath(),
+                    outputPath.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING
+                )
+            }.getOrThrow()
         } catch (error: Exception) {
             renderOutput.delete()
             throw error
