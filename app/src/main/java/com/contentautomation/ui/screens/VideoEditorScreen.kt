@@ -247,7 +247,17 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                         "Nhạc nền" -> "Chọn nhạc nền và điều chỉnh âm lượng so với âm thanh gốc."
                         else -> "Chọn tệp nhạc hoặc logo từ điện thoại. Các tuỳ chọn đã chọn sẽ được áp dụng khi xuất video."
                     })
-                    if (tool == "Phụ đề" && translatedText.isNotBlank()) Text("Bản dịch: " + translatedText)
+                    if (tool == "Phụ đề") {
+                        Text("Nội dung phụ đề (có thể chỉnh sửa trước khi xuất):", color = Color.White)
+                        OutlinedTextField(
+                            value = translatedText,
+                            onValueChange = { translatedText = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            minLines = 3,
+                            maxLines = 8,
+                            placeholder = { Text("Bản dịch sẽ xuất hiện tại đây") }
+                        )
+                    }
                     if (tool == "Nhạc nền") {
                         Text(if (musicFile == null) "Chưa chọn tệp nhạc" else "Đã chọn: ${musicFile?.name}", color = Color.White)
                         Text("Âm lượng nhạc: ${(musicVolume * 100).toInt()}%", color = Color.White)
@@ -302,7 +312,7 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                             runCatching {
                             val output = File(context.cacheDir, "muchi-editor-export.mp4")
                             status = "Đang kết xuất video…"
-                            EditorRenderProcessor.render(file, output, musicFile, logoFile, blurEnabled, musicVolume)
+                            EditorRenderProcessor.render(file, output, musicFile, logoFile, blurEnabled, musicVolume, translatedText)
                             withContext(Dispatchers.IO) { saveVideoToGallery(context, output) }
                             status = "Đã xuất video vào Movies/MuChi."
                         }
