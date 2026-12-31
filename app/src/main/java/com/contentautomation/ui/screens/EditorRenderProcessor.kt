@@ -10,6 +10,9 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
+import java.util.concurrent.atomic.AtomicReference
 
 /** Local FFmpeg render stage. It does not create or replace MuChi API configuration. */
 internal object EditorRenderProcessor {
@@ -209,13 +212,29 @@ internal object EditorRenderProcessor {
         val baseCommand = command.toString()
         // Bound the output by the source video's duration. Do not use -shortest:
         // an early-ending source audio stream must not truncate the video.
-        fun executeExport(videoEncoderOptions: String) = FFmpegKit.execute(
-            "$baseCommand $videoEncoderOptions -c:a aac -b:a 192k -t $durationSeconds -metadata:s:v:0 rotate=0 -movflags +faststart ${quote(renderOutput)}"
-        )
+        suspend fun executeExport(videoEncoderOptions: String) =
+            suspendCancellableCoroutine { continuation ->
+                val sessionRef = AtomicReference<com.arthenica.ffmpegkit.FFmpegSession?>(null)
+                val commandLine =
+                    "$baseCommand $videoEncoderOptions -c:a aac -b:a 192k -t $durationSeconds -metadata:s:v:0 rotate=0 -movflags +faststart ${quote(renderOutput)}"
+                val session = FFmpegKit.executeAsync(commandLine) { completedSession ->
+                    if (continuation.isActive) continuation.resume(completedSession)
+                }
+                sessionRef.set(session)
+                continuation.invokeOnCancellation {
+                    sessionRef.get()?.let { activeSession ->
+                        runCatching { FFmpegKit.cancel(activeSession.sessionId) }
+                    }
+                }
+                if (!continuation.isActive) {
+                    runCatching { FFmpegKit.cancel(session.sessionId) }
+                }
+            }
 
         try {
             // Render to a unique temporary file so a failed export never destroys
-            // the previous successful output at the destination path.
+            // the previous successful output at the destination path. The async
+            // session is cancelled when the calling coroutine is cancelled.
             var session = executeExport("-c:v h264_mediacodec -b:v 4M")
             if (!ReturnCode.isSuccess(session.returnCode) || !renderOutput.isFile || renderOutput.length() == 0L) {
                 renderOutput.delete()
