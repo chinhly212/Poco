@@ -5,6 +5,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
 import android.provider.MediaStore
 import android.widget.VideoView
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -423,12 +424,23 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
 private fun saveVideoToGallery(context: android.content.Context, source: File) {
     require(source.isFile && source.length() > 0L) { "Không có tệp video để xuất." }
     val expectedBytes = source.length()
+    val displayName = "MuChi_" + System.currentTimeMillis() + ".mp4"
     val values = ContentValues().apply {
-        put(MediaStore.Video.Media.DISPLAY_NAME, "MuChi_" + System.currentTimeMillis() + ".mp4")
+        put(MediaStore.Video.Media.DISPLAY_NAME, displayName)
         put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/MuChi")
             put(MediaStore.Video.Media.IS_PENDING, 1)
+        } else {
+            // Android 8–9 không hỗ trợ RELATIVE_PATH; chỉ định thư mục Movies/MuChi.
+            val movieDirectory = File(
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES),
+                "MuChi"
+            )
+            require((movieDirectory.isDirectory || movieDirectory.mkdirs()) && movieDirectory.canWrite()) {
+                "Không thể tạo thư mục Movies/MuChi. Hãy kiểm tra quyền lưu trữ và dung lượng."
+            }
+            put(MediaStore.Video.Media.DATA, File(movieDirectory, displayName).absolutePath)
         }
     }
     val resolver = context.contentResolver
@@ -451,7 +463,7 @@ private fun saveVideoToGallery(context: android.content.Context, source: File) {
             require(updatedRows > 0) { "Không thể hoàn tất lưu video vào thư viện." }
         }
     } catch (error: Exception) {
-        resolver.delete(uri, null, null)
+        runCatching { resolver.delete(uri, null, null) }
         throw error
     }
 }
