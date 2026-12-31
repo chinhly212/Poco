@@ -15,7 +15,8 @@ internal object EditorRenderProcessor {
         music: File?,
         logo: File?,
         blur: Boolean,
-        musicVolume: Float = 0.25f
+        musicVolume: Float = 0.25f,
+        subtitleText: String = ""
     ) = withContext(Dispatchers.IO) {
         require(source.exists() && source.length() > 0L) { "Không tìm thấy video nguồn." }
         require(music == null || (music.exists() && music.length() > 0L)) { "Tệp nhạc không hợp lệ." }
@@ -43,6 +44,34 @@ internal object EditorRenderProcessor {
             currentVideo = "withlogo"
         }
         if (blur || logo != null) videoLabel = currentVideo
+
+        val cleanedSubtitle = subtitleText.trim()
+        if (cleanedSubtitle.isNotBlank()) {
+            val info = FFprobeKit.getMediaInformation(source.absolutePath).mediaInformation
+                ?: error("Không đọc được thời lượng video để tạo phụ đề.")
+            val durationSeconds = info.duration?.toDoubleOrNull()
+                ?: error("Không xác định được thời lượng video.")
+            require(durationSeconds > 0.0) { "Thời lượng video không hợp lệ." }
+            val endMs = (durationSeconds * 1000.0).toLong().coerceAtLeast(1000L)
+            fun stamp(ms: Long): String {
+                val safe = ms.coerceAtLeast(0L)
+                val hours = safe / 3_600_000L
+                val minutes = (safe / 60_000L) % 60L
+                val seconds = (safe / 1_000L) % 60L
+                val millis = safe % 1_000L
+                return "%02d:%02d:%02d,%03d".format(hours, minutes, seconds, millis)
+            }
+            val subtitleFile = File(output.parentFile ?: source.parentFile, "muchi-editor-subtitle.srt")
+            val subtitleBody = cleanedSubtitle.replace("\\r\\n", "\\n").replace("\\r", "\\n")
+            subtitleFile.writeText("1\\n${stamp(0)} --> ${stamp(endMs)}\\n$subtitleBody\\n", Charsets.UTF_8)
+            val subtitlePath = subtitleFile.absolutePath
+                .replace("\\\\", "\\\\\\\\")
+                .replace(":", "\\\\:")
+                .replace("'", "\\\\'")
+            val inputLabel = if (videoLabel == null) "[0:v]" else "[$videoLabel]"
+            filters += "${inputLabel}subtitles='$subtitlePath':force_style='FontSize=22,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=1,Outline=2,Alignment=2,MarginV=28'[withsubtitles]"
+            videoLabel = "withsubtitles"
+        }
 
         val sourceHasAudio = if (music != null) {
             FFprobeKit.getMediaInformation(source.absolutePath)
