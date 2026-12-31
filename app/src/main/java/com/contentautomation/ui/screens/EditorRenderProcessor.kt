@@ -63,7 +63,7 @@ internal object EditorRenderProcessor {
             }
             val subtitleFile = File(output.parentFile ?: source.parentFile, "muchi-editor-subtitle.srt")
             val subtitleBody = cleanedSubtitle.replace("\r\n", "\n").replace("\r", "\n")
-            subtitleFile.writeText("1\n\${stamp(0)} --> \${stamp(endMs)}\n$subtitleBody\n", Charsets.UTF_8)
+            subtitleFile.writeText("1\n${stamp(0)} --> ${stamp(endMs)}\n$subtitleBody\n", Charsets.UTF_8)
             val subtitlePath = subtitleFile.absolutePath
                 .replace("\\", "\\\\")
                 .replace(":", "\\:")
