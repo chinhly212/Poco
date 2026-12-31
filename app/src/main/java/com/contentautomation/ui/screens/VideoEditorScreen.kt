@@ -27,8 +27,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.contentautomation.ui.MainViewModel
 import com.contentautomation.video.PipelineMediaProcessor
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 private val editorTools = listOf("Phụ đề", "Thuyết minh", "Nhạc nền", "Làm mờ", "Logo")
@@ -206,7 +208,7 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
             }
         }
 
-        Row(Modifier.fillMaxWidth().background(Color(0xFF111111)).padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+        if (!previewFullscreen) Row(Modifier.fillMaxWidth().background(Color(0xFF111111)).padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
             editorTools.forEach { tool ->
                 TextButton(onClick = {
                     when (tool) {
@@ -277,7 +279,7 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                                 val output = File(context.cacheDir, "muchi-editor-dubbed.mp4")
                                 status = "Đang ghép giọng đọc vào video…"
                                 processor.mergeVideoAndVoice(file, voice, output)
-                                saveVideoToGallery(context, output)
+                                withContext(Dispatchers.IO) { saveVideoToGallery(context, output) }
                                 status = "Đã lưu video thuyết minh vào Movies/MuChi."
                             }.onFailure { status = it.message ?: "Tạo thuyết minh thất bại." }
                             busy = false
@@ -292,7 +294,7 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                             val output = File(context.cacheDir, "muchi-editor-export.mp4")
                             status = "Đang kết xuất video…"
                             EditorRenderProcessor.render(file, output, musicFile, logoFile, blurEnabled)
-                            saveVideoToGallery(context, output)
+                            withContext(Dispatchers.IO) { saveVideoToGallery(context, output) }
                             status = "Đã xuất video vào Movies/MuChi."
                         }
                                 .onFailure { status = it.message ?: "Xuất video thất bại." }
