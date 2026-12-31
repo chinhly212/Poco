@@ -1,5 +1,7 @@
 package com.contentautomation.ui.screens
 
+import com.contentautomation.video.FfmpegKitCompatibility
+
 import com.arthenica.ffmpegkit.FFmpegKit
 import com.arthenica.ffmpegkit.FFprobeKit
 import com.arthenica.ffmpegkit.ReturnCode
@@ -26,6 +28,7 @@ internal object EditorRenderProcessor {
         blurHeight: Float = 0.30f,
         blurStrength: Float = 10f
     ) = withContext(Dispatchers.IO) {
+        FfmpegKitCompatibility.requireSupported()
         require(source.exists() && source.length() > 0L) { "Không tìm thấy video nguồn." }
         require(music == null || (music.exists() && music.length() > 0L)) { "Tệp nhạc không hợp lệ." }
         require(logo == null || (logo.exists() && logo.length() > 0L)) { "Tệp logo không hợp lệ." }
