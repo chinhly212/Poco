@@ -1,6 +1,9 @@
 package com.contentautomation.ui.screens
 
+import android.content.ContentValues
 import android.net.Uri
+import android.os.Build
+import android.provider.MediaStore
 import android.widget.VideoView
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -9,10 +12,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Undo
 import androidx.compose.material.icons.filled.Redo
+import androidx.compose.material.icons.filled.Undo
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -23,9 +27,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.contentautomation.ui.MainViewModel
 import com.contentautomation.video.PipelineMediaProcessor
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.File
 
 private val editorTools = listOf("Phụ đề", "Thuyết minh", "Nhạc nền", "Làm mờ", "Logo")
@@ -34,119 +37,83 @@ private val editorTools = listOf("Phụ đề", "Thuyết minh", "Nhạc nền",
 fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val processor = remember(context) { PipelineMediaProcessor(context.applicationContext) }
     var videoUri by remember { mutableStateOf<Uri?>(null) }
+    var sourceFile by remember { mutableStateOf<File?>(null) }
     var durationMs by remember { mutableIntStateOf(0) }
+    var positionMs by remember { mutableIntStateOf(0) }
     var playing by remember { mutableStateOf(false) }
     var selectedTool by remember { mutableStateOf<String?>(null) }
-    var player by remember { mutableStateOf<VideoView?>(null) }
-    var status by remember { mutableStateOf("Chưa có video.") }
+    var transcript by remember { mutableStateOf("") }
+    var translatedText by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
-    var exportFile by remember { mutableStateOf<File?>(null) }
+    var status by remember { mutableStateOf("") }
+    var player by remember { mutableStateOf<VideoView?>(null) }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-            videoUri = uri
-            exportFile = null
-            playing = false
-            status = "Đã nhập video. Có thể phát hoặc tạo thuyết minh AI."
-        }
-    }
-    val savePicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("video/mp4")) { uri ->
-        val source = exportFile
-        if (uri != null && source != null) {
             scope.launch {
+                busy = true
+                status = "Đang nhập video…"
                 runCatching {
-                    withContext(Dispatchers.IO) {
-                        context.contentResolver.openOutputStream(uri)?.use { out ->
-                            source.inputStream().use { it.copyTo(out) }
-                        } ?: error("Không thể mở vị trí lưu video.")
-                    }
-                }.onSuccess { status = "Đã lưu video xuất." }
-                 .onFailure { status = "Lưu video thất bại: ${it.message}" }
-            }
-        }
-    }
-
-    DisposableEffect(Unit) { onDispose { player?.stopPlayback() } }
-
-    fun createVietnameseDubbing() {
-        val uri = videoUri ?: return
-        if (busy) return
-        scope.launch {
-            busy = true
-            status = "Đang chuẩn bị video và kiểm tra API đã lưu…"
-            try {
-                val keys = vm.getSavedApiKeys()
-                require(!keys["gemini"].isNullOrBlank()) { "Chưa có Gemini API key. Vào Cài đặt → API để kết nối." }
-                require(!keys["deepseek"].isNullOrBlank()) { "Chưa có DeepSeek API key. Vào Cài đặt → API để kết nối." }
-                val source = withContext(Dispatchers.IO) {
-                    val file = File(context.cacheDir, "editor-source-${System.currentTimeMillis()}.mp4")
+                    val file = File(context.cacheDir, "muchi-editor-source.mp4")
                     context.contentResolver.openInputStream(uri)?.use { input ->
                         file.outputStream().use { output -> input.copyTo(output) }
                     } ?: error("Không đọc được video đã chọn.")
-                    require(file.length() > 0L) { "Tệp video rỗng." }
-                    file
-                }
-                val processor = PipelineMediaProcessor(context.applicationContext)
-                status = "Đang nhận diện lời thoại bằng Gemini…"
-                val transcript = processor.transcribeChinese(source, keys.getValue("gemini"))
-                status = "Đang dịch lời thoại sang tiếng Việt bằng DeepSeek…"
-                val translated = processor.translateToVietnamese(transcript, keys)
-                val voice = File(context.cacheDir, "editor-voice-${System.currentTimeMillis()}.wav")
-                status = "Đang tạo giọng đọc tiếng Việt…"
-                processor.synthesizeVietnamese(translated, voice)
-                val output = File(context.cacheDir, "muchi-editor-${System.currentTimeMillis()}.mp4")
-                status = "Đang ghép giọng đọc vào video…"
-                processor.mergeVideoAndVoice(source, voice, output)
-                exportFile = output
-                status = "Hoàn tất thuyết minh AI. Nhấn Xuất để lưu video."
-                voice.delete()
-                source.delete()
-            } catch (error: Exception) {
-                status = "Không thể xử lý: ${error.message ?: "Lỗi không xác định"}"
-            } finally {
+                    require(file.exists() && file.length() > 0L) { "Tệp video rỗng hoặc không thể đọc." }
+                    sourceFile = file
+                    videoUri = uri
+                    durationMs = 0
+                    positionMs = 0
+                    playing = false
+                    status = "Đã nhập video."
+                }.onFailure { status = it.message ?: "Không thể nhập video." }
                 busy = false
             }
         }
     }
 
+    DisposableEffect(Unit) { onDispose { player?.stopPlayback() } }
+    LaunchedEffect(player, videoUri) {
+        val view = player ?: return@LaunchedEffect
+        while (videoUri != null) {
+            if (view.isPlaying) positionMs = view.currentPosition.coerceAtLeast(0)
+            delay(250)
+        }
+    }
+
     Column(Modifier.fillMaxSize().background(Color(0xFF090909))) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Quay lại", tint = Color.White) }
             OutlinedButton(onClick = { picker.launch(arrayOf("video/*")) }, enabled = !busy) {
                 Text(if (videoUri == null) "＋ Tạo mới" else "Đổi video")
             }
-            Button(onClick = {
-                if (exportFile != null) savePicker.launch("MuChi_Edit.mp4")
-                else createVietnameseDubbing()
-            }, enabled = videoUri != null && !busy) {
-                Text(if (exportFile != null) "Xuất" else "Tạo thuyết minh")
-            }
+            Button(onClick = { selectedTool = "Xuất video" }, enabled = sourceFile != null && !busy) { Text("Xuất") }
         }
 
         Box(Modifier.weight(1f).fillMaxWidth().background(Color.Black), contentAlignment = Alignment.Center) {
             if (videoUri == null) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text("▣", color = Color.Gray, style = MaterialTheme.typography.displayLarge)
-                    Button(onClick = { picker.launch(arrayOf("video/*")) }) { Text("Nhập video") }
+                    Icon(Icons.Filled.FastForward, null, tint = Color.Gray)
+                    Button(onClick = { picker.launch(arrayOf("video/*")) }, enabled = !busy) { Text("Nhập video") }
+                    if (busy) CircularProgressIndicator()
                 }
             } else {
                 AndroidView(
                     factory = { ctx -> VideoView(ctx).also { view ->
                         player = view
                         view.setVideoURI(videoUri)
-                        view.setOnPreparedListener { durationMs = it.duration }
+                        view.setOnPreparedListener { durationMs = it.duration.coerceAtLeast(0) }
+                        view.setOnCompletionListener { playing = false; positionMs = durationMs }
                     } },
                     update = { view ->
                         if (view.tag != videoUri) {
                             view.tag = videoUri
                             view.setVideoURI(videoUri)
-                            view.setOnPreparedListener { durationMs = it.duration }
+                            view.setOnPreparedListener { durationMs = it.duration.coerceAtLeast(0) }
+                            view.setOnCompletionListener { playing = false; positionMs = durationMs }
                         }
                     },
                     modifier = Modifier.fillMaxSize()
@@ -154,57 +121,147 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
             }
         }
 
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text("00:00 / ${formatTime(durationMs)}", color = Color.White)
-            IconButton(enabled = videoUri != null, onClick = {
-                player?.let { if (it.isPlaying) { it.pause(); playing = false } else { it.start(); playing = true } }
-            }) { Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, "Phát", tint = Color.White) }
-            IconButton(onClick = {}, enabled = false) { Icon(Icons.Filled.Undo, "Hoàn tác", tint = Color.DarkGray) }
-            IconButton(onClick = {}, enabled = false) { Icon(Icons.Filled.Redo, "Làm lại", tint = Color.DarkGray) }
-            Text("CC", color = Color.White)
+        Column(Modifier.fillMaxWidth().background(Color(0xFF101010)).padding(horizontal = 14.dp, vertical = 5.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(formatTime(positionMs) + " / " + formatTime(durationMs), color = Color.White)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(enabled = videoUri != null, onClick = {
+                        val view = player ?: return@IconButton
+                        if (view.isPlaying) { view.pause(); playing = false } else { view.start(); playing = true }
+                    }) { Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, "Phát hoặc tạm dừng", tint = Color.White) }
+                    IconButton(enabled = videoUri != null, onClick = { player?.seekTo((positionMs - 5000).coerceAtLeast(0)) }) {
+                        Icon(Icons.Filled.Undo, "Lùi 5 giây", tint = Color.LightGray)
+                    }
+                    IconButton(enabled = videoUri != null, onClick = { player?.seekTo((positionMs + 5000).coerceAtMost(durationMs)) }) {
+                        Icon(Icons.Filled.Redo, "Tiến 5 giây", tint = Color.LightGray)
+                    }
+                    Text("CC", color = Color.White)
+                }
+            }
+            Slider(
+                value = if (durationMs > 0) positionMs.coerceIn(0, durationMs).toFloat() else 0f,
+                onValueChange = { positionMs = it.toInt(); player?.seekTo(it.toInt()) },
+                valueRange = 0f..durationMs.coerceAtLeast(1).toFloat(),
+                enabled = durationMs > 0
+            )
         }
 
-        Column(Modifier.fillMaxWidth().height(170.dp).background(Color(0xFF171717)).padding(12.dp)) {
+        Column(Modifier.fillMaxWidth().height(180.dp).background(Color(0xFF171717)).padding(12.dp)) {
             Text("DÒNG THỜI GIAN", color = Color.LightGray, style = MaterialTheme.typography.labelMedium)
             Spacer(Modifier.height(10.dp))
             Surface(Modifier.fillMaxWidth().weight(1f), color = Color(0xFF242424), shape = RoundedCornerShape(8.dp)) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text(if (videoUri == null) "Chưa có video" else "Video đã nhập · ${formatTime(durationMs)}", color = Color.LightGray)
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(if (sourceFile == null) "Chưa có video" else "Video · " + formatTime(durationMs), color = Color.White)
+                    Text(if (translatedText.isBlank()) "Lớp phụ đề: chưa tạo" else "Lớp phụ đề: đã có bản dịch", color = Color.LightGray)
+                    Text(status.ifBlank { "Chọn công cụ bên dưới để bắt đầu." }, color = Color(0xFF9BCDF2), style = MaterialTheme.typography.bodySmall)
                 }
             }
-            Spacer(Modifier.height(8.dp))
-            Text(status, color = if (status.startsWith("Không thể")) MaterialTheme.colorScheme.error else Color.LightGray,
-                style = MaterialTheme.typography.bodySmall)
         }
 
-        Row(
-            Modifier.fillMaxWidth().background(Color(0xFF111111)).padding(vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly
-        ) {
+        Row(Modifier.fillMaxWidth().background(Color(0xFF111111)).padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
             editorTools.forEach { tool ->
-                TextButton(onClick = { selectedTool = tool }, enabled = videoUri != null && !busy) {
-                    Text(tool, color = if (videoUri != null) Color.White else Color.Gray,
-                        style = MaterialTheme.typography.labelSmall)
+                TextButton(onClick = { selectedTool = tool }, enabled = sourceFile != null && !busy) {
+                    Text(tool, color = if (sourceFile != null) Color.White else Color.Gray, style = MaterialTheme.typography.labelSmall)
                 }
             }
         }
-        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
     }
 
     selectedTool?.let { tool ->
         AlertDialog(
-            onDismissRequest = { selectedTool = null },
+            onDismissRequest = { if (!busy) selectedTool = null },
             title = { Text(tool) },
-            text = { Text(if (tool == "Thuyết minh") "Dùng Gemini để nhận diện lời thoại, DeepSeek để dịch và giọng đọc tiếng Việt có sẵn trên Android để tạo bản thuyết minh." else "Công cụ ${tool.lowercase()} chưa được nối bộ xử lý trong nhánh tích hợp này.") },
-            confirmButton = { TextButton(onClick = { selectedTool = null }) { Text("Đóng") } },
-            dismissButton = if (tool == "Thuyết minh") ({
-                TextButton(enabled = !busy, onClick = { selectedTool = null; createVietnameseDubbing() }) { Text("Bắt đầu") }
-            }) else null
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (busy) CircularProgressIndicator()
+                    Text(when (tool) {
+                        "Phụ đề" -> "Nhận diện lời nói bằng Gemini và dịch sang tiếng Việt bằng DeepSeek, dùng API key đã lưu trong MuChi."
+                        "Thuyết minh" -> "Tạo giọng đọc tiếng Việt từ bản dịch rồi ghép vào video bằng FFmpeg của MuChi."
+                        "Xuất video" -> "Lưu video hiện tại vào thư viện Movies/MuChi."
+                        else -> "Công cụ này chưa được nối bộ xử lý trong bước tích hợp hiện tại."
+                    })
+                    if (tool == "Phụ đề" && translatedText.isNotBlank()) Text("Bản dịch: " + translatedText)
+                }
+            },
+            confirmButton = {
+                when (tool) {
+                    "Phụ đề" -> TextButton(enabled = !busy, onClick = {
+                        val file = sourceFile ?: return@TextButton
+                        val keys = vm.getSavedApiKeys()
+                        scope.launch {
+                            busy = true
+                            runCatching {
+                                val gemini = keys["gemini"] ?: error("Chưa lưu Gemini API key. Vào Cài đặt → API.")
+                                keys["deepseek"] ?: error("Chưa lưu DeepSeek API key. Vào Cài đặt → API.")
+                                status = "Đang nhận diện lời nói bằng Gemini…"
+                                transcript = processor.transcribeChinese(file, gemini)
+                                status = "Đang dịch sang tiếng Việt bằng DeepSeek…"
+                                translatedText = processor.translateToVietnamese(transcript, keys)
+                                status = "Đã nhận diện và dịch nội dung."
+                            }.onFailure { status = it.message ?: "Xử lý phụ đề thất bại." }
+                            busy = false
+                            selectedTool = null
+                        }
+                    }) { Text("Nhận diện & dịch") }
+                    "Thuyết minh" -> TextButton(enabled = !busy && translatedText.isNotBlank(), onClick = {
+                        val file = sourceFile ?: return@TextButton
+                        scope.launch {
+                            busy = true
+                            runCatching {
+                                status = "Đang tạo giọng đọc tiếng Việt…"
+                                val voice = File(context.cacheDir, "muchi-editor-voice.wav")
+                                processor.synthesizeVietnamese(translatedText, voice)
+                                val output = File(context.cacheDir, "muchi-editor-dubbed.mp4")
+                                status = "Đang ghép giọng đọc vào video…"
+                                processor.mergeVideoAndVoice(file, voice, output)
+                                saveVideoToGallery(context, output)
+                                status = "Đã lưu video thuyết minh vào Movies/MuChi."
+                            }.onFailure { status = it.message ?: "Tạo thuyết minh thất bại." }
+                            busy = false
+                            selectedTool = null
+                        }
+                    }) { Text("Tạo thuyết minh") }
+                    "Xuất video" -> TextButton(enabled = !busy, onClick = {
+                        val file = sourceFile ?: return@TextButton
+                        scope.launch {
+                            busy = true
+                            runCatching { saveVideoToGallery(context, file); status = "Đã lưu video vào Movies/MuChi." }
+                                .onFailure { status = it.message ?: "Xuất video thất bại." }
+                            busy = false
+                            selectedTool = null
+                        }
+                    }) { Text("Lưu video") }
+                    else -> TextButton(onClick = { selectedTool = null }) { Text("Đóng") }
+                }
+            },
+            dismissButton = { TextButton(enabled = !busy, onClick = { selectedTool = null }) { Text("Đóng") } }
         )
+    }
+}
+
+private fun saveVideoToGallery(context: android.content.Context, source: File) {
+    require(source.exists() && source.length() > 0L) { "Không có tệp video để xuất." }
+    val values = ContentValues().apply {
+        put(MediaStore.Video.Media.DISPLAY_NAME, "MuChi_" + System.currentTimeMillis() + ".mp4")
+        put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/MuChi")
+            put(MediaStore.Video.Media.IS_PENDING, 1)
+        }
+    }
+    val resolver = context.contentResolver
+    val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
+        ?: error("Không tạo được tệp trong thư viện video.")
+    try {
+        resolver.openOutputStream(uri, "w")?.use { output -> source.inputStream().use { input -> input.copyTo(output) } }
+            ?: error("Không ghi được video vào thư viện.")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            resolver.update(uri, ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }, null, null)
+        }
+    } catch (error: Exception) {
+        resolver.delete(uri, null, null)
+        throw error
     }
 }
 
