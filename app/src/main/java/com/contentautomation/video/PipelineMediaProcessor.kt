@@ -88,7 +88,7 @@ class PipelineMediaProcessor(private val context: Context) {
 
         val temporaryOutput = File(
             outputDirectory,
-            "\${output.nameWithoutExtension}.tts-\${UUID.randomUUID()}.tmp"
+            output.nameWithoutExtension + ".tts-" + UUID.randomUUID() + ".tmp"
         )
         require(!temporaryOutput.exists()) { "Không tạo được tên tệp TTS tạm." }
 
