@@ -833,8 +833,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val dao = application.database.sourceVideoDao()
                 var queued = 0
                 var skipped = 0
+                // Batch lookups in chunks to avoid one database round-trip per selected video
+                // and stay below SQLite's bind-parameter limit.
+                val existingByExternalId = selected
+                    .map { it.id }
+                    .distinct()
+                    .chunked(500)
+                    .flatMap { ids -> dao.findByAccountAndExternalIds(account.id, ids) }
+                    .associateBy { it.externalVideoId }
                 for (item in selected) {
-                    val existing = dao.findByAccountAndExternalId(account.id, item.id)
+                    val existing = existingByExternalId[item.id]
                     val videoId = if (existing != null) {
                         if (existing.status == VideoStatus.SAVED_TO_PHONE.name ||
                             existing.status == VideoStatus.DOWNLOADING.name
