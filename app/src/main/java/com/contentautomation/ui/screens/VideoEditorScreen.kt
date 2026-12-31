@@ -99,59 +99,83 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
             scope.launch {
                 busy = true
                 status = "Đang nhập video…"
-                runCatching {
-                    val file = withContext(Dispatchers.IO) {
-                        copyDocumentToCache(context, uri, "muchi-editor-source.mp4", "Không đọc được video đã chọn.")
-                    }
-                    sourceFile = file
-                    videoUri = uri
-                    durationMs = 0
-                    videoAspectRatio = 16f / 9f
-                    previewFullscreen = false
-                    positionMs = 0
-                    playing = false
-                    status = "Đã nhập video."
-                }.onFailure { status = it.message ?: "Không thể nhập video." }
-                busy = false
+                try {
+                    runCatching {
+                        val file = withContext(Dispatchers.IO) {
+                            copyDocumentToCache(context, uri, "muchi-editor-source.mp4", "Không đọc được video đã chọn.")
+                        }
+                        sourceFile = file
+                        videoUri = uri
+                        durationMs = 0
+                        videoAspectRatio = 16f / 9f
+                        previewFullscreen = false
+                        positionMs = 0
+                        playing = false
+                        playerPrepared = false
+                        transcript = ""
+                        translatedText = ""
+                        status = "Đã nhập video mới. Phụ đề cũ đã được xóa để tránh dùng nhầm."
+                    }.onFailure { status = it.message ?: "Không thể nhập video." }
+                } finally {
+                    busy = false
+                }
             }
         }
     }
 
     val musicPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
-            runCatching {
-                val file = withContext(Dispatchers.IO) {
-                    copyDocumentToCache(context, uri, "muchi-editor-music", "Không đọc được tệp nhạc.")
-                }
-                musicFile = file
-                status = "Đã chọn nhạc nền."
-            }.onFailure { status = it.message ?: "Không thể mở nhạc nền." }
+            busy = true
+            status = "Đang nhập nhạc nền…"
+            try {
+                runCatching {
+                    val file = withContext(Dispatchers.IO) {
+                        copyDocumentToCache(context, uri, "muchi-editor-music", "Không đọc được tệp nhạc.")
+                    }
+                    musicFile = file
+                    status = "Đã chọn nhạc nền."
+                }.onFailure { status = it.message ?: "Không thể mở nhạc nền." }
+            } finally {
+                busy = false
+            }
         }
     }
     val subtitlePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
-            runCatching {
-                val text = withContext(Dispatchers.IO) {
-                    context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
-                        ?: error("Không đọc được tệp phụ đề.")
-                }
-                require(text.isNotBlank()) { "Tệp phụ đề đang trống." }
-                require(text.length <= 500_000) { "Tệp phụ đề quá lớn." }
-                translatedText = text.trim()
-                status = "Đã nhập phụ đề. Kiểm tra mốc thời gian trước khi xuất."
-            }.onFailure { status = it.message ?: "Không thể nhập phụ đề." }
+            busy = true
+            status = "Đang nhập phụ đề…"
+            try {
+                runCatching {
+                    val text = withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                            ?: error("Không đọc được tệp phụ đề.")
+                    }
+                    require(text.isNotBlank()) { "Tệp phụ đề đang trống." }
+                    require(text.length <= 500_000) { "Tệp phụ đề quá lớn." }
+                    translatedText = text.trim()
+                    status = "Đã nhập phụ đề. Kiểm tra mốc thời gian trước khi xuất."
+                }.onFailure { status = it.message ?: "Không thể nhập phụ đề." }
+            } finally {
+                busy = false
+            }
         }
     }
 
     val logoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
-            runCatching {
-                val file = withContext(Dispatchers.IO) {
-                    copyDocumentToCache(context, uri, "muchi-editor-logo", "Không đọc được ảnh logo.")
-                }
-                logoFile = file
-                status = "Đã chọn logo."
-            }.onFailure { status = it.message ?: "Không thể mở logo." }
+            busy = true
+            status = "Đang nhập logo…"
+            try {
+                runCatching {
+                    val file = withContext(Dispatchers.IO) {
+                        copyDocumentToCache(context, uri, "muchi-editor-logo", "Không đọc được ảnh logo.")
+                    }
+                    logoFile = file
+                    status = "Đã chọn logo."
+                }.onFailure { status = it.message ?: "Không thể mở logo." }
+            } finally {
+                busy = false
+            }
         }
     }
 
