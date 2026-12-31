@@ -34,8 +34,7 @@ class PipelineMediaProcessor(private val context: Context) {
             require(geminiApiKey.isNotBlank()) { "Chưa có Gemini API key để nhận diện lời nói." }
             require(video.exists() && video.length() > 0L) { "Không tìm thấy video để nhận diện lời nói." }
 
-            val audio = File(video.parentFile, "source-audio.m4a")
-            if (audio.exists()) audio.delete()
+            val audio = File(video.absoluteFile.parentFile, "source-audio-" + UUID.randomUUID() + ".m4a")
             try {
                 val escapedVideo = video.absolutePath.replace("'", "'\\''")
                 val escapedAudio = audio.absolutePath.replace("'", "'\\''")
