@@ -106,32 +106,20 @@ class PipelineMediaProcessor(private val context: Context) {
     ): String = withContext(Dispatchers.IO) {
         val input = sourceText.trim().take(7000)
         require(input.isNotBlank()) { "Nội dung nguồn đang trống." }
-        val deepSeekKey = apiKeys["deepseek"]?.takeIf { it.isNotBlank() }
-            ?: throw IllegalStateException("Chưa có DeepSeek API key. Vào Cài đặt → API để kết nối DeepSeek.")
-        val requestBody = JSONObject()
-            .put("model", "deepseek-chat")
-            .put("temperature", 0.2)
-            .put("messages", org.json.JSONArray()
-                .put(JSONObject().put("role", "system").put("content",
-                    "Bạn là dịch giả Trung-Việt chuyên nghiệp. Dịch tự nhiên, đúng ngữ cảnh. Chỉ trả về bản dịch tiếng Việt, không giải thích. Giữ nguyên tên riêng và con số."))
-                .put(JSONObject().put("role", "user").put("content", input)))
-        val request = Request.Builder()
-            .url("https://api.deepseek.com/chat/completions")
-            .header("Authorization", "Bearer $deepSeekKey")
-            .post(requestBody.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
-            .build()
-        transcriptionClient.newCall(request).execute().use { response ->
-            val body = response.body?.string().orEmpty()
-            if (!response.isSuccessful) {
-                val detail = runCatching { JSONObject(body).optJSONObject("error")?.optString("message") }
-                    .getOrNull()?.takeIf { it.isNotBlank() }
-                throw IllegalStateException("DeepSeek dịch HTTP ${response.code}: ${detail ?: body.take(300)}")
-            }
-            val result = JSONObject(body).optJSONArray("choices")
-                ?.optJSONObject(0)?.optJSONObject("message")?.optString("content").orEmpty().trim()
-            require(result.isNotBlank()) { "DeepSeek không trả về bản dịch." }
-            result
+        require(apiKeys.values.any { it.isNotBlank() }) {
+            "Chưa có API key. Vào Cài đặt → API để kết nối ít nhất một nhà cung cấp."
         }
+
+        // Route translation through MuChi's existing AI server instead of
+        // calling the DeepSeek vendor endpoint directly from the editor.
+        val result = api.sendChat(
+            message = "Hãy dịch nội dung tiếng Trung sau sang tiếng Việt tự nhiên, đúng ngữ cảnh. " +
+                "Chỉ trả về bản dịch, không giải thích, không thêm lời dẫn. Giữ nguyên tên riêng và con số.\n\n" +
+                input,
+            apiKeys = apiKeys
+        )
+        require(result.message.isNotBlank()) { "Máy chủ AI không trả về bản dịch." }
+        result.message.trim()
     }
 
     suspend fun synthesizeVietnamese(text: String, output: File) {
