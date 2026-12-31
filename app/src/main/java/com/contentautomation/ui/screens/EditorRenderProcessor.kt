@@ -85,7 +85,8 @@ internal object EditorRenderProcessor {
         )
         require(!renderOutput.exists()) { "Không tạo được tên tệp tạm để kết xuất video." }
 
-        fun quote(file: File) = "'" + file.absolutePath.replace("'", "'\\''") + "'"
+        fun quoteArgument(value: String) = "'" + value.replace("'", "'\\''") + "'"
+        fun quote(file: File) = quoteArgument(file.absolutePath)
         // Apply the input rotation matrix to the actual frames during export.
         // Clear the output rotation tag so players do not rotate the frames twice.
         val command = StringBuilder("-y -autorotate -i ${quote(source)}")
@@ -200,7 +201,7 @@ internal object EditorRenderProcessor {
         }
 
         if (filters.isNotEmpty()) {
-            command.append(" -filter_complex '").append(filters.joinToString(";")).append("'")
+            command.append(" -filter_complex ").append(quoteArgument(filters.joinToString(";")))
         }
         if (videoLabel != null) command.append(" -map '[$videoLabel]'")
         else command.append(" -map 0:v:0")
