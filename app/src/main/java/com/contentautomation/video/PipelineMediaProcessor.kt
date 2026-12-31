@@ -27,6 +27,7 @@ class PipelineMediaProcessor(private val context: Context) {
      */
     suspend fun transcribeChinese(video: File, geminiApiKey: String): String =
         withContext(Dispatchers.IO) {
+            FfmpegKitCompatibility.requireSupported()
             require(geminiApiKey.isNotBlank()) { "Chưa có Gemini API key để nhận diện lời nói." }
             require(video.exists() && video.length() > 0L) { "Không tìm thấy video để nhận diện lời nói." }
 
@@ -144,6 +145,7 @@ class PipelineMediaProcessor(private val context: Context) {
 
     suspend fun mergeVideoAndVoice(video: File, voice: File, output: File) =
         withContext(Dispatchers.IO) {
+            FfmpegKitCompatibility.requireSupported()
             require(video.exists() && video.length() > 0L) { "Không tìm thấy video đã tối ưu." }
             require(voice.exists() && voice.length() > 0L) { "Không tìm thấy âm thanh tiếng Việt." }
             output.parentFile?.mkdirs()
