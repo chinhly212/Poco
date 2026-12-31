@@ -33,43 +33,54 @@ class PipelineMediaProcessor(private val context: Context) {
         withContext(Dispatchers.IO) {
             FfmpegKitCompatibility.requireSupported()
             require(geminiApiKey.isNotBlank()) { "Chưa có Gemini API key để nhận diện lời nói." }
-            require(video.exists() && video.length() > 0L) { "Không tìm thấy video để nhận diện lời nói." }
+            require(video.isFile && video.length() > 0L) { "Không tìm thấy video để nhận diện lời nói." }
 
             val sourceInfo = FFprobeKit.getMediaInformation(video.absolutePath).mediaInformation
                 ?: error("Không đọc được thông tin video để nhận diện.")
             require(sourceInfo.streams?.any { it.type == "audio" } == true) {
                 "Video không có âm thanh để nhận diện lời nói."
             }
+            val duration = sourceInfo.duration?.toDoubleOrNull()
+                ?: error("Không xác định được thời lượng video để chia đoạn nhận diện.")
+            require(duration.isFinite() && duration > 0.0) { "Thời lượng video không hợp lệ." }
 
-            val audio = File.createTempFile(
-                "muchi-source-audio-",
-                ".m4a",
-                video.absoluteFile.parentFile
-            )
-            try {
-                val escapedVideo = video.absolutePath.replace("'", "'\\''")
-                val escapedAudio = audio.absolutePath.replace("'", "'\\''")
-                val command = "-y -i '$escapedVideo' -vn -ac 1 -ar 16000 -c:a aac -b:a 32k -f ipod '$escapedAudio'"
-                val extractSession = FFmpegKit.execute(command)
-                if (!ReturnCode.isSuccess(extractSession.returnCode) ||
-                    !audio.exists() || audio.length() <= 0L) {
-                    throw IllegalStateException("Không tách được âm thanh để nhận diện: ${(extractSession.failStackTrace ?: "").take(300)}")
-                }
-                val extractedInfo = FFprobeKit.getMediaInformation(audio.absolutePath).mediaInformation
-                    ?: error("Không xác minh được âm thanh đã tách.")
-                require(extractedInfo.streams?.any { it.type == "audio" } == true) {
-                    "Tệp âm thanh tách ra không có luồng âm thanh hợp lệ."
-                }
-                if (audio.length() > 18L * 1024L * 1024L) {
-                    throw IllegalStateException("Âm thanh vượt giới hạn gửi trực tiếp Gemini. Hãy dùng video ngắn hơn.")
-                }
+            // Five-minute mono audio chunks remain comfortably below the server upload limit.
+            val chunkDurationSeconds = 300.0
+            val chunkCount = kotlin.math.ceil(duration / chunkDurationSeconds).toInt()
+            require(chunkCount in 1..120) { "Video quá dài để nhận diện trong một lượt (tối đa 10 giờ)." }
 
-                api.transcribeAudio(audio, geminiApiKey)
-            } finally {
-                audio.delete()
+            val transcripts = mutableListOf<String>()
+            for (index in 0 until chunkCount) {
+                val startSeconds = index * chunkDurationSeconds
+                val segmentSeconds = minOf(chunkDurationSeconds, duration - startSeconds)
+                val audio = File.createTempFile(
+                    "muchi-transcribe-${index + 1}-",
+                    ".m4a",
+                    video.absoluteFile.parentFile
+                )
+                try {
+                    val escapedVideo = video.absolutePath.replace("'", "'\\''")
+                    val escapedAudio = audio.absolutePath.replace("'", "'\\''")
+                    val command = "-y -ss $startSeconds -i '$escapedVideo' -t $segmentSeconds -vn -ac 1 -ar 16000 -c:a aac -b:a 32k -f ipod '$escapedAudio'"
+                    val extractSession = FFmpegKit.execute(command)
+                    if (!ReturnCode.isSuccess(extractSession.returnCode) || !audio.isFile || audio.length() <= 0L) {
+                        throw IllegalStateException("Không tách được đoạn âm thanh ${index + 1}/$chunkCount: ${(extractSession.failStackTrace ?: "").take(240)}")
+                    }
+                    require(audio.length() <= 18L * 1024L * 1024L) { "Đoạn âm thanh ${index + 1} vượt giới hạn gửi Gemini." }
+                    val extractedInfo = FFprobeKit.getMediaInformation(audio.absolutePath).mediaInformation
+                        ?: error("Không xác minh được đoạn âm thanh ${index + 1}.")
+                    require(extractedInfo.streams?.any { it.type == "audio" } == true) {
+                        "Đoạn âm thanh ${index + 1} không có luồng âm thanh hợp lệ."
+                    }
+                    val transcript = api.transcribeAudio(audio, geminiApiKey).trim()
+                    if (transcript.isNotBlank()) transcripts += transcript
+                } finally {
+                    audio.delete()
+                }
             }
+            require(transcripts.isNotEmpty()) { "Gemini không nhận diện được lời nói trong video." }
+            transcripts.joinToString("\n")
         }
-
     suspend fun translateToVietnamese(
         sourceText: String,
         apiKeys: Map<String, String>
