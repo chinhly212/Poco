@@ -84,7 +84,7 @@ internal object EditorRenderProcessor {
             val subtitleFile = File(output.parentFile ?: source.parentFile, "muchi-editor-subtitle.srt")
             val subtitleBody = cleanedSubtitle.replace("\r\n", "\n").replace("\r", "\n").trim()
             val srtCuePattern = Regex(
-                "(?m)^\\d+\\s*\\n\\d{2}:\\d{2}:\\d{2}[,.]\\d{3}\\s+-->\\s+\\d{2}:\\d{2}:\\d{2}[,.]\\d{3}\\s*$"
+                "(?m)^\\d+[ \\t]*\\r?\\n\\d{2}:\\d{2}:\\d{2}[,.]\\d{3}[ \\t]+-->[ \\t]+\\d{2}:\\d{2}:\\d{2}[,.]\\d{3}[ \\t]*$"
             )
             val hasTimedCues = srtCuePattern.containsMatchIn(subtitleBody)
             if (subtitleBody.contains("-->") && !hasTimedCues) {
