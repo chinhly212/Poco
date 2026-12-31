@@ -6,6 +6,8 @@ import com.arthenica.ffmpegkit.FFmpegKit
 import com.arthenica.ffmpegkit.FFprobeKit
 import com.arthenica.ffmpegkit.ReturnCode
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -74,7 +76,11 @@ internal object EditorRenderProcessor {
         require(outputDirectory == null || outputDirectory.canWrite()) {
             "Không có quyền ghi vào thư mục lưu video."
         }
-        output.delete()
+        val renderOutput = File(
+            output.absoluteFile.parentFile,
+            "${output.nameWithoutExtension}.render-${System.nanoTime()}.mp4"
+        )
+        require(!renderOutput.exists()) { "Không tạo được tên tệp tạm để kết xuất video." }
 
         fun quote(file: File) = "'" + file.absolutePath.replace("'", "'\\''") + "'"
         // Apply the input rotation matrix to the actual frames during export.
@@ -204,20 +210,30 @@ internal object EditorRenderProcessor {
         // Bound the output by the source video's duration. Do not use -shortest:
         // an early-ending source audio stream must not truncate the video.
         fun executeExport(videoEncoderOptions: String) = FFmpegKit.execute(
-            "$baseCommand $videoEncoderOptions -c:a aac -b:a 192k -t $durationSeconds -metadata:s:v:0 rotate=0 -movflags +faststart ${quote(output)}"
+            "$baseCommand $videoEncoderOptions -c:a aac -b:a 192k -t $durationSeconds -metadata:s:v:0 rotate=0 -movflags +faststart ${quote(renderOutput)}"
         )
 
-        // Prefer Android's hardware H.264 encoder; fall back to FFmpeg's built-in MPEG-4
-        // encoder on devices whose MediaCodec encoder is unavailable or rejects the input.
-        var session = executeExport("-c:v h264_mediacodec -b:v 4M")
-        if (!ReturnCode.isSuccess(session.returnCode) || !output.exists() || output.length() == 0L) {
-            output.delete()
-            session = executeExport("-c:v mpeg4 -q:v 3")
-        }
+        try {
+            // Render to a unique temporary file so a failed export never destroys
+            // the previous successful output at the destination path.
+            var session = executeExport("-c:v h264_mediacodec -b:v 4M")
+            if (!ReturnCode.isSuccess(session.returnCode) || !renderOutput.isFile || renderOutput.length() == 0L) {
+                renderOutput.delete()
+                session = executeExport("-c:v mpeg4 -q:v 3")
+            }
 
-        check(ReturnCode.isSuccess(session.returnCode) && output.exists() && output.length() > 0L) {
-            output.delete()
-            "Xuất video thất bại: ${(session.failStackTrace ?: session.allLogsAsString).take(500)}"
+            check(ReturnCode.isSuccess(session.returnCode) && renderOutput.isFile && renderOutput.length() > 0L) {
+                "Xuất video thất bại: ${(session.failStackTrace ?: session.allLogsAsString).take(500)}"
+            }
+            Files.move(
+                renderOutput.toPath(),
+                outputPath.toPath(),
+                StandardCopyOption.REPLACE_EXISTING,
+                StandardCopyOption.ATOMIC_MOVE
+            )
+        } catch (error: Exception) {
+            renderOutput.delete()
+            throw error
         }
     }
 }
