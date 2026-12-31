@@ -38,6 +38,17 @@ internal object EditorRenderProcessor {
         require(blurX in 0f..1f && blurY in 0f..1f) { "Vị trí vùng làm mờ không hợp lệ." }
         require(blurWidth in 0.10f..0.90f && blurHeight in 0.10f..0.90f) { "Kích thước vùng làm mờ không hợp lệ." }
         require(blurStrength in 2f..20f) { "Độ mạnh làm mờ không hợp lệ." }
+        // Never delete an input file if a caller accidentally reuses it as output.
+        val outputPath = output.canonicalFile
+        require(outputPath != source.canonicalFile) {
+            "Tệp xuất không được trùng với video nguồn."
+        }
+        require(music == null || outputPath != music.canonicalFile) {
+            "Tệp xuất không được trùng với tệp nhạc."
+        }
+        require(logo == null || outputPath != logo.canonicalFile) {
+            "Tệp xuất không được trùng với tệp logo."
+        }
         val sourceInfo = FFprobeKit.getMediaInformation(source.absolutePath).mediaInformation
             ?: error("Không đọc được thông tin video nguồn.")
         val durationSeconds = sourceInfo.duration?.toDoubleOrNull()
@@ -53,7 +64,16 @@ internal object EditorRenderProcessor {
         require(durationSeconds.isFinite() && durationSeconds > 0.0) {
             "Thời lượng video nguồn không hợp lệ."
         }
-        output.parentFile?.mkdirs()
+        val outputDirectory = output.parentFile
+        require(outputDirectory == null || (outputDirectory.exists() || outputDirectory.mkdirs())) {
+            "Không thể tạo thư mục lưu video."
+        }
+        require(outputDirectory == null || outputDirectory.isDirectory) {
+            "Đường dẫn lưu video không phải thư mục hợp lệ."
+        }
+        require(outputDirectory == null || outputDirectory.canWrite()) {
+            "Không có quyền ghi vào thư mục lưu video."
+        }
         output.delete()
 
         fun quote(file: File) = "'" + file.absolutePath.replace("'", "'\\''") + "'"
