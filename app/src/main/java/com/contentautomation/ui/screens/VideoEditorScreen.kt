@@ -382,7 +382,7 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                             onClick = { subtitlePicker.launch(arrayOf("text/*", "application/x-subrip", "application/octet-stream")) },
                             enabled = !busy
                         ) { Text("Nhập phụ đề SRT có mốc thời gian") }
-                        Text("Nếu nhập SRT, ứng dụng giữ nguyên thời gian từng câu. Bản nhận diện AI hiện tại chỉ trả văn bản, chưa tự tạo mốc thời gian.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                        Text("AI tạo SRT theo từng đoạn âm thanh 15 giây. Mốc thời gian là cấp đoạn, không phải căn chỉnh chính xác từng từ. Có thể chỉnh sửa nội dung hoặc nhập SRT khác.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                     }
                     if (tool == "Nhạc nền") {
                         Text(if (musicFile == null) "Chưa chọn tệp nhạc" else "Đã chọn: ${musicFile?.name}", color = Color.White)
@@ -432,10 +432,10 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                                 val gemini = keys["gemini"] ?: error("Chưa lưu Gemini API key. Vào Cài đặt → API.")
                                 keys["deepseek"] ?: error("Chưa lưu DeepSeek API key. Vào Cài đặt → API.")
                                 status = "Đang nhận diện lời nói bằng Gemini…"
-                                transcript = processor.transcribeChinese(file, gemini)
-                                status = "Đang dịch sang tiếng Việt bằng DeepSeek…"
-                                translatedText = processor.translateToVietnamese(transcript, keys)
-                                status = "Đã nhận diện và dịch nội dung."
+                                status = "Đang nhận diện và tạo phụ đề có mốc thời gian…"
+                                translatedText = processor.transcribeAndTranslateToSrt(file, gemini, keys)
+                                transcript = translatedText
+                                status = "Đã tạo phụ đề SRT theo từng đoạn âm thanh."
                             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                                 throw cancelled
                             } catch (error: Exception) {
