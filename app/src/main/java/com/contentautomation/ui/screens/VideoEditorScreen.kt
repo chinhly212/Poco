@@ -189,26 +189,51 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                 AndroidView(
                     factory = { ctx -> VideoView(ctx).also { view ->
                         player = view
-                        view.setVideoURI(videoUri)
-                        view.setOnPreparedListener {
-                            durationMs = it.duration.coerceAtLeast(0)
-                            if (it.videoWidth > 0 && it.videoHeight > 0) {
-                                videoAspectRatio = (it.videoWidth.toFloat() / it.videoHeight.toFloat()).coerceIn(0.2f, 5f)
+                        view.tag = videoUri
+                        view.setOnPreparedListener { mediaPlayer ->
+                            durationMs = mediaPlayer.duration.coerceAtLeast(0)
+                            if (mediaPlayer.videoWidth > 0 && mediaPlayer.videoHeight > 0) {
+                                videoAspectRatio = (mediaPlayer.videoWidth.toFloat() / mediaPlayer.videoHeight.toFloat())
+                                    .coerceIn(0.2f, 5f)
                             }
+                            status = "Video đã sẵn sàng."
                         }
-                        view.setOnCompletionListener { playing = false; positionMs = durationMs }
+                        view.setOnCompletionListener {
+                            playing = false
+                            positionMs = durationMs
+                        }
+                        view.setOnErrorListener { _, _, _ ->
+                            playing = false
+                            status = "Không thể phát video này. Hãy thử chọn tệp MP4 hoặc định dạng được Android hỗ trợ."
+                            true
+                        }
+                        view.setVideoURI(videoUri)
                     } },
                     update = { view ->
                         if (view.tag != videoUri) {
+                            view.stopPlayback()
                             view.tag = videoUri
-                            view.setVideoURI(videoUri)
-                            view.setOnPreparedListener {
-                                durationMs = it.duration.coerceAtLeast(0)
-                                if (it.videoWidth > 0 && it.videoHeight > 0) {
-                                    videoAspectRatio = (it.videoWidth.toFloat() / it.videoHeight.toFloat()).coerceIn(0.2f, 5f)
+                            durationMs = 0
+                            positionMs = 0
+                            playing = false
+                            view.setOnPreparedListener { mediaPlayer ->
+                                durationMs = mediaPlayer.duration.coerceAtLeast(0)
+                                if (mediaPlayer.videoWidth > 0 && mediaPlayer.videoHeight > 0) {
+                                    videoAspectRatio = (mediaPlayer.videoWidth.toFloat() / mediaPlayer.videoHeight.toFloat())
+                                        .coerceIn(0.2f, 5f)
                                 }
+                                status = "Video đã sẵn sàng."
                             }
-                            view.setOnCompletionListener { playing = false; positionMs = durationMs }
+                            view.setOnCompletionListener {
+                                playing = false
+                                positionMs = durationMs
+                            }
+                            view.setOnErrorListener { _, _, _ ->
+                                playing = false
+                                status = "Không thể phát video này. Hãy thử chọn tệp MP4 hoặc định dạng được Android hỗ trợ."
+                                true
+                            }
+                            view.setVideoURI(videoUri)
                         }
                     },
                     modifier = Modifier
