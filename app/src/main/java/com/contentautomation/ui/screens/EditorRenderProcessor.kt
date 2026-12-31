@@ -115,10 +115,13 @@ internal object EditorRenderProcessor {
                     require(minutes < 60L && seconds < 60L) { "Mốc thời gian SRT không hợp lệ." }
                     return hours * 3_600_000L + minutes * 60_000L + seconds * 1_000L + millis
                 }
+                var previousStartMs = -1L
+                val videoDurationMs = durationSeconds * 1000.0
                 blocks.forEachIndexed { index, block ->
                     val lines = block.lines()
-                    require(lines.size >= 3 && lines.first().trim().toIntOrNull() != null) {
-                        "Đoạn SRT số ${index + 1} thiếu số thứ tự hoặc nội dung."
+                    val cueNumber = lines.firstOrNull()?.trim()?.toIntOrNull()
+                    require(lines.size >= 3 && cueNumber != null && cueNumber > 0) {
+                        "Đoạn SRT số ${index + 1} thiếu số thứ tự hợp lệ hoặc nội dung."
                     }
                     val match = timestampPattern.matchEntire(lines[1].trim())
                         ?: error("Mốc thời gian ở đoạn SRT số ${index + 1} không đúng định dạng.")
@@ -127,9 +130,16 @@ internal object EditorRenderProcessor {
                     require(end > start) {
                         "Thời gian kết thúc phải sau thời gian bắt đầu ở đoạn SRT số ${index + 1}."
                     }
+                    require(start >= previousStartMs) {
+                        "Các đoạn SRT phải được sắp xếp theo thời gian bắt đầu (lỗi ở đoạn số ${index + 1})."
+                    }
+                    require(end.toDouble() <= videoDurationMs + 0.5) {
+                        "Đoạn SRT số ${index + 1} kết thúc sau thời lượng video."
+                    }
                     require(lines.drop(2).any { it.isNotBlank() }) {
                         "Đoạn SRT số ${index + 1} không có nội dung."
                     }
+                    previousStartMs = start
                 }
             }
             val srtContent = if (hasTimedCues) {
