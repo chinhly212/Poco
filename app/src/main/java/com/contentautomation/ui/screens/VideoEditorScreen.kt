@@ -38,6 +38,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.util.UUID
 
 private val editorTools = listOf("Phụ đề", "Thuyết minh", "Nhạc nền", "Làm mờ", "Logo")
 
@@ -449,11 +450,12 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                         val file = sourceFile ?: return@TextButton
                         withGalleryPermission { scope.launch {
                             busy = true
+                            val taskId = UUID.randomUUID().toString()
+                            val voice = File(context.cacheDir, "muchi-editor-voice-$taskId.wav")
+                            val output = File(context.cacheDir, "muchi-editor-dubbed-$taskId.mp4")
                             try {
                                 status = "Đang tạo giọng đọc tiếng Việt…"
-                                val voice = File(context.cacheDir, "muchi-editor-voice.wav")
                                 processor.synthesizeVietnamese(translatedText, voice)
-                                val output = File(context.cacheDir, "muchi-editor-dubbed.mp4")
                                 status = "Đang ghép giọng đọc vào video…"
                                 processor.mergeVideoAndVoice(file, voice, output)
                                 withContext(Dispatchers.IO) { saveVideoToGallery(context, output) }
@@ -463,6 +465,10 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                             } catch (error: Exception) {
                                 status = error.message ?: "Tạo thuyết minh thất bại."
                             } finally {
+                                withContext(Dispatchers.IO) {
+                                    voice.delete()
+                                    output.delete()
+                                }
                                 busy = false
                                 selectedTool = null
                             }
@@ -473,8 +479,11 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                         val file = sourceFile ?: return@TextButton
                         withGalleryPermission { scope.launch {
                             busy = true
+                            val output = File(
+                                context.cacheDir,
+                                "muchi-editor-export-" + UUID.randomUUID() + ".mp4"
+                            )
                             try {
-                                val output = File(context.cacheDir, "muchi-editor-export.mp4")
                                 status = "Đang kết xuất video…"
                                 EditorRenderProcessor.render(file, output, musicFile, logoFile, blurEnabled, musicVolume, translatedText, logoScale, logoX, logoY, blurX, blurY, blurWidth, blurHeight, blurStrength)
                                 withContext(Dispatchers.IO) { saveVideoToGallery(context, output) }
@@ -484,6 +493,7 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                             } catch (error: Exception) {
                                 status = error.message ?: "Xuất video thất bại."
                             } finally {
+                                withContext(Dispatchers.IO) { output.delete() }
                                 busy = false
                                 selectedTool = null
                             }
