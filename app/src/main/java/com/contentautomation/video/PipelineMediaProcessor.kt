@@ -79,70 +79,134 @@ class PipelineMediaProcessor(private val context: Context) {
 
     suspend fun synthesizeVietnamese(text: String, output: File) {
         require(text.isNotBlank()) { "Nội dung giọng đọc đang trống." }
-        output.parentFile?.mkdirs()
-        if (output.exists()) output.delete()
+        val outputDirectory = output.absoluteFile.parentFile
+            ?: throw IllegalArgumentException("Không xác định được thư mục lưu giọng đọc.")
+        require(outputDirectory.isDirectory || outputDirectory.mkdirs()) {
+            "Không thể tạo thư mục lưu giọng đọc."
+        }
+        require(outputDirectory.canWrite()) { "Không có quyền ghi tệp giọng đọc." }
 
-        withContext(Dispatchers.Main.immediate) {
-            suspendCancellableCoroutine<Unit> { continuation ->
-                var engine: TextToSpeech? = null
-                var finished = false
-                fun finish(error: Throwable?) {
-                    if (finished) return
-                    finished = true
-                    engine?.stop()
-                    engine?.shutdown()
-                    if (continuation.isActive) {
-                        if (error == null) continuation.resume(Unit)
-                        else continuation.resumeWith(Result.failure(error))
-                    }
-                }
+        val temporaryOutput = File(
+            outputDirectory,
+            "\${output.nameWithoutExtension}.tts-\${UUID.randomUUID()}.tmp"
+        )
+        require(!temporaryOutput.exists()) { "Không tạo được tên tệp TTS tạm." }
 
-                engine = TextToSpeech(context) { status ->
-                    val tts = engine
-                    if (status != TextToSpeech.SUCCESS || tts == null) {
-                        finish(IllegalStateException("Không khởi tạo được bộ đọc văn bản Android."))
-                        return@TextToSpeech
-                    }
+        try {
+            withContext(Dispatchers.Main.immediate) {
+                suspendCancellableCoroutine<Unit> { continuation ->
+                    val engineRef = AtomicReference<TextToSpeech?>(null)
+                    val finished = java.util.concurrent.atomic.AtomicBoolean(false)
 
-                    val languageStatus = tts.setLanguage(Locale("vi", "VN"))
-                    if (languageStatus == TextToSpeech.LANG_MISSING_DATA ||
-                        languageStatus == TextToSpeech.LANG_NOT_SUPPORTED) {
-                        finish(IllegalStateException("Điện thoại chưa có giọng đọc tiếng Việt. Hãy cài dữ liệu Text-to-Speech tiếng Việt trong cài đặt Android."))
-                        return@TextToSpeech
+                    fun closeEngine() {
+                        engineRef.getAndSet(null)?.let { tts ->
+                            runCatching { tts.stop() }
+                            runCatching { tts.shutdown() }
+                        }
                     }
 
-                    val utteranceId = "muchi-${UUID.randomUUID()}"
-                    tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                        override fun onStart(id: String?) = Unit
-                        override fun onDone(id: String?) {
-                            if (id == utteranceId) {
-                                if (output.exists() && output.length() > 0L) finish(null)
-                                else finish(IllegalStateException("Android TTS kết thúc nhưng không tạo được tệp âm thanh."))
+                    fun finish(error: Throwable?) {
+                        if (!finished.compareAndSet(false, true)) return
+                        closeEngine()
+                        if (continuation.isActive) {
+                            if (error == null) continuation.resume(Unit)
+                            else continuation.resumeWith(Result.failure(error))
+                        }
+                    }
+
+                    continuation.invokeOnCancellation {
+                        finished.set(true)
+                        closeEngine()
+                        temporaryOutput.delete()
+                    }
+
+                    val createdEngine = TextToSpeech(context) { status ->
+                        val tts = engineRef.get()
+                        if (finished.get() || !continuation.isActive) {
+                            closeEngine()
+                            return@TextToSpeech
+                        }
+                        if (status != TextToSpeech.SUCCESS || tts == null) {
+                            finish(IllegalStateException("Không khởi tạo được bộ đọc văn bản Android."))
+                            return@TextToSpeech
+                        }
+
+                        val languageStatus = tts.setLanguage(Locale("vi", "VN"))
+                        if (languageStatus == TextToSpeech.LANG_MISSING_DATA ||
+                            languageStatus == TextToSpeech.LANG_NOT_SUPPORTED) {
+                            finish(IllegalStateException(
+                                "Điện thoại chưa có giọng đọc tiếng Việt. Hãy cài dữ liệu Text-to-Speech tiếng Việt trong cài đặt Android."
+                            ))
+                            return@TextToSpeech
+                        }
+
+                        val utteranceId = "muchi-\${UUID.randomUUID()}"
+                        tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                            override fun onStart(id: String?) = Unit
+
+                            override fun onDone(id: String?) {
+                                if (id != utteranceId || finished.get()) return
+                                if (temporaryOutput.isFile && temporaryOutput.length() > 0L) {
+                                    finish(null)
+                                } else {
+                                    finish(IllegalStateException(
+                                        "Android TTS kết thúc nhưng không tạo được tệp âm thanh."
+                                    ))
+                                }
                             }
-                        }
-                        override fun onError(id: String?) {
-                            if (id == utteranceId) finish(IllegalStateException("Không tạo được giọng đọc tiếng Việt."))
-                        }
-                        override fun onError(id: String?, errorCode: Int) {
-                            if (id == utteranceId) finish(IllegalStateException("TTS báo lỗi mã $errorCode."))
-                        }
-                    })
 
-                    val params = Bundle()
-                    val result = tts.synthesizeToFile(text, params, output, utteranceId)
-                    if (result != TextToSpeech.SUCCESS) {
-                        finish(IllegalStateException("Không thể bắt đầu tạo tệp giọng đọc (mã $result)."))
+                            override fun onError(id: String?) {
+                                if (id == utteranceId) {
+                                    finish(IllegalStateException("Không tạo được giọng đọc tiếng Việt."))
+                                }
+                            }
+
+                            override fun onError(id: String?, errorCode: Int) {
+                                if (id == utteranceId) {
+                                    finish(IllegalStateException("TTS báo lỗi mã \$errorCode."))
+                                }
+                            }
+                        })
+
+                        val result = tts.synthesizeToFile(
+                            text,
+                            Bundle(),
+                            temporaryOutput,
+                            utteranceId
+                        )
+                        if (result != TextToSpeech.SUCCESS) {
+                            finish(IllegalStateException(
+                                "Không thể bắt đầu tạo tệp giọng đọc (mã \$result)."
+                            ))
+                        }
                     }
-                }
-
-                continuation.invokeOnCancellation {
-                    engine?.stop()
-                    engine?.shutdown()
+                    engineRef.set(createdEngine)
+                    if (finished.get() || !continuation.isActive) {
+                        closeEngine()
+                    }
                 }
             }
-        }
-        require(output.exists() && output.length() > 0L) {
-            "Không tìm thấy tệp giọng đọc sau khi tạo."
+
+            require(temporaryOutput.isFile && temporaryOutput.length() > 0L) {
+                "Không tìm thấy tệp giọng đọc sau khi tạo."
+            }
+            try {
+                Files.move(
+                    temporaryOutput.toPath(),
+                    output.canonicalFile.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE
+                )
+            } catch (_: Exception) {
+                Files.move(
+                    temporaryOutput.toPath(),
+                    output.canonicalFile.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING
+                )
+            }
+        } catch (error: Exception) {
+            temporaryOutput.delete()
+            throw error
         }
     }
 
