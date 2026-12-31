@@ -41,6 +41,8 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
     var videoUri by remember { mutableStateOf<Uri?>(null) }
     var sourceFile by remember { mutableStateOf<File?>(null) }
     var durationMs by remember { mutableIntStateOf(0) }
+    var videoAspectRatio by remember { mutableFloatStateOf(16f / 9f) }
+    var previewFullscreen by remember { mutableStateOf(false) }
     var positionMs by remember { mutableIntStateOf(0) }
     var playing by remember { mutableStateOf(false) }
     var selectedTool by remember { mutableStateOf<String?>(null) }
@@ -68,6 +70,8 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                     sourceFile = file
                     videoUri = uri
                     durationMs = 0
+                    videoAspectRatio = 16f / 9f
+                    previewFullscreen = false
                     positionMs = 0
                     playing = false
                     status = "Đã nhập video."
@@ -119,6 +123,9 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                 Text(if (videoUri == null) "＋ Tạo mới" else "Đổi video")
             }
             Button(onClick = { selectedTool = "Xuất video" }, enabled = sourceFile != null && !busy) { Text("Xuất") }
+            TextButton(onClick = { previewFullscreen = !previewFullscreen }) {
+                Text(if (previewFullscreen) "Thu nhỏ" else "Toàn màn hình", color = Color.White)
+            }
         }
 
         Box(Modifier.weight(1f).fillMaxWidth().background(Color.Black), contentAlignment = Alignment.Center) {
@@ -133,23 +140,35 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                     factory = { ctx -> VideoView(ctx).also { view ->
                         player = view
                         view.setVideoURI(videoUri)
-                        view.setOnPreparedListener { durationMs = it.duration.coerceAtLeast(0) }
+                        view.setOnPreparedListener {
+                            durationMs = it.duration.coerceAtLeast(0)
+                            if (it.videoWidth > 0 && it.videoHeight > 0) {
+                                videoAspectRatio = (it.videoWidth.toFloat() / it.videoHeight.toFloat()).coerceIn(0.2f, 5f)
+                            }
+                        }
                         view.setOnCompletionListener { playing = false; positionMs = durationMs }
                     } },
                     update = { view ->
                         if (view.tag != videoUri) {
                             view.tag = videoUri
                             view.setVideoURI(videoUri)
-                            view.setOnPreparedListener { durationMs = it.duration.coerceAtLeast(0) }
+                            view.setOnPreparedListener {
+                                durationMs = it.duration.coerceAtLeast(0)
+                                if (it.videoWidth > 0 && it.videoHeight > 0) {
+                                    videoAspectRatio = (it.videoWidth.toFloat() / it.videoHeight.toFloat()).coerceIn(0.2f, 5f)
+                                }
+                            }
                             view.setOnCompletionListener { playing = false; positionMs = durationMs }
                         }
                     },
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(videoAspectRatio, matchHeightConstraintsFirst = true)
                 )
             }
         }
 
-        Column(Modifier.fillMaxWidth().background(Color(0xFF101010)).padding(horizontal = 14.dp, vertical = 5.dp)) {
+        if (!previewFullscreen) Column(Modifier.fillMaxWidth().background(Color(0xFF101010)).padding(horizontal = 14.dp, vertical = 5.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(formatTime(positionMs) + " / " + formatTime(durationMs), color = Color.White)
@@ -175,7 +194,7 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
             )
         }
 
-        Column(Modifier.fillMaxWidth().height(180.dp).background(Color(0xFF171717)).padding(12.dp)) {
+        if (!previewFullscreen) Column(Modifier.fillMaxWidth().height(180.dp).background(Color(0xFF171717)).padding(12.dp)) {
             Text("DÒNG THỜI GIAN", color = Color.LightGray, style = MaterialTheme.typography.labelMedium)
             Spacer(Modifier.height(10.dp))
             Surface(Modifier.fillMaxWidth().weight(1f), color = Color(0xFF242424), shape = RoundedCornerShape(8.dp)) {
