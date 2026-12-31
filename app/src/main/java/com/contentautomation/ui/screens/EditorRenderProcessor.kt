@@ -127,11 +127,6 @@ internal object EditorRenderProcessor {
                 val millis = safe % 1_000L
                 return "%02d:%02d:%02d,%03d".format(hours, minutes, seconds, millis)
             }
-            val subtitleFile = File(
-                output.absoluteFile.parentFile,
-                "muchi-editor-subtitle-${System.nanoTime()}.srt"
-            )
-            subtitleTempFile = subtitleFile
             val subtitleBody = cleanedSubtitle.replace("\r\n", "\n").replace("\r", "\n").replace("\uFEFF", "").trim()
             val hasTimedCues = subtitleBody.contains("-->")
             if (hasTimedCues) {
@@ -182,7 +177,18 @@ internal object EditorRenderProcessor {
             } else {
                 "1\n${stamp(0)} --> ${stamp(endMs)}\n$subtitleBody"
             }
-            subtitleFile.writeText(srtContent + "\n", Charsets.UTF_8)
+            val subtitleFile = File(
+                output.absoluteFile.parentFile,
+                "muchi-editor-subtitle-${System.nanoTime()}.srt"
+            )
+            subtitleTempFile = subtitleFile
+            try {
+                subtitleFile.writeText(srtContent + "\n", Charsets.UTF_8)
+            } catch (error: Exception) {
+                subtitleFile.delete()
+                subtitleTempFile = null
+                throw error
+            }
             val subtitlePath = subtitleFile.absolutePath
                 .replace("\\", "\\\\")
                 .replace(":", "\\:")
