@@ -156,17 +156,20 @@ abstract class YtDlpProfileAdapter(private val cookieDirectory: File? = null) : 
             }
         }
 
+    private fun fetchVideoInfo(videoId: String): JSONObject =
+        JSONObject(YoutubeDL.getInstance().execute(
+            YoutubeDLRequest(videoUrl(videoId)).apply {
+                addOption("--dump-single-json")
+                addOption("--skip-download")
+                addOption("--no-warnings")
+            }
+        ).out.trim())
+
     override suspend fun getVideoMetadata(videoId: String): SourceVideoItem? =
         withContext(Dispatchers.IO) {
             if (videoId.isBlank()) return@withContext null
             try {
-                val item = JSONObject(YoutubeDL.getInstance().execute(
-                    YoutubeDLRequest(videoUrl(videoId)).apply {
-                        addOption("--dump-single-json")
-                        addOption("--skip-download")
-                        addOption("--no-warnings")
-                    }
-                ).out.trim())
+                val item = fetchVideoInfo(videoId)
                 val id = item.optString("id").ifBlank { videoId }
                 SourceVideoItem(
                     id = id,
@@ -186,13 +189,7 @@ abstract class YtDlpProfileAdapter(private val cookieDirectory: File? = null) : 
         withContext(Dispatchers.IO) {
             if (videoId.isBlank()) return@withContext null
             try {
-                val item = JSONObject(YoutubeDL.getInstance().execute(
-                    YoutubeDLRequest(videoUrl(videoId)).apply {
-                        addOption("--dump-single-json")
-                        addOption("--skip-download")
-                        addOption("--no-warnings")
-                    }
-                ).out.trim())
+                val item = fetchVideoInfo(videoId)
                 item.optString("url").takeIf { it.startsWith("https://") || it.startsWith("http://") }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
