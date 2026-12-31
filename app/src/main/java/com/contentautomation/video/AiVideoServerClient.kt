@@ -3,6 +3,8 @@ package com.contentautomation.video
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -102,6 +104,36 @@ class AiVideoServerClient(
                     ?: "Kiểm tra API thất bại: HTTP ${response.code}")
             }
             json.optString("message", "Kết nối thành công")
+        }
+    }
+
+    suspend fun transcribeAudio(audio: File, geminiApiKey: String): String = withContext(Dispatchers.IO) {
+        require(audio.exists() && audio.length() > 0L) { "Tệp âm thanh đang trống." }
+        require(geminiApiKey.isNotBlank()) { "Chưa có Gemini API key để nhận diện lời nói." }
+        val requestBody = MultipartBody.Builder()
+            .setType(MultipartBody.FORM)
+            .addFormDataPart(
+                "file",
+                audio.name,
+                audio.asRequestBody("audio/mp4".toMediaType())
+            )
+            .build()
+        val request = Request.Builder()
+            .url("${baseUrl.trimEnd('/')}/api/transcribe")
+            .header("X-Gemini-Api-Key", geminiApiKey)
+            .post(requestBody)
+            .build()
+        client.newCall(request).execute().use { response ->
+            val body = response.body?.string().orEmpty()
+            val payload = runCatching { JSONObject(body) }.getOrNull()
+            if (!response.isSuccessful || payload?.optString("status") != "success") {
+                val detail = payload?.optString("detail")?.takeIf { it.isNotBlank() }
+                    ?: "HTTP ${response.code}"
+                throw IOException("Nhận diện âm thanh thất bại: ${detail.take(240)}")
+            }
+            payload.optString("transcript").trim().also {
+                if (it.isBlank()) throw IOException("Máy chủ không trả về nội dung nhận diện.")
+            }
         }
     }
 
