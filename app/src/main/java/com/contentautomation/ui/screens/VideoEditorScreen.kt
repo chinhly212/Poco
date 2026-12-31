@@ -57,6 +57,9 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
     var logoFile by remember { mutableStateOf<File?>(null) }
     var blurEnabled by remember { mutableStateOf(false) }
     var musicVolume by remember { mutableFloatStateOf(0.25f) }
+    var logoScale by remember { mutableFloatStateOf(0.20f) }
+    var logoX by remember { mutableFloatStateOf(0.90f) }
+    var logoY by remember { mutableFloatStateOf(0.90f) }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -224,7 +227,7 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                 TextButton(onClick = {
                     when (tool) {
                         "Nhạc nền" -> selectedTool = "Nhạc nền"
-                        "Logo" -> logoPicker.launch(arrayOf("image/*"))
+                        "Logo" -> selectedTool = "Logo"
                         "Làm mờ" -> {
                             blurEnabled = !blurEnabled
                             status = if (blurEnabled) "Đã bật làm mờ toàn khung hình." else "Đã tắt làm mờ."
@@ -255,7 +258,8 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                         "Thuyết minh" -> "Tạo giọng đọc tiếng Việt từ bản dịch rồi ghép vào video bằng FFmpeg của MuChi."
                         "Xuất video" -> "Xuất video cùng các tuỳ chọn nhạc nền, logo và làm mờ đã chọn."
                         "Nhạc nền" -> "Chọn nhạc nền và điều chỉnh âm lượng so với âm thanh gốc."
-                        else -> "Chọn tệp nhạc hoặc logo từ điện thoại. Các tuỳ chọn đã chọn sẽ được áp dụng khi xuất video."
+                        "Logo" -> "Chọn ảnh logo, sau đó điều chỉnh kích thước và vị trí tương đối trên video."
+                        else -> "Các tuỳ chọn đã chọn sẽ được áp dụng khi xuất video."
                     })
                     if (tool == "Phụ đề") {
                         Text("Nội dung phụ đề (có thể chỉnh sửa trước khi xuất):", color = Color.White)
@@ -273,6 +277,16 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                         Text("Âm lượng nhạc: ${(musicVolume * 100).toInt()}%", color = Color.White)
                         Slider(value = musicVolume, onValueChange = { musicVolume = it }, valueRange = 0f..1f)
                         OutlinedButton(onClick = { musicPicker.launch(arrayOf("audio/*")) }, enabled = !busy) { Text("Chọn tệp nhạc") }
+                    }
+                    if (tool == "Logo") {
+                        Text(if (logoFile == null) "Chưa chọn ảnh logo" else "Đã chọn: ${logoFile?.name}", color = Color.White)
+                        OutlinedButton(onClick = { logoPicker.launch(arrayOf("image/*")) }, enabled = !busy) { Text("Chọn ảnh logo") }
+                        Text("Kích thước: ${(logoScale * 100).toInt()}% chiều rộng video", color = Color.White)
+                        Slider(value = logoScale, onValueChange = { logoScale = it }, valueRange = 0.10f..0.50f)
+                        Text("Vị trí ngang: ${(logoX * 100).toInt()}%", color = Color.White)
+                        Slider(value = logoX, onValueChange = { logoX = it }, valueRange = 0f..1f)
+                        Text("Vị trí dọc: ${(logoY * 100).toInt()}%", color = Color.White)
+                        Slider(value = logoY, onValueChange = { logoY = it }, valueRange = 0f..1f)
                     }
                 }
             },
@@ -322,7 +336,7 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                             runCatching {
                             val output = File(context.cacheDir, "muchi-editor-export.mp4")
                             status = "Đang kết xuất video…"
-                            EditorRenderProcessor.render(file, output, musicFile, logoFile, blurEnabled, musicVolume, translatedText)
+                            EditorRenderProcessor.render(file, output, musicFile, logoFile, blurEnabled, musicVolume, translatedText, logoScale, logoX, logoY)
                             withContext(Dispatchers.IO) { saveVideoToGallery(context, output) }
                             status = "Đã xuất video vào Movies/MuChi."
                         }
