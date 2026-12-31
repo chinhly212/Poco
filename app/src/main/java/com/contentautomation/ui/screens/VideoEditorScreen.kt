@@ -104,6 +104,21 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
             }.onFailure { status = it.message ?: "Không thể mở nhạc nền." }
         }
     }
+    val subtitlePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            runCatching {
+                val text = withContext(Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                        ?: error("Không đọc được tệp phụ đề.")
+                }
+                require(text.isNotBlank()) { "Tệp phụ đề đang trống." }
+                require(text.length <= 500_000) { "Tệp phụ đề quá lớn." }
+                translatedText = text.trim()
+                status = "Đã nhập phụ đề. Kiểm tra mốc thời gian trước khi xuất."
+            }.onFailure { status = it.message ?: "Không thể nhập phụ đề." }
+        }
+    }
+
     val logoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
             runCatching {
@@ -274,6 +289,11 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                             maxLines = 8,
                             placeholder = { Text("Bản dịch sẽ xuất hiện tại đây") }
                         )
+                        OutlinedButton(
+                            onClick = { subtitlePicker.launch(arrayOf("text/*", "application/x-subrip", "application/octet-stream")) },
+                            enabled = !busy
+                        ) { Text("Nhập phụ đề SRT có mốc thời gian") }
+                        Text("Nếu nhập SRT, ứng dụng giữ nguyên thời gian từng câu. Bản nhận diện AI hiện tại chỉ trả văn bản, chưa tự tạo mốc thời gian.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                     }
                     if (tool == "Nhạc nền") {
                         Text(if (musicFile == null) "Chưa chọn tệp nhạc" else "Đã chọn: ${musicFile?.name}", color = Color.White)
