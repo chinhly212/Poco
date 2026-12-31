@@ -14,11 +14,13 @@ internal object EditorRenderProcessor {
         output: File,
         music: File?,
         logo: File?,
-        blur: Boolean
+        blur: Boolean,
+        musicVolume: Float = 0.25f
     ) = withContext(Dispatchers.IO) {
         require(source.exists() && source.length() > 0L) { "Không tìm thấy video nguồn." }
         require(music == null || (music.exists() && music.length() > 0L)) { "Tệp nhạc không hợp lệ." }
         require(logo == null || (logo.exists() && logo.length() > 0L)) { "Tệp logo không hợp lệ." }
+        require(musicVolume in 0f..2f) { "Âm lượng nhạc phải nằm trong khoảng 0–200%." }
         output.parentFile?.mkdirs()
         output.delete()
 
@@ -49,7 +51,7 @@ internal object EditorRenderProcessor {
 
         if (music != null && sourceHasAudio) {
             filters += "[0:a:0]volume=1.0[originalAudio]"
-            filters += "[1:a:0]volume=0.25[musicAudio]"
+            filters += "[1:a:0]volume=$musicVolume[musicAudio]"
             filters += "[originalAudio][musicAudio]amix=inputs=2:duration=first:dropout_transition=2[mixedAudio]"
         }
 
