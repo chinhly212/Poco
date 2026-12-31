@@ -16,12 +16,17 @@ internal object EditorRenderProcessor {
         logo: File?,
         blur: Boolean,
         musicVolume: Float = 0.25f,
-        subtitleText: String = ""
+        subtitleText: String = "",
+        logoScale: Float = 0.20f,
+        logoX: Float = 0.90f,
+        logoY: Float = 0.90f
     ) = withContext(Dispatchers.IO) {
         require(source.exists() && source.length() > 0L) { "Không tìm thấy video nguồn." }
         require(music == null || (music.exists() && music.length() > 0L)) { "Tệp nhạc không hợp lệ." }
         require(logo == null || (logo.exists() && logo.length() > 0L)) { "Tệp logo không hợp lệ." }
         require(musicVolume in 0f..2f) { "Âm lượng nhạc phải nằm trong khoảng 0–200%." }
+        require(logoScale in 0.10f..0.50f) { "Kích thước logo không hợp lệ." }
+        require(logoX in 0f..1f && logoY in 0f..1f) { "Vị trí logo không hợp lệ." }
         output.parentFile?.mkdirs()
         output.delete()
 
@@ -39,8 +44,9 @@ internal object EditorRenderProcessor {
         }
         if (logo != null) {
             val logoIndex = if (music != null) 2 else 1
-            val inputLabel = if (currentVideo == "0:v") "[0:v]" else "[$currentVideo]"
-            filters += "${inputLabel}[$logoIndex:v]overlay=W-w-24:H-h-24:format=auto[withlogo]"
+            val baseInput = if (currentVideo == "0:v") "[0:v]" else "[$currentVideo]"
+            filters += "[$logoIndex:v][$currentVideo]scale2ref=w=main_w*$logoScale:h=-1[scaledlogo][logoBase]"
+            filters += "[logoBase][scaledlogo]overlay=x=(W-w)*$logoX:y=(H-h)*$logoY:format=auto[withlogo]"
             currentVideo = "withlogo"
         }
         if (blur || logo != null) videoLabel = currentVideo
