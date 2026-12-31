@@ -83,17 +83,44 @@ internal object EditorRenderProcessor {
             }
             val subtitleFile = File(output.parentFile ?: source.parentFile, "muchi-editor-subtitle.srt")
             val subtitleBody = cleanedSubtitle.replace("\r\n", "\n").replace("\r", "\n").trim()
-            val srtCuePattern = Regex(
-                "(?m)^\\d+[ \\t]*\\r?\\n\\d{2}:\\d{2}:\\d{2}[,.]\\d{3}[ \\t]+-->[ \\t]+\\d{2}:\\d{2}:\\d{2}[,.]\\d{3}[ \\t]*$"
-            )
-            val hasTimedCues = srtCuePattern.containsMatchIn(subtitleBody)
-            if (subtitleBody.contains("-->") && !hasTimedCues) {
-                error("Tệp phụ đề có dấu thời gian nhưng không đúng định dạng SRT.")
+            val hasTimedCues = subtitleBody.contains("-->")
+            if (hasTimedCues) {
+                val blocks = subtitleBody.split(Regex("\\n[ \\t]*\\n"))
+                    .map { it.trim() }
+                    .filter { it.isNotBlank() }
+                require(blocks.isNotEmpty()) { "Tệp SRT không có đoạn phụ đề." }
+                val timestampPattern = Regex(
+                    """^(\\d{2}):(\\d{2}):(\\d{2})[,.](\\d{3})[ \\t]+-->[ \\t]+(\\d{2}):(\\d{2}):(\\d{2})[,.](\\d{3})$"""
+                )
+                fun parseTimestamp(match: MatchResult, offset: Int): Long {
+                    val hours = match.groupValues[offset].toLong()
+                    val minutes = match.groupValues[offset + 1].toLong()
+                    val seconds = match.groupValues[offset + 2].toLong()
+                    val millis = match.groupValues[offset + 3].toLong()
+                    require(minutes < 60L && seconds < 60L) { "Mốc thời gian SRT không hợp lệ." }
+                    return hours * 3_600_000L + minutes * 60_000L + seconds * 1_000L + millis
+                }
+                blocks.forEachIndexed { index, block ->
+                    val lines = block.lines()
+                    require(lines.size >= 3 && lines.first().trim().toIntOrNull() != null) {
+                        "Đoạn SRT số ${index + 1} thiếu số thứ tự hoặc nội dung."
+                    }
+                    val match = timestampPattern.matchEntire(lines[1].trim())
+                        ?: error("Mốc thời gian ở đoạn SRT số ${index + 1} không đúng định dạng.")
+                    val start = parseTimestamp(match, 1)
+                    val end = parseTimestamp(match, 5)
+                    require(end > start) {
+                        "Thời gian kết thúc phải sau thời gian bắt đầu ở đoạn SRT số ${index + 1}."
+                    }
+                    require(lines.drop(2).any { it.isNotBlank() }) {
+                        "Đoạn SRT số ${index + 1} không có nội dung."
+                    }
+                }
             }
             val srtContent = if (hasTimedCues) {
                 subtitleBody
             } else {
-                "1\n${stamp(0)} --> ${stamp(endMs)}\n$subtitleBody"
+                "1\\n${stamp(0)} --> ${stamp(endMs)}\\n$subtitleBody"
             }
             subtitleFile.writeText(srtContent + "\n", Charsets.UTF_8)
             val subtitlePath = subtitleFile.absolutePath
