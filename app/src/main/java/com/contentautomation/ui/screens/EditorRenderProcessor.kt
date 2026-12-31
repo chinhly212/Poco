@@ -82,8 +82,20 @@ internal object EditorRenderProcessor {
                 return "%02d:%02d:%02d,%03d".format(hours, minutes, seconds, millis)
             }
             val subtitleFile = File(output.parentFile ?: source.parentFile, "muchi-editor-subtitle.srt")
-            val subtitleBody = cleanedSubtitle.replace("\r\n", "\n").replace("\r", "\n")
-            subtitleFile.writeText("1\n${stamp(0)} --> ${stamp(endMs)}\n$subtitleBody\n", Charsets.UTF_8)
+            val subtitleBody = cleanedSubtitle.replace("\r\n", "\n").replace("\r", "\n").trim()
+            val srtCuePattern = Regex(
+                "(?m)^\\d+\\s*\\n\\d{2}:\\d{2}:\\d{2}[,.]\\d{3}\\s+-->\\s+\\d{2}:\\d{2}:\\d{2}[,.]\\d{3}\\s*$"
+            )
+            val hasTimedCues = srtCuePattern.containsMatchIn(subtitleBody)
+            if (subtitleBody.contains("-->") && !hasTimedCues) {
+                error("Tệp phụ đề có dấu thời gian nhưng không đúng định dạng SRT.")
+            }
+            val srtContent = if (hasTimedCues) {
+                subtitleBody
+            } else {
+                "1\n${stamp(0)} --> ${stamp(endMs)}\n$subtitleBody"
+            }
+            subtitleFile.writeText(srtContent + "\n", Charsets.UTF_8)
             val subtitlePath = subtitleFile.absolutePath
                 .replace("\\", "\\\\")
                 .replace(":", "\\:")
