@@ -79,12 +79,6 @@ internal object EditorRenderProcessor {
         require(outputDirectory == null || outputDirectory.canWrite()) {
             "Không có quyền ghi vào thư mục lưu video."
         }
-        val renderOutput = File.createTempFile(
-            "${output.nameWithoutExtension}.render-",
-            ".mp4",
-            output.absoluteFile.parentFile
-        )
-
         fun quoteArgument(value: String) = "'" + value.replace("'", "'\\''") + "'"
         fun quote(file: File) = quoteArgument(file.absolutePath)
         // Apply the input rotation matrix to the actual frames during export.
@@ -190,10 +184,16 @@ internal object EditorRenderProcessor {
                 subtitleTempFile = null
                 throw error
             }
+            // Escape filter-graph delimiters as well as shell quoting. A valid
+            // file path may contain commas, brackets or semicolons.
             val subtitlePath = subtitleFile.absolutePath
                 .replace("\\", "\\\\")
-                .replace(":", "\\:")
                 .replace("'", "\\'")
+                .replace(":", "\\:")
+                .replace(",", "\\,")
+                .replace("[", "\\[")
+                .replace("]", "\\]")
+                .replace(";", "\\;")
             val inputLabel = if (videoLabel == null) "[0:v]" else "[$videoLabel]"
             filters += "${inputLabel}subtitles='$subtitlePath':force_style='FontSize=22,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=1,Outline=2,Alignment=2,MarginV=28'[withsubtitles]"
             videoLabel = "withsubtitles"
@@ -223,6 +223,13 @@ internal object EditorRenderProcessor {
             }
         }
         val baseCommand = command.toString()
+        // Create the render temp file only after all subtitle and filter validation
+        // has completed, so invalid input cannot leave an orphaned empty MP4.
+        val renderOutput = File.createTempFile(
+            "${output.nameWithoutExtension}.render-",
+            ".mp4",
+            output.absoluteFile.parentFile
+        )
         // Bound the output by the source video's duration. Do not use -shortest:
         // an early-ending source audio stream must not truncate the video.
         suspend fun executeExport(videoEncoderOptions: String) =
@@ -284,10 +291,10 @@ internal object EditorRenderProcessor {
                 )
             }.getOrThrow()
             subtitleTempFile?.delete()
-        } catch (error: Exception) {
+        } finally {
+            // Also clean up on coroutine cancellation and unexpected failures.
             renderOutput.delete()
             subtitleTempFile?.delete()
-            throw error
         }
     }
 }
