@@ -50,6 +50,7 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
     var previewFullscreen by remember { mutableStateOf(false) }
     var positionMs by remember { mutableIntStateOf(0) }
     var playing by remember { mutableStateOf(false) }
+    var playerPrepared by remember { mutableStateOf(false) }
     var selectedTool by remember { mutableStateOf<String?>(null) }
     var transcript by remember { mutableStateOf("") }
     var translatedText by remember { mutableStateOf("") }
@@ -154,11 +155,38 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
         }
     }
 
+    fun configureVideoView(view: VideoView, uri: Uri) {
+        view.tag = uri
+        view.setOnPreparedListener { mediaPlayer ->
+            playerPrepared = true
+            durationMs = mediaPlayer.duration.coerceAtLeast(0)
+            if (mediaPlayer.videoWidth > 0 && mediaPlayer.videoHeight > 0) {
+                videoAspectRatio = (mediaPlayer.videoWidth.toFloat() / mediaPlayer.videoHeight.toFloat())
+                    .coerceIn(0.2f, 5f)
+            }
+            status = "Video đã sẵn sàng."
+        }
+        view.setOnCompletionListener {
+            playing = false
+            positionMs = durationMs
+        }
+        view.setOnErrorListener { _, _, _ ->
+            playerPrepared = false
+            playing = false
+            status = "Không thể phát video này. Hãy thử chọn tệp MP4 hoặc định dạng được Android hỗ trợ."
+            true
+        }
+        view.setVideoURI(uri)
+    }
+
     DisposableEffect(Unit) { onDispose { player?.stopPlayback() } }
     LaunchedEffect(player, videoUri) {
         val view = player ?: return@LaunchedEffect
         while (videoUri != null) {
-            if (view.isPlaying) positionMs = view.currentPosition.coerceAtLeast(0)
+            val playbackState = runCatching {
+                if (view.isPlaying) view.currentPosition.coerceAtLeast(0) else null
+            }.getOrNull()
+            if (playbackState != null) positionMs = playbackState
             delay(250)
         }
     }
@@ -189,51 +217,17 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                 AndroidView(
                     factory = { ctx -> VideoView(ctx).also { view ->
                         player = view
-                        view.tag = videoUri
-                        view.setOnPreparedListener { mediaPlayer ->
-                            durationMs = mediaPlayer.duration.coerceAtLeast(0)
-                            if (mediaPlayer.videoWidth > 0 && mediaPlayer.videoHeight > 0) {
-                                videoAspectRatio = (mediaPlayer.videoWidth.toFloat() / mediaPlayer.videoHeight.toFloat())
-                                    .coerceIn(0.2f, 5f)
-                            }
-                            status = "Video đã sẵn sàng."
-                        }
-                        view.setOnCompletionListener {
-                            playing = false
-                            positionMs = durationMs
-                        }
-                        view.setOnErrorListener { _, _, _ ->
-                            playing = false
-                            status = "Không thể phát video này. Hãy thử chọn tệp MP4 hoặc định dạng được Android hỗ trợ."
-                            true
-                        }
-                        view.setVideoURI(videoUri)
+                        playerPrepared = false
+                        configureVideoView(view, videoUri)
                     } },
                     update = { view ->
                         if (view.tag != videoUri) {
                             view.stopPlayback()
-                            view.tag = videoUri
                             durationMs = 0
                             positionMs = 0
                             playing = false
-                            view.setOnPreparedListener { mediaPlayer ->
-                                durationMs = mediaPlayer.duration.coerceAtLeast(0)
-                                if (mediaPlayer.videoWidth > 0 && mediaPlayer.videoHeight > 0) {
-                                    videoAspectRatio = (mediaPlayer.videoWidth.toFloat() / mediaPlayer.videoHeight.toFloat())
-                                        .coerceIn(0.2f, 5f)
-                                }
-                                status = "Video đã sẵn sàng."
-                            }
-                            view.setOnCompletionListener {
-                                playing = false
-                                positionMs = durationMs
-                            }
-                            view.setOnErrorListener { _, _, _ ->
-                                playing = false
-                                status = "Không thể phát video này. Hãy thử chọn tệp MP4 hoặc định dạng được Android hỗ trợ."
-                                true
-                            }
-                            view.setVideoURI(videoUri)
+                            playerPrepared = false
+                            configureVideoView(view, videoUri)
                         }
                     },
                     modifier = Modifier
@@ -256,14 +250,29 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                 horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(formatTime(positionMs) + " / " + formatTime(durationMs), color = Color.White)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(enabled = videoUri != null, onClick = {
+                    IconButton(enabled = videoUri != null && playerPrepared, onClick = {
                         val view = player ?: return@IconButton
-                        if (view.isPlaying) { view.pause(); playing = false } else { view.start(); playing = true }
+                        runCatching {
+                            if (view.isPlaying) {
+                                view.pause()
+                                playing = false
+                            } else {
+                                view.start()
+                                playing = true
+                            }
+                        }.onFailure {
+                            playing = false
+                            status = "Trình phát chưa sẵn sàng. Hãy đợi video tải xong rồi thử lại."
+                        }
                     }) { Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, "Phát hoặc tạm dừng", tint = Color.White) }
-                    IconButton(enabled = videoUri != null, onClick = { player?.seekTo((positionMs - 5000).coerceAtLeast(0)) }) {
+                    IconButton(enabled = playerPrepared && durationMs > 0, onClick = {
+                        runCatching { player?.seekTo((positionMs - 5000).coerceAtLeast(0)) }
+                    }) {
                         Icon(Icons.Filled.Undo, "Lùi 5 giây", tint = Color.LightGray)
                     }
-                    IconButton(enabled = videoUri != null, onClick = { player?.seekTo((positionMs + 5000).coerceAtMost(durationMs)) }) {
+                    IconButton(enabled = playerPrepared && durationMs > 0, onClick = {
+                        runCatching { player?.seekTo((positionMs + 5000).coerceAtMost(durationMs)) }
+                    }) {
                         Icon(Icons.Filled.Redo, "Tiến 5 giây", tint = Color.LightGray)
                     }
                     Text("CC", color = Color.White)
@@ -273,7 +282,7 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                 value = if (durationMs > 0) positionMs.coerceIn(0, durationMs).toFloat() else 0f,
                 onValueChange = { positionMs = it.toInt(); player?.seekTo(it.toInt()) },
                 valueRange = 0f..durationMs.coerceAtLeast(1).toFloat(),
-                enabled = durationMs > 0
+                enabled = playerPrepared && durationMs > 0
             )
         }
 
