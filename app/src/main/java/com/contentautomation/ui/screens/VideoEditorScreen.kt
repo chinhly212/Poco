@@ -427,7 +427,7 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                         val keys = vm.getSavedApiKeys()
                         scope.launch {
                             busy = true
-                            runCatching {
+                            try {
                                 val gemini = keys["gemini"] ?: error("Chưa lưu Gemini API key. Vào Cài đặt → API.")
                                 keys["deepseek"] ?: error("Chưa lưu DeepSeek API key. Vào Cài đặt → API.")
                                 status = "Đang nhận diện lời nói bằng Gemini…"
@@ -435,16 +435,21 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                                 status = "Đang dịch sang tiếng Việt bằng DeepSeek…"
                                 translatedText = processor.translateToVietnamese(transcript, keys)
                                 status = "Đã nhận diện và dịch nội dung."
-                            }.onFailure { status = it.message ?: "Xử lý phụ đề thất bại." }
-                            busy = false
-                            selectedTool = null
+                            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                throw cancelled
+                            } catch (error: Exception) {
+                                status = error.message ?: "Xử lý phụ đề thất bại."
+                            } finally {
+                                busy = false
+                                selectedTool = null
+                            }
                         }
                     }) { Text("Nhận diện & dịch") }
                     "Thuyết minh" -> TextButton(enabled = !busy && translatedText.isNotBlank(), onClick = {
                         val file = sourceFile ?: return@TextButton
                         withGalleryPermission { scope.launch {
                             busy = true
-                            runCatching {
+                            try {
                                 status = "Đang tạo giọng đọc tiếng Việt…"
                                 val voice = File(context.cacheDir, "muchi-editor-voice.wav")
                                 processor.synthesizeVietnamese(translatedText, voice)
@@ -453,9 +458,14 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                                 processor.mergeVideoAndVoice(file, voice, output)
                                 withContext(Dispatchers.IO) { saveVideoToGallery(context, output) }
                                 status = "Đã lưu video thuyết minh vào Movies/MuChi."
-                            }.onFailure { status = it.message ?: "Tạo thuyết minh thất bại." }
-                            busy = false
-                            selectedTool = null
+                            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                throw cancelled
+                            } catch (error: Exception) {
+                                status = error.message ?: "Tạo thuyết minh thất bại."
+                            } finally {
+                                busy = false
+                                selectedTool = null
+                            }
                         } }
                     }) { Text("Tạo thuyết minh") }
                     "Nhạc nền" -> TextButton(onClick = { selectedTool = null }) { Text("Xong") }
@@ -463,16 +473,20 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                         val file = sourceFile ?: return@TextButton
                         withGalleryPermission { scope.launch {
                             busy = true
-                            runCatching {
-                            val output = File(context.cacheDir, "muchi-editor-export.mp4")
-                            status = "Đang kết xuất video…"
-                            EditorRenderProcessor.render(file, output, musicFile, logoFile, blurEnabled, musicVolume, translatedText, logoScale, logoX, logoY, blurX, blurY, blurWidth, blurHeight, blurStrength)
-                            withContext(Dispatchers.IO) { saveVideoToGallery(context, output) }
-                            status = "Đã xuất video vào Movies/MuChi."
-                        }
-                                .onFailure { status = it.message ?: "Xuất video thất bại." }
-                            busy = false
-                            selectedTool = null
+                            try {
+                                val output = File(context.cacheDir, "muchi-editor-export.mp4")
+                                status = "Đang kết xuất video…"
+                                EditorRenderProcessor.render(file, output, musicFile, logoFile, blurEnabled, musicVolume, translatedText, logoScale, logoX, logoY, blurX, blurY, blurWidth, blurHeight, blurStrength)
+                                withContext(Dispatchers.IO) { saveVideoToGallery(context, output) }
+                                status = "Đã xuất video vào Movies/MuChi."
+                            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                throw cancelled
+                            } catch (error: Exception) {
+                                status = error.message ?: "Xuất video thất bại."
+                            } finally {
+                                busy = false
+                                selectedTool = null
+                            }
                         } }
                     }) { Text("Lưu video") }
                     else -> TextButton(onClick = { selectedTool = null }) { Text("Đóng") }
