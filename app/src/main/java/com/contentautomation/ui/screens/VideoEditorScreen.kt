@@ -119,15 +119,17 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize().background(Color(0xFF090909))) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Quay lại", tint = Color.White) }
-            OutlinedButton(onClick = { picker.launch(arrayOf("video/*")) }, enabled = !busy) {
-                Text(if (videoUri == null) "＋ Tạo mới" else "Đổi video")
-            }
-            Button(onClick = { selectedTool = "Xuất video" }, enabled = sourceFile != null && !busy) { Text("Xuất") }
-            TextButton(onClick = { previewFullscreen = !previewFullscreen }) {
-                Text(if (previewFullscreen) "Thu nhỏ" else "Toàn màn hình", color = Color.White)
+        if (!previewFullscreen) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Quay lại", tint = Color.White) }
+                OutlinedButton(onClick = { picker.launch(arrayOf("video/*")) }, enabled = !busy) {
+                    Text(if (videoUri == null) "＋ Tạo mới" else "Đổi video")
+                }
+                Button(onClick = { selectedTool = "Xuất video" }, enabled = sourceFile != null && !busy) { Text("Xuất") }
+                TextButton(onClick = { previewFullscreen = true }) {
+                    Text("Toàn màn hình", color = Color.White)
+                }
             }
         }
 
@@ -168,6 +170,14 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                         .fillMaxWidth()
                         .aspectRatio(videoAspectRatio, matchHeightConstraintsFirst = true)
                 )
+            }
+            if (previewFullscreen) {
+                TextButton(
+                    onClick = { previewFullscreen = false },
+                    modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)
+                ) {
+                    Text("Thu nhỏ ✕", color = Color.White)
+                }
             }
         }
 
