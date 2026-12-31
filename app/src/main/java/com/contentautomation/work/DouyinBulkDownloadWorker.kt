@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
@@ -117,26 +118,31 @@ class DouyinBulkDownloadWorker(
                     addOption("--cookies", cookieFile.absolutePath)
                     addOption("--newline")
                 }
+                var lastUiUpdateMs = 0L
                 YoutubeDL.getInstance().execute(request) { progress, etaInSeconds, _ ->
                     val percent = progress.toInt().coerceIn(0, 99)
-                    val message = if (etaInSeconds > 0L) {
-                        "Đang tải trực tiếp · $percent% · còn khoảng ${etaInSeconds}s"
-                    } else {
-                        "Đang tải trực tiếp · $percent%"
+                    val now = SystemClock.elapsedRealtime()
+                    // Avoid flooding WorkManager's database and notification service
+                    // with progress callbacks; the initial and final states are sent separately.
+                    if (now - lastUiUpdateMs >= PROGRESS_UPDATE_INTERVAL_MS || percent == 99) {
+                        lastUiUpdateMs = now
+                        val message = if (etaInSeconds > 0L) {
+                            "Đang tải trực tiếp · $percent% · còn khoảng ${etaInSeconds}s"
+                        } else {
+                            "Đang tải trực tiếp · $percent%"
+                        }
+                        val partial = File(target.absolutePath + ".part")
+                        val bytesOnDisk = maxOf(target.length(), partial.length())
+                        setProgressAsync(workDataOf(
+                            "message" to message,
+                            "video_id" to video.id,
+                            "external_video_id" to video.externalVideoId,
+                            "bytes_downloaded" to bytesOnDisk,
+                            "total_bytes" to -1L,
+                            "progress_percent" to percent
+                        ))
+                        setForegroundAsync(createForegroundInfo(videoId, message))
                     }
-                    // yt-dlp writes to the final file or its temporary .part file.
-                    // Report real bytes instead of incorrectly treating percent as bytes.
-                    val partial = File(target.absolutePath + ".part")
-                    val bytesOnDisk = maxOf(target.length(), partial.length())
-                    setProgressAsync(workDataOf(
-                        "message" to message,
-                        "video_id" to video.id,
-                        "external_video_id" to video.externalVideoId,
-                        "bytes_downloaded" to bytesOnDisk,
-                        "total_bytes" to -1L,
-                        "progress_percent" to percent
-                    ))
-                    setForegroundAsync(createForegroundInfo(videoId, message))
                 }
             } finally {
                 cookieFile.delete()
@@ -242,6 +248,7 @@ class DouyinBulkDownloadWorker(
         private const val KEY_VIDEO_ID = "video_id"
         private const val KEY_EXTERNAL_VIDEO_ID = "external_video_id"
         private const val UNIQUE_QUEUE_NAME = "muchi-douyin-sequential-download-queue"
+        private const val PROGRESS_UPDATE_INTERVAL_MS = 1_000L
 
         fun enqueue(context: Context, videoId: String, externalVideoId: String) {
             val request = OneTimeWorkRequestBuilder<DouyinBulkDownloadWorker>()
