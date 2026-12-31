@@ -4,16 +4,18 @@ import com.arthenica.ffmpegkit.FFmpegKit
 import com.arthenica.ffmpegkit.FFprobeKit
 import com.arthenica.ffmpegkit.ReturnCode
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Local FFmpeg render stage. It does not create or replace MuChi API configuration. */
 internal object EditorRenderProcessor {
-    fun render(
+    suspend fun render(
         source: File,
         output: File,
         music: File?,
         logo: File?,
         blur: Boolean
-    ) {
+    ) = withContext(Dispatchers.IO) {
         require(source.exists() && source.length() > 0L) { "Không tìm thấy video nguồn." }
         require(music == null || (music.exists() && music.length() > 0L)) { "Tệp nhạc không hợp lệ." }
         require(logo == null || (logo.exists() && logo.length() > 0L)) { "Tệp logo không hợp lệ." }
