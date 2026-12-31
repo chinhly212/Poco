@@ -8,7 +8,6 @@ import com.contentautomation.data.db.entity.*
 import com.contentautomation.video.MediaStoreSaver
 import com.contentautomation.video.PipelineMediaProcessor
 import com.contentautomation.video.VideoCompressor
-import com.contentautomation.work.DriveBackupWorker
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import kotlinx.coroutines.CancellationException
@@ -216,11 +215,15 @@ class PipelineWorker(
 
                 PipelineStage.TTS -> {
                     val translatedFile = File(workDir, "translated-vi.txt")
-                    if (!translatedFile.exists() || translatedFile.readText().isBlank()) {
+                    if (!translatedFile.exists() || translatedFile.length() == 0L) {
                         throw IllegalStateException("Không tìm thấy bản dịch tiếng Việt để tạo giọng đọc.")
                     }
+                    val translatedText = translatedFile.readText(Charsets.UTF_8).trim()
+                    if (translatedText.isBlank()) {
+                        throw IllegalStateException("Bản dịch tiếng Việt đang trống, không thể tạo giọng đọc.")
+                    }
                     processor.synthesizeVietnamese(
-                        translatedFile.readText(Charsets.UTF_8),
+                        translatedText,
                         File(workDir, "voice-vi.wav")
                     )
                     next(PipelineStage.MERGE, "Đã tạo giọng đọc tiếng Việt.")
