@@ -92,6 +92,7 @@ internal object EditorRenderProcessor {
         if (music != null) command.append(" -i ${quote(music)}")
         if (logo != null) command.append(" -i ${quote(logo)}")
 
+        var subtitleTempFile: File? = null
         val filters = mutableListOf<String>()
         var videoLabel: String? = null
         var currentVideo = "0:v"
@@ -125,7 +126,11 @@ internal object EditorRenderProcessor {
                 val millis = safe % 1_000L
                 return "%02d:%02d:%02d,%03d".format(hours, minutes, seconds, millis)
             }
-            val subtitleFile = File(output.parentFile ?: source.parentFile, "muchi-editor-subtitle.srt")
+            val subtitleFile = File(
+                output.absoluteFile.parentFile,
+                "muchi-editor-subtitle-${System.nanoTime()}.srt"
+            )
+            subtitleTempFile = subtitleFile
             val subtitleBody = cleanedSubtitle.replace("\r\n", "\n").replace("\r", "\n").replace("\uFEFF", "").trim()
             val hasTimedCues = subtitleBody.contains("-->")
             if (hasTimedCues) {
@@ -258,8 +263,10 @@ internal object EditorRenderProcessor {
                     StandardCopyOption.REPLACE_EXISTING
                 )
             }.getOrThrow()
+            subtitleTempFile?.delete()
         } catch (error: Exception) {
             renderOutput.delete()
+            subtitleTempFile?.delete()
             throw error
         }
     }
