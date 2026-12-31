@@ -99,11 +99,9 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                 busy = true
                 status = "Đang nhập video…"
                 runCatching {
-                    val file = File(context.cacheDir, "muchi-editor-source.mp4")
-                    context.contentResolver.openInputStream(uri)?.use { input ->
-                        file.outputStream().use { output -> input.copyTo(output) }
-                    } ?: error("Không đọc được video đã chọn.")
-                    require(file.exists() && file.length() > 0L) { "Tệp video rỗng hoặc không thể đọc." }
+                    val file = withContext(Dispatchers.IO) {
+                        copyDocumentToCache(context, uri, "muchi-editor-source.mp4", "Không đọc được video đã chọn.")
+                    }
                     sourceFile = file
                     videoUri = uri
                     durationMs = 0
@@ -121,10 +119,9 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
     val musicPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
             runCatching {
-                val file = File(context.cacheDir, "muchi-editor-music")
-                context.contentResolver.openInputStream(uri)?.use { input -> file.outputStream().use { input.copyTo(it) } }
-                    ?: error("Không đọc được tệp nhạc.")
-                require(file.length() > 0L) { "Tệp nhạc rỗng." }
+                val file = withContext(Dispatchers.IO) {
+                    copyDocumentToCache(context, uri, "muchi-editor-music", "Không đọc được tệp nhạc.")
+                }
                 musicFile = file
                 status = "Đã chọn nhạc nền."
             }.onFailure { status = it.message ?: "Không thể mở nhạc nền." }
@@ -148,10 +145,9 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
     val logoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
             runCatching {
-                val file = File(context.cacheDir, "muchi-editor-logo")
-                context.contentResolver.openInputStream(uri)?.use { input -> file.outputStream().use { input.copyTo(it) } }
-                    ?: error("Không đọc được ảnh logo.")
-                require(file.length() > 0L) { "Tệp logo rỗng." }
+                val file = withContext(Dispatchers.IO) {
+                    copyDocumentToCache(context, uri, "muchi-editor-logo", "Không đọc được ảnh logo.")
+                }
                 logoFile = file
                 status = "Đã chọn logo."
             }.onFailure { status = it.message ?: "Không thể mở logo." }
@@ -418,6 +414,33 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
             },
             dismissButton = { TextButton(enabled = !busy, onClick = { selectedTool = null }) { Text("Đóng") } }
         )
+    }
+}
+
+
+private fun copyDocumentToCache(
+    context: android.content.Context,
+    uri: Uri,
+    fileName: String,
+    readError: String
+): File {
+    val target = File(context.cacheDir, fileName)
+    val temporary = File(context.cacheDir, "$fileName.part")
+    try {
+        val copiedBytes = context.contentResolver.openInputStream(uri)?.use { input ->
+            temporary.outputStream().buffered().use { output -> input.copyTo(output) }
+        } ?: error(readError)
+        require(copiedBytes > 0L && temporary.isFile && temporary.length() == copiedBytes) {
+            "Tệp đã chọn rỗng hoặc được sao chép chưa đầy đủ."
+        }
+        if (target.exists() && !target.delete()) {
+            error("Không thể thay thế tệp đã nhập trước đó.")
+        }
+        require(temporary.renameTo(target)) { "Không thể hoàn tất tệp trong bộ nhớ tạm." }
+        return target
+    } catch (error: Exception) {
+        temporary.delete()
+        throw error
     }
 }
 
