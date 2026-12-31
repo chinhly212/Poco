@@ -179,7 +179,12 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
         view.setVideoURI(uri)
     }
 
-    DisposableEffect(Unit) { onDispose { player?.stopPlayback() } }
+    DisposableEffect(player) {
+        val activePlayer = player
+        onDispose {
+            runCatching { activePlayer?.stopPlayback() }
+        }
+    }
     LaunchedEffect(player, videoUri) {
         val view = player ?: return@LaunchedEffect
         while (videoUri != null) {
