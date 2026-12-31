@@ -49,6 +49,9 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     var player by remember { mutableStateOf<VideoView?>(null) }
+    var musicFile by remember { mutableStateOf<File?>(null) }
+    var logoFile by remember { mutableStateOf<File?>(null) }
+    var blurEnabled by remember { mutableStateOf(false) }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -71,6 +74,31 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                 }.onFailure { status = it.message ?: "Không thể nhập video." }
                 busy = false
             }
+        }
+    }
+
+    val musicPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            runCatching {
+                val file = File(context.cacheDir, "muchi-editor-music")
+                context.contentResolver.openInputStream(uri)?.use { input -> file.outputStream().use { input.copyTo(it) } }
+                    ?: error("Không đọc được tệp nhạc.")
+                require(file.length() > 0L) { "Tệp nhạc rỗng." }
+                musicFile = file
+                status = "Đã chọn nhạc nền."
+            }.onFailure { status = it.message ?: "Không thể mở nhạc nền." }
+        }
+    }
+    val logoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            runCatching {
+                val file = File(context.cacheDir, "muchi-editor-logo")
+                context.contentResolver.openInputStream(uri)?.use { input -> file.outputStream().use { input.copyTo(it) } }
+                    ?: error("Không đọc được ảnh logo.")
+                require(file.length() > 0L) { "Tệp logo rỗng." }
+                logoFile = file
+                status = "Đã chọn logo."
+            }.onFailure { status = it.message ?: "Không thể mở logo." }
         }
     }
 
@@ -162,7 +190,12 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
         Row(Modifier.fillMaxWidth().background(Color(0xFF111111)).padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
             editorTools.forEach { tool ->
                 TextButton(onClick = { selectedTool = tool }, enabled = sourceFile != null && !busy) {
-                    Text(tool, color = if (sourceFile != null) Color.White else Color.Gray, style = MaterialTheme.typography.labelSmall)
+                    Text(when (tool) {
+                        "Nhạc nền" -> if (musicFile != null) "Nhạc ✓" else tool
+                        "Logo" -> if (logoFile != null) "Logo ✓" else tool
+                        "Làm mờ" -> if (blurEnabled) "Làm mờ ✓" else tool
+                        else -> tool
+                    }, color = if (sourceFile != null) Color.White else Color.Gray, style = MaterialTheme.typography.labelSmall)
                 }
             }
         }
@@ -178,8 +211,8 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                     Text(when (tool) {
                         "Phụ đề" -> "Nhận diện lời nói bằng Gemini và dịch sang tiếng Việt bằng DeepSeek, dùng API key đã lưu trong MuChi."
                         "Thuyết minh" -> "Tạo giọng đọc tiếng Việt từ bản dịch rồi ghép vào video bằng FFmpeg của MuChi."
-                        "Xuất video" -> "Lưu video hiện tại vào thư viện Movies/MuChi."
-                        else -> "Công cụ này chưa được nối bộ xử lý trong bước tích hợp hiện tại."
+                        "Xuất video" -> "Xuất video cùng các tuỳ chọn nhạc nền, logo và làm mờ đã chọn."
+                        else -> "Chọn tệp nhạc hoặc logo từ điện thoại. Các tuỳ chọn đã chọn sẽ được áp dụng khi xuất video."
                     })
                     if (tool == "Phụ đề" && translatedText.isNotBlank()) Text("Bản dịch: " + translatedText)
                 }
@@ -226,7 +259,13 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                         val file = sourceFile ?: return@TextButton
                         scope.launch {
                             busy = true
-                            runCatching { saveVideoToGallery(context, file); status = "Đã lưu video vào Movies/MuChi." }
+                            runCatching {
+                            val output = File(context.cacheDir, "muchi-editor-export.mp4")
+                            status = "Đang kết xuất video…"
+                            EditorRenderProcessor.render(file, output, musicFile, logoFile, blurEnabled)
+                            saveVideoToGallery(context, output)
+                            status = "Đã xuất video vào Movies/MuChi."
+                        }
                                 .onFailure { status = it.message ?: "Xuất video thất bại." }
                             busy = false
                             selectedTool = null
