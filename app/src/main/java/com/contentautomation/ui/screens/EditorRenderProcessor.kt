@@ -44,7 +44,6 @@ internal object EditorRenderProcessor {
         }
         if (logo != null) {
             val logoIndex = if (music != null) 2 else 1
-            val baseInput = if (currentVideo == "0:v") "[0:v]" else "[$currentVideo]"
             filters += "[$logoIndex:v][$currentVideo]scale2ref=w=main_w*$logoScale:h=-1[scaledlogo][logoBase]"
             filters += "[logoBase][scaledlogo]overlay=x=(W-w)*$logoX:y=(H-h)*$logoY:format=auto[withlogo]"
             currentVideo = "withlogo"
