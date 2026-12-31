@@ -1,6 +1,8 @@
 package com.contentautomation.ui.screens
 
 import android.content.ContentValues
+import android.Manifest
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
@@ -65,6 +67,29 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
     var blurWidth by remember { mutableFloatStateOf(0.40f) }
     var blurHeight by remember { mutableFloatStateOf(0.30f) }
     var blurStrength by remember { mutableFloatStateOf(10f) }
+
+    var pendingGallerySave by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val storagePermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val pendingAction = pendingGallerySave
+        pendingGallerySave = null
+        if (granted) {
+            pendingAction?.invoke()
+        } else {
+            status = "Cần cấp quyền lưu trữ để lưu video trên Android 8–9."
+        }
+    }
+    fun withGalleryPermission(action: () -> Unit) {
+        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P &&
+            context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingGallerySave = action
+            storagePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        } else {
+            action()
+        }
+    }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -354,7 +379,7 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                     }) { Text("Nhận diện & dịch") }
                     "Thuyết minh" -> TextButton(enabled = !busy && translatedText.isNotBlank(), onClick = {
                         val file = sourceFile ?: return@TextButton
-                        scope.launch {
+                        withGalleryPermission { scope.launch {
                             busy = true
                             runCatching {
                                 status = "Đang tạo giọng đọc tiếng Việt…"
@@ -368,12 +393,12 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                             }.onFailure { status = it.message ?: "Tạo thuyết minh thất bại." }
                             busy = false
                             selectedTool = null
-                        }
+                        } }
                     }) { Text("Tạo thuyết minh") }
                     "Nhạc nền" -> TextButton(onClick = { selectedTool = null }) { Text("Xong") }
                     "Xuất video" -> TextButton(enabled = !busy, onClick = {
                         val file = sourceFile ?: return@TextButton
-                        scope.launch {
+                        withGalleryPermission { scope.launch {
                             busy = true
                             runCatching {
                             val output = File(context.cacheDir, "muchi-editor-export.mp4")
@@ -385,7 +410,7 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                                 .onFailure { status = it.message ?: "Xuất video thất bại." }
                             busy = false
                             selectedTool = null
-                        }
+                        } }
                     }) { Text("Lưu video") }
                     else -> TextButton(onClick = { selectedTool = null }) { Text("Đóng") }
                 }
