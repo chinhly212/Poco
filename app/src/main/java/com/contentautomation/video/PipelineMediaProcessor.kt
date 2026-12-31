@@ -12,6 +12,9 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
 import java.util.UUID
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.resume
 
 /**
@@ -146,10 +149,26 @@ class PipelineMediaProcessor(private val context: Context) {
     suspend fun mergeVideoAndVoice(video: File, voice: File, output: File) =
         withContext(Dispatchers.IO) {
             FfmpegKitCompatibility.requireSupported()
-            require(video.exists() && video.length() > 0L) { "Không tìm thấy video đã tối ưu." }
-            require(voice.exists() && voice.length() > 0L) { "Không tìm thấy âm thanh tiếng Việt." }
-            output.parentFile?.mkdirs()
-            if (output.exists()) output.delete()
+            require(video.isFile && video.length() > 0L) { "Không tìm thấy video đã tối ưu." }
+            require(voice.isFile && voice.length() > 0L) { "Không tìm thấy âm thanh tiếng Việt." }
+
+            val outputPath = output.canonicalFile
+            require(outputPath != video.canonicalFile && outputPath != voice.canonicalFile) {
+                "Tệp xuất không được trùng với video hoặc âm thanh nguồn."
+            }
+            val outputDirectory = output.absoluteFile.parentFile
+            require(outputDirectory.isDirectory || outputDirectory.mkdirs()) {
+                "Không thể tạo thư mục lưu video thuyết minh."
+            }
+            require(outputDirectory.canWrite()) {
+                "Không có quyền ghi vào thư mục lưu video thuyết minh."
+            }
+
+            val temporaryOutput = File(
+                outputDirectory,
+                "${output.nameWithoutExtension}.merge-${UUID.randomUUID()}.mp4"
+            )
+            require(!temporaryOutput.exists()) { "Không tạo được tên tệp tạm để ghép giọng đọc." }
 
             fun q(file: File): String = "'" + file.absolutePath.replace("'", "'\\''") + "'"
             val command = listOf(
@@ -164,15 +183,51 @@ class PipelineMediaProcessor(private val context: Context) {
                 "-af apad",
                 "-shortest",
                 "-movflags +faststart",
-                q(output)
+                q(temporaryOutput)
             ).joinToString(" ")
 
-            val session = FFmpegKit.execute(command)
-            if (!ReturnCode.isSuccess(session.returnCode) ||
-                !output.exists() || output.length() <= 0L) {
-                output.delete()
-                val detail = session.failStackTrace ?: session.allLogsAsString
-                throw IllegalStateException("Ghép giọng Việt vào video thất bại: ${detail.take(500)}")
+            try {
+                val session = suspendCancellableCoroutine { continuation ->
+                    val sessionRef = AtomicReference<com.arthenica.ffmpegkit.FFmpegSession?>(null)
+                    val activeSession = FFmpegKit.executeAsync(command) { completed ->
+                        if (continuation.isActive) continuation.resume(completed)
+                    }
+                    sessionRef.set(activeSession)
+                    continuation.invokeOnCancellation {
+                        sessionRef.get()?.let { running ->
+                            runCatching { FFmpegKit.cancel(running.sessionId) }
+                        }
+                    }
+                    if (!continuation.isActive) {
+                        runCatching { FFmpegKit.cancel(activeSession.sessionId) }
+                    }
+                }
+
+                if (!ReturnCode.isSuccess(session.returnCode) ||
+                    !temporaryOutput.isFile || temporaryOutput.length() <= 0L) {
+                    val detail = session.failStackTrace ?: session.allLogsAsString
+                    throw IllegalStateException(
+                        "Ghép giọng Việt vào video thất bại: ${detail.take(500)}"
+                    )
+                }
+
+                runCatching {
+                    Files.move(
+                        temporaryOutput.toPath(),
+                        outputPath.toPath(),
+                        StandardCopyOption.REPLACE_EXISTING,
+                        StandardCopyOption.ATOMIC_MOVE
+                    )
+                }.recoverCatching {
+                    Files.move(
+                        temporaryOutput.toPath(),
+                        outputPath.toPath(),
+                        StandardCopyOption.REPLACE_EXISTING
+                    )
+                }.getOrThrow()
+            } catch (error: Exception) {
+                temporaryOutput.delete()
+                throw error
             }
         }
 }
