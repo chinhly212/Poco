@@ -139,7 +139,7 @@ class PipelineMediaProcessor(private val context: Context) {
                             return@TextToSpeech
                         }
 
-                        val utteranceId = "muchi-\${UUID.randomUUID()}"
+                        val utteranceId = "muchi-${UUID.randomUUID()}"
                         tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                             override fun onStart(id: String?) = Unit
 
@@ -162,7 +162,7 @@ class PipelineMediaProcessor(private val context: Context) {
 
                             override fun onError(id: String?, errorCode: Int) {
                                 if (id == utteranceId) {
-                                    finish(IllegalStateException("TTS báo lỗi mã \$errorCode."))
+                                    finish(IllegalStateException("TTS báo lỗi mã $errorCode."))
                                 }
                             }
                         })
@@ -175,7 +175,7 @@ class PipelineMediaProcessor(private val context: Context) {
                         )
                         if (result != TextToSpeech.SUCCESS) {
                             finish(IllegalStateException(
-                                "Không thể bắt đầu tạo tệp giọng đọc (mã \$result)."
+                                "Không thể bắt đầu tạo tệp giọng đọc (mã $result)."
                             ))
                         }
                     }
