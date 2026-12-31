@@ -197,11 +197,6 @@ abstract class YtDlpProfileAdapter(private val cookieDirectory: File? = null) : 
             }
         }
 
-    private fun firstText(json: JSONObject, vararg keys: String): String? =
-        keys.firstNotNullOfOrNull { key ->
-            json.optString(key).takeIf { it.isNotBlank() && it != "null" }
-        }
-
     private fun readTimestamp(item: JSONObject): Long? {
         val seconds = item.optLong("timestamp", 0L).takeIf { it > 0L }
             ?: item.optLong("release_timestamp", 0L).takeIf { it > 0L }
