@@ -155,7 +155,11 @@ internal object EditorRenderProcessor {
         when {
             music == null -> command.append(" -map 0:a?")
             sourceHasAudio -> command.append(" -map '[mixedAudio]'")
-            else -> command.append(" -map 1:a:0")
+            else -> {
+                // Pad a short background track with silence so -shortest is
+                // governed by the video duration, not the music duration.
+                command.append(" -map 1:a:0 -af apad")
+            }
         }
         val baseCommand = command.toString()
         fun executeExport(videoEncoderOptions: String) = FFmpegKit.execute(
