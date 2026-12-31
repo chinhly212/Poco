@@ -1,6 +1,7 @@
 package com.contentautomation.ui.screens
 
 import com.arthenica.ffmpegkit.FFmpegKit
+import com.arthenica.ffmpegkit.FFprobeKit
 import com.arthenica.ffmpegkit.ReturnCode
 import java.io.File
 
@@ -35,15 +36,31 @@ internal object EditorRenderProcessor {
             filters += "[$videoLabel][$logoIndex:v]overlay=W-w-24:H-h-24:format=auto[withlogo]"
             videoLabel = "withlogo"
         }
-        if (filters.isNotEmpty()) {
+        if (filters.any { it.startsWith("[0:v]") || it.contains(":v]overlay") }) {
             command.append(" -filter_complex ").append("'").append(filters.joinToString(";")).append("'")
             command.append(" -map ").append("'[$videoLabel]'")
         } else {
             command.append(" -map 0:v:0")
         }
+
         if (music != null) {
-            // Music is used as the exported audio track; this also works when the source has no audio.
-            command.append(" -map 1:a:0 -c:a aac -b:a 192k")
+            // Mix background music with the original audio when present; otherwise use music alone.
+            val sourceHasAudio = FFprobeKit.getMediaInformation(source.absolutePath)
+                .mediaInformation?.streams?.any { it.type == "audio" } == true
+            if (sourceHasAudio) {
+                filters += "[0:a:0]volume=1.0[originalAudio]"
+                filters += "[1:a:0]volume=0.25[musicAudio]"
+                filters += "[originalAudio][musicAudio]amix=inputs=2:duration=first:dropout_transition=2[mixedAudio]"
+                command.clear()
+                command.append("-y -i ${quote(source)}")
+                if (music != null) command.append(" -i ${quote(music)}")
+                if (logo != null) command.append(" -i ${quote(logo)}")
+                command.append(" -filter_complex '").append(filters.joinToString(";")).append("'")
+                command.append(" -map '[$videoLabel]' -map '[mixedAudio]'")
+            } else {
+                command.append(" -map 1:a:0")
+            }
+            command.append(" -c:a aac -b:a 192k")
         } else {
             command.append(" -map 0:a?")
         }
