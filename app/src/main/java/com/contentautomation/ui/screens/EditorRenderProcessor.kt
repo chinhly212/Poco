@@ -38,6 +38,13 @@ internal object EditorRenderProcessor {
         require(blurX in 0f..1f && blurY in 0f..1f) { "Vị trí vùng làm mờ không hợp lệ." }
         require(blurWidth in 0.10f..0.90f && blurHeight in 0.10f..0.90f) { "Kích thước vùng làm mờ không hợp lệ." }
         require(blurStrength in 2f..20f) { "Độ mạnh làm mờ không hợp lệ." }
+        val sourceInfo = FFprobeKit.getMediaInformation(source.absolutePath).mediaInformation
+            ?: error("Không đọc được thông tin video nguồn.")
+        val durationSeconds = sourceInfo.duration?.toDoubleOrNull()
+            ?: error("Không xác định được thời lượng video nguồn.")
+        require(durationSeconds.isFinite() && durationSeconds > 0.0) {
+            "Thời lượng video nguồn không hợp lệ."
+        }
         output.parentFile?.mkdirs()
         output.delete()
 
@@ -70,11 +77,6 @@ internal object EditorRenderProcessor {
 
         val cleanedSubtitle = subtitleText.trim()
         if (cleanedSubtitle.isNotBlank()) {
-            val info = FFprobeKit.getMediaInformation(source.absolutePath).mediaInformation
-                ?: error("Không đọc được thời lượng video để tạo phụ đề.")
-            val durationSeconds = info.duration?.toDoubleOrNull()
-                ?: error("Không xác định được thời lượng video.")
-            require(durationSeconds > 0.0) { "Thời lượng video không hợp lệ." }
             val endMs = (durationSeconds * 1000.0).toLong().coerceAtLeast(1000L)
             fun stamp(ms: Long): String {
                 val safe = ms.coerceAtLeast(0L)
@@ -162,8 +164,10 @@ internal object EditorRenderProcessor {
             }
         }
         val baseCommand = command.toString()
+        // Bound the output by the source video's duration. Do not use -shortest:
+        // an early-ending source audio stream must not truncate the video.
         fun executeExport(videoEncoderOptions: String) = FFmpegKit.execute(
-            "$baseCommand $videoEncoderOptions -c:a aac -b:a 192k -movflags +faststart -shortest ${quote(output)}"
+            "$baseCommand $videoEncoderOptions -c:a aac -b:a 192k -t $durationSeconds -movflags +faststart ${quote(output)}"
         )
 
         // Prefer Android's hardware H.264 encoder; fall back to FFmpeg's built-in MPEG-4
