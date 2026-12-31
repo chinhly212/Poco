@@ -465,10 +465,8 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                             } catch (error: Exception) {
                                 status = error.message ?: "Tạo thuyết minh thất bại."
                             } finally {
-                                withContext(Dispatchers.IO) {
-                                    voice.delete()
-                                    output.delete()
-                                }
+                                voice.delete()
+                                output.delete()
                                 busy = false
                                 selectedTool = null
                             }
@@ -493,7 +491,7 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                             } catch (error: Exception) {
                                 status = error.message ?: "Xuất video thất bại."
                             } finally {
-                                withContext(Dispatchers.IO) { output.delete() }
+                                output.delete()
                                 busy = false
                                 selectedTool = null
                             }
