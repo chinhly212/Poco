@@ -90,7 +90,7 @@ internal object EditorRenderProcessor {
                     .filter { it.isNotBlank() }
                 require(blocks.isNotEmpty()) { "Tệp SRT không có đoạn phụ đề." }
                 val timestampPattern = Regex(
-                    """^(\\d{2}):(\\d{2}):(\\d{2})[,.](\\d{3})[ \\t]+-->[ \\t]+(\\d{2}):(\\d{2}):(\\d{2})[,.](\\d{3})$"""
+                    """^(\d{2}):(\d{2}):(\d{2})[,.](\d{3})[ \t]+-->[ \t]+(\d{2}):(\d{2}):(\d{2})[,.](\d{3})$"""
                 )
                 fun parseTimestamp(match: MatchResult, offset: Int): Long {
                     val hours = match.groupValues[offset].toLong()
@@ -120,7 +120,7 @@ internal object EditorRenderProcessor {
             val srtContent = if (hasTimedCues) {
                 subtitleBody
             } else {
-                "1\\n${stamp(0)} --> ${stamp(endMs)}\\n$subtitleBody"
+                "1\n${stamp(0)} --> ${stamp(endMs)}\n$subtitleBody"
             }
             subtitleFile.writeText(srtContent + "\n", Charsets.UTF_8)
             val subtitlePath = subtitleFile.absolutePath
