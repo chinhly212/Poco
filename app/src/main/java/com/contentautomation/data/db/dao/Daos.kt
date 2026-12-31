@@ -42,6 +42,9 @@ interface SourceVideoDao {
     @Query("SELECT * FROM source_videos WHERE source_account_id = :accountId AND external_video_id = :extId LIMIT 1")
     suspend fun findByAccountAndExternalId(accountId: String, extId: String): SourceVideo?
 
+    @Query("SELECT * FROM source_videos WHERE source_account_id = :accountId AND external_video_id IN (:externalIds)")
+    suspend fun findByAccountAndExternalIds(accountId: String, externalIds: List<String>): List<SourceVideo>
+
     @Query("SELECT * FROM source_videos WHERE id = :id")
     suspend fun findById(id: String): SourceVideo?
 
