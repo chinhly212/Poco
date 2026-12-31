@@ -244,17 +244,29 @@ internal object EditorRenderProcessor {
                 }
             }
 
+        fun hasUsableVideo(file: File): Boolean {
+            if (!file.isFile || file.length() <= 0L) return false
+            return runCatching {
+                val info = FFprobeKit.getMediaInformation(file.absolutePath).mediaInformation
+                    ?: return@runCatching false
+                val videoStream = info.streams?.any { it.type == "video" } == true
+                val renderedDuration = info.duration?.toDoubleOrNull()
+                videoStream && renderedDuration != null &&
+                    renderedDuration.isFinite() && renderedDuration > 0.0
+            }.getOrDefault(false)
+        }
+
         try {
             // Render to a unique temporary file so a failed export never destroys
             // the previous successful output at the destination path. The async
             // session is cancelled when the calling coroutine is cancelled.
             var session = executeExport("-c:v h264_mediacodec -b:v 4M")
-            if (!ReturnCode.isSuccess(session.returnCode) || !renderOutput.isFile || renderOutput.length() == 0L) {
+            if (!ReturnCode.isSuccess(session.returnCode) || !hasUsableVideo(renderOutput)) {
                 renderOutput.delete()
                 session = executeExport("-c:v mpeg4 -q:v 3")
             }
 
-            check(ReturnCode.isSuccess(session.returnCode) && renderOutput.isFile && renderOutput.length() > 0L) {
+            check(ReturnCode.isSuccess(session.returnCode) && hasUsableVideo(renderOutput)) {
                 "Xuất video thất bại: ${(session.failStackTrace ?: session.allLogsAsString).take(500)}"
             }
             runCatching {
