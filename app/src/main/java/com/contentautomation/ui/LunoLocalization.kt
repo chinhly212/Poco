@@ -65,7 +65,6 @@ private val translations = mapOf(
     "Phiên bản" to listOf("Phiên bản", "Version", "版本"),
     "Tin nhắn" to listOf("Tin nhắn", "Messages", "消息"),
     "Nhập API key" to listOf("Nhập API key", "Enter API key", "输入 API 密钥"),
-    "Chỉnh sửa hồ sơ" to listOf("Chỉnh sửa hồ sơ", "Edit profile", "编辑资料"),
     "Tên hiển thị" to listOf("Tên hiển thị", "Display name", "显示名称"),
     "Đổi ảnh" to listOf("Đổi ảnh", "Change photo", "更换照片"),
     "Bật giọng nói" to listOf("Bật giọng nói", "Enable voice", "开启语音"),
@@ -119,7 +118,6 @@ private val translations = mapOf(
     "Đặt biệt danh" to listOf("Đặt biệt danh", "Set nickname", "设置昵称"),
     "Biệt danh" to listOf("Biệt danh", "Nickname", "昵称"),
     "Lưu" to listOf("Lưu", "Save", "保存"),
-    "Đổi ảnh" to listOf("Đổi ảnh", "Change photo", "更换照片"),
     "ID MuChi:" to listOf("ID LUNO:", "LUNO ID:", "LUNO ID："),
     "Đang lưu và đồng bộ…" to listOf("Đang lưu và đồng bộ…", "Saving and syncing…", "正在保存并同步…"),
     "Dán liên kết video tại đây…" to listOf("Dán liên kết video tại đây…", "Paste video link here…", "在此粘贴视频链接…"),
@@ -131,7 +129,6 @@ private val translations = mapOf(
     "Ảnh xem trước video" to listOf("Ảnh xem trước video", "Video preview", "视频预览"),
     "Video không có tiêu đề" to listOf("Video không có tiêu đề", "Untitled video", "无标题视频"),
     "CHỌN CHẤT LƯỢNG" to listOf("CHỌN CHẤT LƯỢNG", "CHOOSE QUALITY", "选择画质"),
-    "Đã chọn" to listOf("Đã chọn", "Selected", "已选择"),
     "Đang tải video…" to listOf("Đang tải video…", "Downloading video…", "正在下载视频…"),
     "Tải video về máy" to listOf("Tải video về máy", "Download video to device", "下载视频到设备"),
     "Giữ MuChi mở trong khi video đang được lưu." to listOf("Giữ LUNO mở trong khi video đang được lưu.", "Keep LUNO open while the video is being saved.", "保存视频时请保持 LUNO 运行。"),
@@ -157,7 +154,6 @@ private val translations = mapOf(
     "Nhấn vào đây để lấy key" to listOf("Nhấn vào đây để lấy key", "Tap here to get an API key", "点击此处获取 API 密钥"),
     "Đã lưu khóa" to listOf("Đã lưu khóa", "Key saved", "密钥已保存"),
     "Chưa lưu khóa" to listOf("Chưa lưu khóa", "No key saved", "尚未保存密钥"),
-    "Quay lại" to listOf("Quay lại", "Back", "返回"),
     "Lớp phủ tối nhẹ giúp nội dung tin nhắn luôn dễ đọc." to listOf("Lớp phủ tối nhẹ giúp nội dung tin nhắn luôn dễ đọc.", "A subtle dark overlay keeps messages readable.", "轻微暗色遮罩让消息内容保持清晰易读。"),
     "Chưa có tin nhắn. Tìm ID MuChi, tên hoặc username để bắt đầu." to listOf("Chưa có tin nhắn. Tìm ID LUNO, tên hoặc username để bắt đầu.", "No messages yet. Search a LUNO ID, name, or username to get started.", "还没有消息。搜索 LUNO ID、姓名或用户名以开始。"),
     "Tải video nguồn" to listOf("Tải video nguồn", "Download source video", "下载源视频"),
@@ -176,7 +172,6 @@ private val translations = mapOf(
     "Thất bại" to listOf("Thất bại", "Failed", "失败"),
     "Tạm dừng" to listOf("Tạm dừng", "Paused", "已暂停"),
     "Tất cả" to listOf("Tất cả", "All", "全部"),
-    "Tên hiển thị" to listOf("Tên hiển thị", "Display name", "显示名称"),
     "Phóng to hoặc thu nhỏ ảnh trong khung tròn" to listOf("Phóng to hoặc thu nhỏ ảnh trong khung tròn", "Zoom the photo inside the circular frame", "在圆形框内放大或缩小图片"),
 
     "Công việc" to listOf("Công việc", "Tasks", "任务"),
@@ -226,6 +221,22 @@ private val translations = mapOf(
     "Sửa lỗi và cải thiện độ ổn định của ứng dụng." to listOf("Sửa lỗi và cải thiện độ ổn định của ứng dụng.", "Bug fixes and app stability improvements.", "修复问题并提升应用稳定性。"),
     "• Cải thiện tính năng kiểm tra và cập nhật phiên bản trực tiếp trong ứng dụng.\n• Tăng độ ổn định khi tải và xác minh tệp cập nhật." to listOf("• Cải thiện tính năng kiểm tra và cập nhật phiên bản trực tiếp trong ứng dụng.\n• Tăng độ ổn định khi tải và xác minh tệp cập nhật.", "• Improved in-app version checks and updates.\n• Improved reliability when downloading and verifying update files.", "• 改进应用内版本检查与更新功能。\n• 提高更新文件下载和验证的稳定性。"),
     "• Khắc phục lỗi HTTP 403 khi sử dụng Chat và đăng xuất tài khoản.\n• Cải thiện xử lý phiên đăng nhập khi mã xác thực hết hạn.\n• Đảm bảo có thể đăng xuất trên thiết bị ngay cả khi máy chủ từ chối yêu cầu." to listOf("• Khắc phục lỗi HTTP 403 khi sử dụng Chat và đăng xuất tài khoản.\n• Cải thiện xử lý phiên đăng nhập khi mã xác thực hết hạn.\n• Đảm bảo có thể đăng xuất trên thiết bị ngay cả khi máy chủ từ chối yêu cầu.", "• Fixed HTTP 403 errors in Chat and account sign-out.\n• Improved login-session handling when authentication tokens expire.\n• Sign-out on the device now remains available even if the server rejects the request.", "• 修复 Chat 和账号退出时的 HTTP 403 错误。\n• 改进身份验证令牌过期时的登录会话处理。\n• 即使服务器拒绝请求，仍可在设备上退出登录。"),
+
+    "Nhạc" to listOf("Nhạc", "Music", "音乐"),
+    "Đã nhận diện và dịch nội dung." to listOf("Đã nhận diện và dịch nội dung.", "Transcription and translation completed.", "语音识别与翻译已完成。"),
+    "Xử lý phụ đề thất bại." to listOf("Xử lý phụ đề thất bại.", "Subtitle processing failed.", "字幕处理失败。"),
+    "Đang tạo giọng đọc tiếng Việt…" to listOf("Đang tạo giọng đọc tiếng Việt…", "Generating Vietnamese voice-over…", "正在生成越南语配音…"),
+    "Đang ghép giọng đọc vào video…" to listOf("Đang ghép giọng đọc vào video…", "Merging voice-over into the video…", "正在将配音合并到视频…"),
+    "Đã lưu video thuyết minh vào Movies/MuChi." to listOf("Đã lưu video thuyết minh vào Movies/MuChi.", "Voice-over video saved to Movies/MuChi.", "配音视频已保存到 Movies/MuChi。"),
+    "Tạo thuyết minh thất bại." to listOf("Tạo thuyết minh thất bại.", "Voice-over generation failed.", "配音生成失败。"),
+    "Đang kết xuất video…" to listOf("Đang kết xuất video…", "Rendering video…", "正在渲染视频…"),
+    "Đã xuất video vào Movies/MuChi." to listOf("Đã xuất video vào Movies/MuChi.", "Video exported to Movies/MuChi.", "视频已导出到 Movies/MuChi。"),
+    "Xuất video thất bại." to listOf("Xuất video thất bại.", "Video export failed.", "视频导出失败。"),
+    "Không có tệp video để xuất." to listOf("Không có tệp video để xuất.", "No video file is available to export.", "没有可导出的视频文件。"),
+    "Không tạo được tệp trong thư viện video." to listOf("Không tạo được tệp trong thư viện video.", "Unable to create a file in the video library.", "无法在视频库中创建文件。"),
+    "Không ghi được video vào thư viện." to listOf("Không ghi được video vào thư viện.", "Unable to write the video to the library.", "无法将视频写入媒体库。"),
+    "Chưa lưu Gemini API key. Vào Cài đặt → API." to listOf("Chưa lưu Gemini API key. Vào Cài đặt → API.", "Gemini API key not saved. Go to Settings → API.", "尚未保存 Gemini API 密钥。请前往设置 → API。"),
+    "Chưa lưu DeepSeek API key. Vào Cài đặt → API." to listOf("Chưa lưu DeepSeek API key. Vào Cài đặt → API.", "DeepSeek API key not saved. Go to Settings → API.", "尚未保存 DeepSeek API 密钥。请前往设置 → API。"),
     "Chọn lại" to listOf("Chọn lại", "Choose again", "重新选择")
 
 )
@@ -247,6 +258,14 @@ fun translateLunoText(source: String, language: LunoLanguage): String {
         return when (language) {
             LunoLanguage.ENGLISH -> "Showing up to $count tasks."
             LunoLanguage.CHINESE -> "最多显示 $count 个任务。"
+            LunoLanguage.VIETNAMESE -> source
+        }
+    }
+    if (source.startsWith("Đang tải và kiểm tra bản cập nhật phiên bản ") && source.endsWith(". Vui lòng chờ.")) {
+        val version = source.removePrefix("Đang tải và kiểm tra bản cập nhật phiên bản ").removeSuffix(". Vui lòng chờ.")
+        return when (language) {
+            LunoLanguage.ENGLISH -> "Downloading and verifying update version $version. Please wait."
+            LunoLanguage.CHINESE -> "正在下载并验证更新版本 $version，请稍候。"
             LunoLanguage.VIETNAMESE -> source
         }
     }
@@ -273,7 +292,10 @@ fun translateLunoText(source: String, language: LunoLanguage): String {
         Triple("Chọn tất cả (", "Select all (", "全选（"),
         Triple("Đã chọn ", "Selected ", "已选择 "),
         Triple("Xác nhận tải (", "Confirm download (", "确认下载（"),
-        Triple("Công đoạn hiện tại: ", "Current stage: ", "当前阶段：")
+        Triple("Công đoạn hiện tại: ", "Current stage: ", "当前阶段："),
+        Triple("Tạo nhóm (", "Create group (", "创建群组（"),
+        Triple("Bản dịch: ", "Translation: ", "译文："),
+        Triple("Định dạng khả dụng: ", "Available formats: ", "可用格式：")
     )
     prefixes.forEach { (vi, en, zh) ->
         if (source.startsWith(vi)) return (if (language == LunoLanguage.ENGLISH) en else if (language == LunoLanguage.CHINESE) zh else vi) + source.removePrefix(vi)
