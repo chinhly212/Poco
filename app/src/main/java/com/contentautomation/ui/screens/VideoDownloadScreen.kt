@@ -38,6 +38,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import com.contentautomation.ui.LunoText as Text
+import com.contentautomation.ui.LocalLunoLanguage
+import com.contentautomation.ui.translateLunoText
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -69,6 +71,7 @@ private val DownloadMuted = Color(0xFF65727E)
 @Composable
 fun VideoDownloadScreen() {
     val context = LocalContext.current
+    val language = LocalLunoLanguage.current
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
     val client = remember { AiVideoServerClient() }
@@ -188,7 +191,7 @@ fun VideoDownloadScreen() {
                             val pasted = cleanVideoSourceLink(clipboard.getText()?.text.orEmpty())
                             if (pasted.isNotBlank()) {
                                 link = pasted; resolved = null; message = null; messageIsError = false
-                            } else Toast.makeText(context, "Bộ nhớ tạm không có liên kết hợp lệ.", Toast.LENGTH_SHORT).show()
+                            } else Toast.makeText(context, translateLunoText("Bộ nhớ tạm không có liên kết hợp lệ.", language), Toast.LENGTH_SHORT).show()
                         },
                         shape = RoundedCornerShape(12.dp), color = Color(0xFFF2F6FA)
                     ) {
@@ -312,7 +315,7 @@ fun VideoDownloadScreen() {
                                         videoUrl = chosen.url, saver = saver, displayName = displayName,
                                         provider = result.provider, title = result.title, sourceUrl = link)
                                     message = "Đã lưu video vào thư viện Movies."
-                                    Toast.makeText(context, "Đã lưu video: $saved", Toast.LENGTH_LONG).show()
+                                    Toast.makeText(context, translateLunoText("Đã lưu video: $saved", language), Toast.LENGTH_LONG).show()
                                 } catch (error: Exception) {
                                     message = error.message ?: "Tải video thất bại."; messageIsError = true
                                 } finally { isDownloading = false }
