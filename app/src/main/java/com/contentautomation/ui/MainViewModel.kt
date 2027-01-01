@@ -265,12 +265,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun validateAndSaveApi(provider: String, apiKey: String) {
         val normalized = provider.lowercase()
-        val label = when (normalized) {
-            "gemini" -> "Google Gemini"
-            "openrouter" -> "OpenRouter"
-            "deepseek" -> "DeepSeek"
-            else -> normalized
-        }
         viewModelScope.launch {
             _apiConnectionStates.update {
                 it + (normalized to ApiConnectionStatus(checking = true, message = "Đang kiểm tra trực tiếp với nhà cung cấp…"))
@@ -285,23 +279,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 _apiConnectionStates.update {
                     it + (normalized to ApiConnectionStatus(connected = true, message = result))
                 }
-                recordError(
-                    ErrorKind.NetworkLost,
-                    "Kết nối thành công · $label",
-                    "Khóa API đã được xác thực với nhà cung cấp và lưu mã hóa trên điện thoại.",
-                    "Đã hiểu"
-                )
             } catch (e: Exception) {
                 val reason = e.message ?: "Không xác định được nguyên nhân. Hãy kiểm tra mạng và API key."
                 _apiConnectionStates.update {
                     it + (normalized to ApiConnectionStatus(connected = false, message = reason))
                 }
-                recordError(
-                    ErrorKind.NetworkLost,
-                    "Kết nối thất bại · $label",
-                    reason,
-                    "Kiểm tra API"
-                )
             }
         }
     }
