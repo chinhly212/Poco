@@ -133,11 +133,22 @@ fun VideoDownloadScreen() {
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(22.dp),
+            shape = RoundedCornerShape(26.dp),
             colors = CardDefaults.cardColors(containerColor = Color.White),
-            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                Modifier.fillMaxWidth().padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFFAFCFE)),
+                    border = BorderStroke(1.dp, Color(0xFFE8EDF2)),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                ) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Surface(Modifier.size(42.dp), shape = RoundedCornerShape(13.dp), color = Color(0xFFEAF4FC)) {
@@ -208,12 +219,11 @@ fun VideoDownloadScreen() {
                     if (isAnalyzing) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
                     else Icon(Icons.Outlined.Link, null)
                     Spacer(Modifier.size(8.dp))
-                    Text(if (isAnalyzing) "Đang nhận dạng…" else "Nhận dạng video")
+                    Text(if (isAnalyzing) "Đang phân tích link…" else "Phân tích link")
+                    }
                 }
-            }
-        }
-
-        message?.let { status ->
+        
+                message?.let { status ->
             Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(13.dp),
                 color = if (messageIsError) MaterialTheme.colorScheme.errorContainer else Color(0xFFEAF4FB)) {
                 Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically,
@@ -321,7 +331,58 @@ fun VideoDownloadScreen() {
                 }
             }
         }
+
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFF8FAFC)),
+                    border = BorderStroke(1.dp, Color(0xFFE8EDF2)),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                ) {
+                    Column(
+                        Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(Icons.Outlined.VideoFile, null, tint = DownloadBlue)
+                            Text("HƯỚNG DẪN SỬ DỤNG", color = DownloadInk, fontWeight = FontWeight.Bold)
+                        }
+                        InstructionStep("1", "Mở Douyin, Kuaishou, Bilibili… Nhấn Chia sẻ rồi sao chép URL video.")
+                        Divider(color = Color(0xFFE5EAF0))
+                        InstructionStep("2", "Dán URL vào ô nhập phía trên, sau đó nhấn “Phân tích link”.")
+                        Divider(color = Color(0xFFE5EAF0))
+                        InstructionStep("3", "Chọn định dạng hoặc chất lượng phù hợp rồi nhấn tải xuống. Video sẽ được lưu trực tiếp vào máy.")
+                    }
+                }
+            }
+        }
         Spacer(Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun InstructionStep(number: String, description: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        Surface(
+            modifier = Modifier.size(26.dp),
+            shape = CircleShape,
+            color = Color(0xFFEAF4FC)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Text(number, color = DownloadBlue, fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.labelMedium)
+            }
+        }
+        Text(
+            description,
+            modifier = Modifier.weight(1f),
+            color = DownloadMuted,
+            style = MaterialTheme.typography.bodySmall
+        )
     }
 }
 
