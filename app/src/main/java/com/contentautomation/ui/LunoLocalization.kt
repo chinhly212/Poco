@@ -351,6 +351,7 @@ private val translations = mapOf(
     "Android chưa xác nhận vị trí video đã lưu." to listOf("Android chưa xác nhận vị trí video đã lưu.", "Android has not confirmed where the video was saved.", "Android 尚未确认视频保存位置。"),
     "Đã lưu video vào Movies" to listOf("Đã lưu video vào Movies", "Video saved to Movies", "视频已保存到 Movies"),
     "Chưa có kênh Kuaishou nào được bật để quét tự động." to listOf("Chưa có kênh Kuaishou nào được bật để quét tự động.", "No Kuaishou channels are enabled for automatic scanning.", "没有启用可自动扫描的快手频道。"),
+    "LUNO · Tải Douyin" to listOf("LUNO · Tải Douyin", "LUNO · Douyin download", "LUNO · 抖音下载"),
     "Chọn lại" to listOf("Chọn lại", "Choose again", "重新选择")
 
 )
@@ -375,7 +376,7 @@ fun translateLunoText(source: String, language: LunoLanguage): String {
             LunoLanguage.VIETNAMESE -> source
         }
     }
-    val directDownloadEta = Regex("""Đang tải trực tiếp · (\\d+)% · còn khoảng (\\d+)s""").matchEntire(source)
+    val directDownloadEta = Regex("""Đang tải trực tiếp · (\d+)% · còn khoảng (\d+)s""").matchEntire(source)
     if (directDownloadEta != null) {
         val percent = directDownloadEta.groupValues[1]
         val seconds = directDownloadEta.groupValues[2]
@@ -385,7 +386,7 @@ fun translateLunoText(source: String, language: LunoLanguage): String {
             LunoLanguage.VIETNAMESE -> source
         }
     }
-    val directDownload = Regex("""Đang tải trực tiếp · (\\d+)%""").matchEntire(source)
+    val directDownload = Regex("""Đang tải trực tiếp · (\d+)%""").matchEntire(source)
     if (directDownload != null) {
         val percent = directDownload.groupValues[1]
         return when (language) {
@@ -403,7 +404,7 @@ fun translateLunoText(source: String, language: LunoLanguage): String {
             LunoLanguage.VIETNAMESE -> source
         }
     }
-    val channelCheck = Regex("""Đang kiểm tra kênh (\\d+)/(\\d+): (.+)""").matchEntire(source)
+    val channelCheck = Regex("""Đang kiểm tra kênh (\d+)/(\d+): (.+)""").matchEntire(source)
     if (channelCheck != null) {
         val current = channelCheck.groupValues[1]
         val total = channelCheck.groupValues[2]
@@ -414,7 +415,7 @@ fun translateLunoText(source: String, language: LunoLanguage): String {
             LunoLanguage.VIETNAMESE -> source
         }
     }
-    val channelProgress = Regex("""Đã kiểm tra (\\d+)/(\\d+) kênh · (\\d+) video mới hôm nay""").matchEntire(source)
+    val channelProgress = Regex("""Đã kiểm tra (\d+)/(\d+) kênh · (\d+) video mới hôm nay""").matchEntire(source)
     if (channelProgress != null) {
         val current = channelProgress.groupValues[1]
         val total = channelProgress.groupValues[2]
@@ -425,7 +426,7 @@ fun translateLunoText(source: String, language: LunoLanguage): String {
             LunoLanguage.VIETNAMESE -> source
         }
     }
-    val channelSummary = Regex("""Đã kiểm tra (\\d+) kênh; tìm thấy (\\d+) video đăng hôm nay; đã tạo (\\d+) công việc; (\\d+) kênh lỗi\\.""").matchEntire(source)
+    val channelSummary = Regex("""Đã kiểm tra (\d+) kênh; tìm thấy (\d+) video đăng hôm nay; đã tạo (\d+) công việc; (\d+) kênh lỗi\.""").matchEntire(source)
     if (channelSummary != null) {
         val scanned = channelSummary.groupValues[1]
         val found = channelSummary.groupValues[2]
