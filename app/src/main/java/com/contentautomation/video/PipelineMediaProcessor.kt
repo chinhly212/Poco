@@ -122,6 +122,29 @@ class PipelineMediaProcessor(private val context: Context) {
         }
 
         fun wrapSubtitleLines(text: String, maxChars: Int = 42): String {
+            require(maxChars > 0) { "Độ dài dòng phụ đề phải lớn hơn 0." }
+
+            fun splitLongWord(word: String): List<String> {
+                val parts = mutableListOf<String>()
+                var part = StringBuilder()
+                var index = 0
+                while (index < word.length) {
+                    val charCount = if (
+                        Character.isHighSurrogate(word[index]) &&
+                        index + 1 < word.length &&
+                        Character.isLowSurrogate(word[index + 1])
+                    ) 2 else 1
+                    if (part.length + charCount > maxChars && part.isNotEmpty()) {
+                        parts += part.toString()
+                        part = StringBuilder()
+                    }
+                    part.append(word, index, index + charCount)
+                    index += charCount
+                }
+                if (part.isNotEmpty()) parts += part.toString()
+                return parts
+            }
+
             return text.replace("\r\n", "\n").replace("\r", "\n")
                 .split("\n")
                 .joinToString("\n") { paragraph ->
@@ -129,12 +152,15 @@ class PipelineMediaProcessor(private val context: Context) {
                     val lines = mutableListOf<String>()
                     var line = StringBuilder()
                     for (word in words) {
-                        if (line.isNotEmpty() && line.length + 1 + word.length > maxChars) {
-                            lines += line.toString()
-                            line = StringBuilder()
+                        val parts = if (word.length > maxChars) splitLongWord(word) else listOf(word)
+                        for (part in parts) {
+                            if (line.isNotEmpty() && line.length + 1 + part.length > maxChars) {
+                                lines += line.toString()
+                                line = StringBuilder()
+                            }
+                            if (line.isNotEmpty()) line.append(' ')
+                            line.append(part)
                         }
-                        if (line.isNotEmpty()) line.append(' ')
-                        line.append(word)
                     }
                     if (line.isNotEmpty()) lines += line.toString()
                     lines.joinToString("\n")
