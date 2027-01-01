@@ -42,7 +42,15 @@ jobs:
 
       - name: Generate Android Brownfield library project
         working-directory: vendor/caption-studio
-        run: npx expo prebuild --platform android --clean --non-interactive
+        run: CI=1 npx expo prebuild --platform android --clean
+
+      - name: Inspect generated Gradle includeBuild declarations
+        working-directory: vendor/caption-studio
+        run: |
+          echo '--- android/settings.gradle ---'
+          nl -ba android/settings.gradle
+          echo '--- includeBuild declarations ---'
+          grep -n -C 3 'includeBuild' android/settings.gradle || true
 
       - name: Apply Caption Studio Android runtime compatibility patches
         working-directory: vendor/caption-studio
