@@ -71,7 +71,6 @@ fun PlatformWebLoginDialog(
         title = { Text("Đăng nhập $platform") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Đăng nhập trên trang chính thức. MuChi chỉ lưu cookie phiên trên điện thoại và không đọc mật khẩu.")
                 AndroidView(
                     factory = { webView },
                     modifier = Modifier.fillMaxWidth().height(520.dp)
@@ -82,7 +81,11 @@ fun PlatformWebLoginDialog(
             }
         },
         confirmButton = {
-            Button(onClick = {
+            Button(
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                    containerColor = androidx.compose.ui.graphics.Color(0xFF0FA79D)
+                ),
+                onClick = {
                 val manager = CookieManager.getInstance()
                 manager.flush()
                 val cookieMap = linkedMapOf<String, String>()
