@@ -10,6 +10,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,6 +23,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.contentautomation.ui.AppNavHost
+import com.contentautomation.ui.LunoLanguage
+import com.contentautomation.ui.LocalLunoLanguage
 import com.contentautomation.ui.AppUpdateDialog
 import com.contentautomation.ui.MainViewModel
 import com.contentautomation.ui.UpdateUiState
@@ -54,6 +57,12 @@ class MainActivity : ComponentActivity() {
             val scope = rememberCoroutineScope()
             var updateState by remember { mutableStateOf<UpdateUiState>(UpdateUiState.Idle) }
             var recheckAfterSkip by remember { mutableStateOf(false) }
+            val languagePrefs = remember {
+                getSharedPreferences("luno_language", MODE_PRIVATE)
+            }
+            var appLanguage by remember {
+                mutableStateOf(LunoLanguage.fromCode(languagePrefs.getString("code", "vi")))
+            }
 
             // Mở thẳng giao diện chính, không phát video splash.
             LaunchedEffect(Unit) {
@@ -94,8 +103,16 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            CompositionLocalProvider(LocalLunoLanguage provides appLanguage) {
             Box(modifier = Modifier.fillMaxSize()) {
-                AppNavHost(vm)
+                AppNavHost(
+                    vm = vm,
+                    appLanguage = appLanguage,
+                    onLanguageChange = { selected ->
+                        appLanguage = selected
+                        languagePrefs.edit().putString("code", selected.code).apply()
+                    }
+                )
 
                 AppUpdateDialog(
                     state = updateState,
@@ -151,6 +168,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 )
+            }
             }
         }
     }
