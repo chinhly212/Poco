@@ -85,16 +85,18 @@ class ContentAutomationApp : Application(), Configuration.Provider {
     private fun reconcileInterruptedDouyinDownloads() {
         applicationScope.launch(Dispatchers.IO) {
             try {
-                val activeVideoIds = WorkManager.getInstance(applicationContext)
+                val workInfos: List<WorkInfo> = WorkManager.getInstance(applicationContext)
                     .getWorkInfosByTag("muchi-douyin-archive-download")
                     .get(10, TimeUnit.SECONDS)
+
+                val activeVideoIds = workInfos
                     .asSequence()
-                    .filter { info ->
+                    .filter { info: WorkInfo ->
                         info.state == WorkInfo.State.ENQUEUED ||
                             info.state == WorkInfo.State.BLOCKED ||
                             info.state == WorkInfo.State.RUNNING
                     }
-                    .mapNotNull { info -> info.inputData.getString("video_id") }
+                    .mapNotNull { info: WorkInfo -> info.inputData.getString("video_id") }
                     .toSet()
 
                 val interrupted = database.sourceVideoDao()
