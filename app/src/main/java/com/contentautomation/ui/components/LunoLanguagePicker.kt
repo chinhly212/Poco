@@ -11,6 +11,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -62,6 +63,7 @@ fun LunoLanguagePicker(
     Column(modifier = modifier, horizontalAlignment = Alignment.End) {
         Row(
             modifier = Modifier
+                .animateContentSize(animationSpec = spring(dampingRatio = 0.72f, stiffness = 360f))
                 .clip(RoundedCornerShape(22.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant)
                 .clickable { expanded = !expanded }
