@@ -23,7 +23,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
+import com.contentautomation.ui.LunoText as Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -51,6 +51,8 @@ import com.contentautomation.ui.components.BottomItem
 import com.contentautomation.ui.components.GlassBackground
 import com.contentautomation.ui.components.GlassBottomBar
 import com.contentautomation.ui.LunoLanguage
+import com.contentautomation.ui.LocalLunoLanguage
+import androidx.compose.runtime.CompositionLocalProvider
 import com.contentautomation.ui.models.ErrorKind
 import com.contentautomation.ui.screens.HomeScreen
 import com.contentautomation.ui.screens.AiScreen
@@ -222,6 +224,7 @@ fun AppNavHost(vm: MainViewModel) {
         }
     }
 
+    CompositionLocalProvider(LocalLunoLanguage provides appLanguage) {
     Box(
         modifier = Modifier.fillMaxSize()
     ) {
@@ -449,6 +452,7 @@ fun AppNavHost(vm: MainViewModel) {
                 }
             }
         )
+    }
     }
 }
 
