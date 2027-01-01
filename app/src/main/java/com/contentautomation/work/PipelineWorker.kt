@@ -118,44 +118,45 @@ class PipelineWorker(
             when (job.stage) {
                 PipelineStage.DOWNLOAD -> {
                     db.sourceVideoDao().updateStatus(video.id, VideoStatus.DOWNLOADING.name)
-                    val serverFile = File(workDir, "server-source.mp4")
-                    val outputTemplate = File(workDir, "source.%(ext)s").absolutePath
+                    // Reuse a completed download after process death instead of fetching it again.
+                    val existingDownload = findOriginalVideo(workDir)
+                        ?.takeIf { processor.hasRequiredStreams(it, setOf("video")) }
+                    if (existingDownload == null) {
+                        val serverFile = File(workDir, "server-source.mp4")
+                        val outputTemplate = File(workDir, "source.%(ext)s").absolutePath
 
-                    val downloadedByServer = try {
-                        com.contentautomation.video.AiVideoServerClient()
-                            .downloadVideo(video.sourceUrl, serverFile)
-                        serverFile.exists() && serverFile.length() > 0L
-                    } catch (cancelled: CancellationException) {
-                        // Do not turn WorkManager cancellation into a fallback download.
-                        // The outer cancellation handler must receive this signal.
-                        throw cancelled
-                    } catch (_: Exception) {
-                        serverFile.delete()
-                        false
-                    }
-
-                    if (!downloadedByServer) {
-                        val sourceAccount = db.sourceAccountDao().findById(video.sourceAccountId)
-                        val sessionCookie = sourceAccount?.let { account ->
-                            app.prefs.getSecret("platform_cookie_${account.platform.lowercase()}")
+                        val downloadedByServer = try {
+                            com.contentautomation.video.AiVideoServerClient()
+                                .downloadVideo(video.sourceUrl, serverFile)
+                            processor.hasRequiredStreams(serverFile, setOf("video"))
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            serverFile.delete()
+                            false
                         }
-                        YoutubeDL.getInstance().execute(
-                            YoutubeDLRequest(video.sourceUrl).apply {
-                                if (!sessionCookie.isNullOrBlank()) {
-                                    addOption("--add-headers", "Cookie: $sessionCookie")
-                                }
-                                addOption("--no-playlist")
-                                addOption("-o", outputTemplate)
-                                addOption("-f", "best")
+
+                        if (!downloadedByServer) {
+                            val sourceAccount = db.sourceAccountDao().findById(video.sourceAccountId)
+                            val sessionCookie = sourceAccount?.let { account ->
+                                app.prefs.getSecret("platform_cookie_${account.platform.lowercase()}")
                             }
-                        )
+                            YoutubeDL.getInstance().execute(
+                                YoutubeDLRequest(video.sourceUrl).apply {
+                                    if (!sessionCookie.isNullOrBlank()) {
+                                        addOption("--add-headers", "Cookie: $sessionCookie")
+                                    }
+                                    addOption("--no-playlist")
+                                    addOption("-o", outputTemplate)
+                                    addOption("-f", "best")
+                                }
+                            )
+                        }
                     }
 
                     val downloaded = findOriginalVideo(workDir)
-                        ?: throw IllegalStateException("Tải video thất bại: không tìm thấy tệp video hợp lệ.")
-                    if (downloaded.length() <= 0L) {
-                        throw IllegalStateException("Video tải về rỗng.")
-                    }
+                        ?.takeIf { processor.hasRequiredStreams(it, setOf("video")) }
+                        ?: throw IllegalStateException("Tải video thất bại: không tìm thấy tệp video hợp lệ.");
 
                     db.sourceVideoDao().updateStatus(video.id, VideoStatus.PROCESSING_VIDEO.name)
                     next(PipelineStage.ANALYZE, "Đã tải video không logo, lưu vào điện thoại và đưa vào hàng đợi sao lưu Drive.")
@@ -165,11 +166,13 @@ class PipelineWorker(
                     val source = findOriginalVideo(workDir)
                         ?: throw IllegalStateException("Không tìm thấy video gốc đã tải.")
                     val optimized = File(workDir, "optimized-source.mp4")
-                    val result = VideoCompressor(applicationContext)
-                        .compressKeepQuality(Uri.fromFile(source), optimized)
-
-                    if (!result.success || !optimized.exists() || optimized.length() <= 0L) {
-                        throw IllegalStateException(result.errorMessage ?: "Không thể tối ưu video nguồn.")
+                    if (!processor.hasRequiredStreams(optimized, setOf("video"))) {
+                        val result = VideoCompressor(applicationContext)
+                            .compressKeepQuality(Uri.fromFile(source), optimized)
+                        if (!result.success ||
+                            !processor.hasRequiredStreams(optimized, setOf("video"))) {
+                            throw IllegalStateException(result.errorMessage ?: "Không thể tối ưu video nguồn.")
+                        }
                     }
                     val sourceDisplayName = "MuChi_Goc_${video.id.take(8)}.mp4"
                     val sourceUri = MediaStoreSaver(applicationContext)
@@ -211,7 +214,12 @@ class PipelineWorker(
                         video.descriptionZh?.takeIf { it.isNotBlank() }
                     ).joinToString("\n")
 
-                    val transcript = if (!geminiKey.isNullOrBlank()) {
+                    val transcriptFile = File(workDir, "transcript-zh.txt")
+                    val cachedTranscript = transcriptFile.takeIf { it.isFile && it.length() > 0L }
+                        ?.readText(Charsets.UTF_8)?.trim().orEmpty()
+                    val transcript = if (cachedTranscript.isNotBlank()) {
+                        cachedTranscript
+                    } else if (!geminiKey.isNullOrBlank()) {
                         processor.transcribeChinese(optimized, geminiKey)
                     } else {
                         metadataText
@@ -219,7 +227,9 @@ class PipelineWorker(
                     if (transcript.isBlank()) {
                         throw IllegalStateException("Chưa có Gemini API để nhận diện lời nói và tài khoản nguồn cũng không có tiêu đề/mô tả. Hãy kết nối Gemini trong Cài đặt → API.")
                     }
-                    File(workDir, "transcript-zh.txt").writeText(transcript, Charsets.UTF_8)
+                    if (cachedTranscript.isBlank()) {
+                        transcriptFile.writeText(transcript, Charsets.UTF_8)
+                    }
                     val statusMessage = if (geminiKey.isNullOrBlank()) {
                         "Chưa cấu hình Gemini: dùng tiêu đề/mô tả nguồn thay cho lời thoại."
                     } else {
@@ -249,8 +259,17 @@ class PipelineWorker(
                             ?.let { provider to it }
                     }.toMap()
 
-                    val translated = processor.translateToVietnamese(sourceText, keys)
-                    File(workDir, "translated-vi.txt").writeText(translated, Charsets.UTF_8)
+                    val translatedFile = File(workDir, "translated-vi.txt")
+                    val cachedTranslation = translatedFile
+                        .takeIf { it.isFile && it.length() > 0L }
+                        ?.readText(Charsets.UTF_8)?.trim().orEmpty()
+                    val translated = if (cachedTranslation.isNotBlank()) {
+                        cachedTranslation
+                    } else {
+                        processor.translateToVietnamese(sourceText, keys).also {
+                            translatedFile.writeText(it, Charsets.UTF_8)
+                        }
+                    }
 
                     val processedDao = db.processedVideoDao()
                     val existing = processedDao.findBySourceId(video.id)
@@ -277,10 +296,10 @@ class PipelineWorker(
                     if (translatedText.isBlank()) {
                         throw IllegalStateException("Bản dịch tiếng Việt đang trống, không thể tạo giọng đọc.")
                     }
-                    processor.synthesizeVietnamese(
-                        translatedText,
-                        File(workDir, "voice-vi.wav")
-                    )
+                    val voice = File(workDir, "voice-vi.wav")
+                    if (!processor.hasRequiredStreams(voice, setOf("audio"))) {
+                        processor.synthesizeVietnamese(translatedText, voice)
+                    }
                     next(PipelineStage.MERGE, "Đã tạo giọng đọc tiếng Việt.")
                 }
 
@@ -288,7 +307,12 @@ class PipelineWorker(
                     val optimized = File(workDir, "optimized-source.mp4")
                     val voice = File(workDir, "voice-vi.wav")
                     val dubbed = File(workDir, "muchi-vietnamese.mp4")
-                    processor.mergeVideoAndVoice(optimized, voice, dubbed)
+                    if (!processor.hasRequiredStreams(dubbed, setOf("video", "audio"))) {
+                        processor.mergeVideoAndVoice(optimized, voice, dubbed)
+                    }
+                    if (!processor.hasRequiredStreams(dubbed, setOf("video", "audio"))) {
+                        throw IllegalStateException("Video sau khi ghép chưa có đủ luồng hình ảnh và âm thanh.")
+                    }
                     next(PipelineStage.EXPORT, "Đã ghép giọng đọc tiếng Việt vào video.")
                 }
 
@@ -351,8 +375,8 @@ class PipelineWorker(
 
                 PipelineStage.VERIFY -> {
                     val output = File(workDir, "muchi-vietnamese.mp4")
-                    if (!output.exists() || output.length() <= 0L) {
-                        throw IllegalStateException("Kiểm tra sau xuất thất bại: tệp đầu ra không tồn tại hoặc rỗng.")
+                    if (!processor.hasRequiredStreams(output, setOf("video", "audio"))) {
+                        throw IllegalStateException("Kiểm tra sau xuất thất bại: video không tồn tại, bị lỗi hoặc thiếu luồng hình ảnh/âm thanh.")
                     }
                     dao.update(job.copy(
                         status = PipelineStatus.DONE,
