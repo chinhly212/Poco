@@ -36,13 +36,14 @@ class MediaStoreSaver(private val context: Context) {
     suspend fun saveVideoFromStream(
         inputStream: InputStream,
         displayName: String,
-        expectedBytes: Long? = null
+        expectedBytes: Long? = null,
+        onBytesCopied: (Long) -> Unit = {}
     ): Uri = withContext(Dispatchers.IO) {
         val safeName = normalizeDisplayName(displayName)
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            saveLegacyFile(inputStream, safeName, expectedBytes)
+            saveLegacyFile(inputStream, safeName, expectedBytes, onBytesCopied)
         } else {
-            saveMediaStoreStream(inputStream, safeName, expectedBytes)
+            saveMediaStoreStream(inputStream, safeName, expectedBytes, onBytesCopied)
         }
     }
 
@@ -60,7 +61,8 @@ class MediaStoreSaver(private val context: Context) {
     private suspend fun saveLegacyFile(
         inputStream: InputStream,
         safeName: String,
-        expectedBytes: Long?
+        expectedBytes: Long?,
+        onBytesCopied: (Long) -> Unit
     ): Uri {
         if (context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
             inputStream.close()
@@ -82,6 +84,7 @@ class MediaStoreSaver(private val context: Context) {
                 inputStream.use { source -> copyStreamCancellable(source, output).also { output.flush() } }
             }
             verifyCopiedBytes(copied, expectedBytes)
+            onBytesCopied(copied)
             MediaScannerConnection.scanFile(
                 context,
                 arrayOf(outputFile.absolutePath),
@@ -101,7 +104,8 @@ class MediaStoreSaver(private val context: Context) {
     private suspend fun saveMediaStoreStream(
         inputStream: InputStream,
         safeName: String,
-        expectedBytes: Long?
+        expectedBytes: Long?,
+        onBytesCopied: (Long) -> Unit
     ): Uri {
         val resolver = context.contentResolver
         val values = ContentValues().apply {
@@ -144,6 +148,7 @@ class MediaStoreSaver(private val context: Context) {
                 inputStream.use { source -> copyStreamCancellable(source, destination).also { destination.flush() } }
             }
             verifyCopiedBytes(copied, expectedBytes)
+            onBytesCopied(copied)
 
             val published = ContentValues().apply {
                 put(MediaStore.Video.Media.IS_PENDING, 0)
