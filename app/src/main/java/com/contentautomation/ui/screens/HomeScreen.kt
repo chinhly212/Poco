@@ -19,6 +19,7 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.WorkOutline
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -70,6 +71,15 @@ fun HomeScreen(
      Text("MUCHI STUDIO",style=MaterialTheme.typography.labelMedium,color=Color(0xFF3986C8),fontWeight=FontWeight.Bold,letterSpacing=1.2.sp)
      Text("Không gian sáng tạo của bạn",style=MaterialTheme.typography.titleMedium,color=Color(0xFF20252B),fontWeight=FontWeight.SemiBold)
     }
+   }
+   Button(
+    onClick=onOpenDownload,
+    modifier=Modifier.fillMaxWidth(),
+    shape=RoundedCornerShape(14.dp)
+   ) {
+    Icon(Icons.Outlined.Download,contentDescription=null)
+    Spacer(Modifier.width(8.dp))
+    Text("Mở trình tải video",fontWeight=FontWeight.SemiBold)
    }
    BoxWithConstraints(Modifier.fillMaxWidth()) {
     val gap=10.dp
