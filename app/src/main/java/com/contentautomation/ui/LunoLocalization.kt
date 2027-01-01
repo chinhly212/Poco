@@ -156,6 +156,22 @@ fun translateLunoText(source: String, language: LunoLanguage): String {
     val languageIndex = when (language) { LunoLanguage.VIETNAMESE -> 0; LunoLanguage.ENGLISH -> 1; LunoLanguage.CHINESE -> 2 }
     val exact = translations[source]?.get(languageIndex)
     if (exact != null) return exact
+    if (source.startsWith("Đã lưu phiên ") && source.endsWith(" trên điện thoại.")) {
+        val platform = source.removePrefix("Đã lưu phiên ").removeSuffix(" trên điện thoại.")
+        return when (language) {
+            LunoLanguage.ENGLISH -> "Session saved for $platform on this phone."
+            LunoLanguage.CHINESE -> "已在此手机保存 $platform 会话。"
+            LunoLanguage.VIETNAMESE -> source
+        }
+    }
+    if (source.startsWith("Đang hiển thị tối đa ") && source.endsWith(" công việc.")) {
+        val count = source.removePrefix("Đang hiển thị tối đa ").removeSuffix(" công việc.")
+        return when (language) {
+            LunoLanguage.ENGLISH -> "Showing up to $count tasks."
+            LunoLanguage.CHINESE -> "最多显示 $count 个任务。"
+            LunoLanguage.VIETNAMESE -> source
+        }
+    }
     val prefixes = listOf(
         Triple("Biệt danh: ", "Nickname: ", "昵称："),
         Triple("ID: ", "ID: ", "ID："),
