@@ -43,7 +43,7 @@ jobs:
           gradle-version: '8.9'
 
       - name: Kiểm tra lỗi và đóng gói APK
-        run: gradle --no-daemon --stacktrace :app:assembleDebug
+        run: gradle --no-daemon --stacktrace -PbuildNumber=${GITHUB_RUN_NUMBER} :app:assembleDebug
 
       - name: Đổi tên các APK theo kiến trúc
         shell: bash
@@ -72,6 +72,39 @@ jobs:
           done
           ls -lh "$APK_DIR"/*.apk
 
+      - name: Tạo manifest cập nhật từ APK vừa build
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK_DIR="app/build/outputs/apk/debug"
+          ARM64_APK="$APK_DIR/MuChi-arm64-v8a.apk"
+          ARM32_APK="$APK_DIR/MuChi-armeabi-v7a.apk"
+          test -s "$ARM64_APK"
+          test -s "$ARM32_APK"
+          export ARM64_SHA="$(sha256sum "$ARM64_APK" | awk '{print $1}')"
+          export ARM32_SHA="$(sha256sum "$ARM32_APK" | awk '{print $1}')"
+          python3 - <<'PY'
+          import json, os
+          run = os.environ["GITHUB_RUN_NUMBER"]
+          manifest = {
+              "versionCode": 9 + int(run),
+              "versionName": f"1.7.{run}",
+              "releaseNotes": "Sửa lỗi và cải thiện độ ổn định của ứng dụng.",
+              "assets": {
+                  "arm64-v8a": {
+                      "apkUrl": "https://github.com/chinhly212/Poco/releases/download/latest-build/MuChi-arm64-v8a.apk",
+                      "apkSha256": os.environ["ARM64_SHA"]
+                  },
+                  "armeabi-v7a": {
+                      "apkUrl": "https://github.com/chinhly212/Poco/releases/download/latest-build/MuChi-armeabi-v7a.apk",
+                      "apkSha256": os.environ["ARM32_SHA"]
+                  }
+              }
+          }
+          with open("update.json", "w", encoding="utf-8") as output:
+              json.dump(manifest, output, ensure_ascii=False, indent=2)
+          PY
+          cat update.json
       - name: Xuất thẳng file APK ra Releases (Không nén ZIP)
         uses: softprops/action-gh-release@v2
         with:
