@@ -238,7 +238,7 @@ class AiVideoServerClient(
             .header("Accept", "video/*,application/octet-stream")
             .build()
 
-        client.newCall(request).execute().use { response ->
+        executeCancellable(request) { response ->
             if (!response.isSuccessful) {
                 val bodyText = response.body?.string().orEmpty()
                 val detail = runCatching { JSONObject(bodyText).optString("detail") }
@@ -257,11 +257,10 @@ class AiVideoServerClient(
                 displayName,
                 expectedBytes
             )
-            val savedBytes = expectedBytes ?: -1L
             AiVideoDownloadResult(
                 provider = provider ?: "MuChi",
                 title = title,
-                bytesWritten = savedBytes
+                bytesWritten = expectedBytes ?: -1L
             )
         }
     }
