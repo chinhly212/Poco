@@ -91,6 +91,10 @@ class PipelineWorker(
                         com.contentautomation.video.AiVideoServerClient()
                             .downloadVideo(video.sourceUrl, serverFile)
                         serverFile.exists() && serverFile.length() > 0L
+                    } catch (cancelled: CancellationException) {
+                        // Do not turn WorkManager cancellation into a fallback download.
+                        // The outer cancellation handler must receive this signal.
+                        throw cancelled
                     } catch (_: Exception) {
                         serverFile.delete()
                         false
