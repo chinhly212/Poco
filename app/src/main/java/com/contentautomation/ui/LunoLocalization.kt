@@ -269,6 +269,11 @@ private val translations = mapOf(
     "Đang tải video về thư viện…" to listOf("Đang tải video về thư viện…", "Downloading video to your library…", "正在将视频下载到媒体库…"),
     "Đã lưu video vào thư viện Movies." to listOf("Đã lưu video vào thư viện Movies.", "Video saved to the Movies library.", "视频已保存到 Movies 媒体库。"),
     "Tải video thất bại." to listOf("Tải video thất bại.", "Video download failed.", "视频下载失败。"),
+
+    "Không thể kết nối Chat POCO." to listOf("Không thể kết nối Chat POCO.", "Unable to connect to Chat POCO.", "无法连接到 Chat POCO。"),
+    "Không thể đồng bộ Chat." to listOf("Không thể đồng bộ Chat.", "Unable to sync Chat.", "无法同步聊天。"),
+    "Có lỗi khi thao tác với Chat." to listOf("Có lỗi khi thao tác với Chat.", "An error occurred while using Chat.", "聊天操作时发生错误。"),
+    "Không thể lưu hồ sơ." to listOf("Không thể lưu hồ sơ.", "Unable to save the profile.", "无法保存个人资料。"),
     "Chọn lại" to listOf("Chọn lại", "Choose again", "重新选择")
 
 )
