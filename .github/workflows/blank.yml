@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: nichi-android-release
+  group: luno-android-release
   cancel-in-progress: true
 
 permissions:
@@ -43,8 +43,8 @@ jobs:
         env:
           SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
         run: |
-          printf '%s' "$SIGNING_KEYSTORE_BASE64" | base64 --decode > app/nichi-release.jks
-          test -s app/nichi-release.jks
+          printf '%s' "$SIGNING_KEYSTORE_BASE64" | base64 --decode > app/luno-release.jks
+          test -s app/luno-release.jks
 
       - name: Verify release signing keystore and passwords
         env:
@@ -52,9 +52,9 @@ jobs:
           SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: |
-          keytool -list -keystore app/nichi-release.jks -storepass "$SIGNING_STORE_PASSWORD" -alias "$SIGNING_KEY_ALIAS"
-          keytool -certreq -keystore app/nichi-release.jks -storepass "$SIGNING_STORE_PASSWORD" -alias "$SIGNING_KEY_ALIAS" -keypass "$SIGNING_KEY_PASSWORD" -file /tmp/nichi-signing-check.csr
-          rm -f /tmp/nichi-signing-check.csr
+          keytool -list -keystore app/luno-release.jks -storepass "$SIGNING_STORE_PASSWORD" -alias "$SIGNING_KEY_ALIAS"
+          keytool -certreq -keystore app/luno-release.jks -storepass "$SIGNING_STORE_PASSWORD" -alias "$SIGNING_KEY_ALIAS" -keypass "$SIGNING_KEY_PASSWORD" -file /tmp/luno-signing-check.csr
+          rm -f /tmp/luno-signing-check.csr
           echo "Signing keystore verification passed."
 
       - name: Build signed APKs
@@ -241,4 +241,4 @@ jobs:
 
       - name: Remove restored keystore
         if: always()
-        run: rm -f app/nichi-release.jks
+        run: rm -f app/luno-release.jks
