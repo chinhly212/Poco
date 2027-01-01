@@ -9,7 +9,10 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileInputStream
@@ -83,7 +86,7 @@ class MediaStoreSaver(private val context: Context) {
         return if (clean.endsWith(".mp4", ignoreCase = true)) clean else "$clean.mp4"
     }
 
-    private fun saveLegacyFile(
+    private suspend fun saveLegacyFile(
         inputStream: InputStream,
         safeName: String,
         expectedBytes: Long?
@@ -105,7 +108,7 @@ class MediaStoreSaver(private val context: Context) {
         }
         return try {
             val copied = FileOutputStream(outputFile).use { output ->
-                inputStream.use { source -> source.copyTo(output).also { output.flush() } }
+                inputStream.use { source -> copyStreamCancellable(source, output).also { output.flush() } }
             }
             verifyCopiedBytes(copied, expectedBytes)
             MediaScannerConnection.scanFile(
@@ -118,12 +121,13 @@ class MediaStoreSaver(private val context: Context) {
         } catch (error: Exception) {
             inputStream.close()
             outputFile.delete()
+            if (error is CancellationException) throw error
             if (error is IOException) throw error
             throw IOException("Không thể lưu video vào thư mục Movies: ${error.message ?: error.javaClass.simpleName}", error)
         }
     }
 
-    private fun saveMediaStoreStream(
+    private suspend fun saveMediaStoreStream(
         inputStream: InputStream,
         safeName: String,
         expectedBytes: Long?
@@ -164,7 +168,7 @@ class MediaStoreSaver(private val context: Context) {
             val output = resolver.openOutputStream(uri, "w")
                 ?: throw IOException("Android không mở được luồng ghi vào thư viện.")
             val copied = output.use { destination ->
-                inputStream.use { source -> source.copyTo(destination).also { destination.flush() } }
+                inputStream.use { source -> copyStreamCancellable(source, destination).also { destination.flush() } }
             }
             verifyCopiedBytes(copied, expectedBytes)
 
@@ -189,9 +193,27 @@ class MediaStoreSaver(private val context: Context) {
         } catch (error: Exception) {
             inputStream.close()
             runCatching { resolver.delete(uri, null, null) }
+            if (error is CancellationException) throw error
             if (error is IOException) throw error
             throw IOException("Không thể lưu video vào thư viện Movies: ${error.message ?: error.javaClass.simpleName}", error)
         }
+    }
+
+    private suspend fun copyStreamCancellable(
+        source: InputStream,
+        destination: java.io.OutputStream
+    ): Long {
+        val buffer = ByteArray(64 * 1024)
+        var copied = 0L
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            val count = source.read(buffer)
+            if (count < 0) break
+            destination.write(buffer, 0, count)
+            copied += count
+        }
+        currentCoroutineContext().ensureActive()
+        return copied
     }
 
     private fun verifyCopiedBytes(copied: Long, expectedBytes: Long?) {
