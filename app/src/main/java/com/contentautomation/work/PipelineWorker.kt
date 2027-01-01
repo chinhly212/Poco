@@ -42,6 +42,38 @@ class PipelineWorker(
                 request
             )
         }
+
+        /**
+         * Re-enqueues persisted pipeline jobs that have no active WorkManager request.
+         * A RUNNING database row is reset only after WorkManager confirms that its
+         * unique work is no longer ENQUEUED, BLOCKED, or RUNNING.
+         */
+        suspend fun reconcilePending(context: Context) {
+            val app = context.applicationContext as ContentAutomationApp
+            val workManager = WorkManager.getInstance(context)
+            val jobs = app.database.pipelineJobDao().findRecoverable()
+
+            for (job in jobs) {
+                val infos = workManager.getWorkInfosForUniqueWork(uniqueWorkName(job.id)).get()
+                val hasActiveWork = infos.any { info ->
+                    info.state == WorkInfo.State.ENQUEUED ||
+                        info.state == WorkInfo.State.BLOCKED ||
+                        info.state == WorkInfo.State.RUNNING
+                }
+                if (hasActiveWork) continue
+
+                if (job.status == PipelineStatus.RUNNING) {
+                    app.database.pipelineJobDao().update(
+                        job.copy(
+                            status = PipelineStatus.PENDING,
+                            error = "Đã khôi phục tác vụ bị gián đoạn khi ứng dụng khởi động.",
+                            updatedAt = System.currentTimeMillis()
+                        )
+                    )
+                }
+                enqueue(context, job.id)
+            }
+        }
     }
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
