@@ -13,6 +13,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.VolumeOff
+import androidx.compose.material.icons.outlined.VolumeUp
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -27,6 +29,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
+import android.speech.tts.TextToSpeech
+import java.util.Locale
 import com.contentautomation.ContentAutomationApp
 import com.contentautomation.data.db.entity.AiChatMessage
 import com.contentautomation.ui.MainViewModel
@@ -45,6 +49,24 @@ private val AiLine = Color(0xFFE4E4E7)
 fun AiScreen(vm: MainViewModel) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val speechPreferences = remember(context) {
+        context.getSharedPreferences("luno_ai_speech", android.content.Context.MODE_PRIVATE)
+    }
+    var speechEnabled by remember {
+        mutableStateOf(speechPreferences.getBoolean("enabled", false))
+    }
+    var speechReady by remember { mutableStateOf(false) }
+    val textToSpeech = remember(context) {
+        TextToSpeech(context) { status ->
+            speechReady = status == TextToSpeech.SUCCESS
+        }
+    }
+    DisposableEffect(textToSpeech) {
+        onDispose {
+            textToSpeech.stop()
+            textToSpeech.shutdown()
+        }
+    }
     val server = remember { AiVideoServerClient() }
     val app = context.applicationContext as ContentAutomationApp
     val chatDao = remember { app.database.aiChatDao() }
@@ -80,6 +102,17 @@ fun AiScreen(vm: MainViewModel) {
                     ?: throw IllegalStateException("Chưa cấu hình Gemini API key. Hãy vào Cài đặt để nhập khóa API.")
                 val reply = server.sendGeminiChat(prompt, geminiKey, chatHistory)
                 appendLine(AiChatLine(reply, false))
+                if (speechEnabled && speechReady) {
+                    val languageStatus = textToSpeech.setLanguage(Locale.forLanguageTag("vi-VN"))
+                    if (languageStatus >= TextToSpeech.LANG_AVAILABLE) {
+                        textToSpeech.speak(
+                            reply,
+                            TextToSpeech.QUEUE_FLUSH,
+                            null,
+                            "luno_reply_${System.currentTimeMillis()}"
+                        )
+                    }
+                }
             } catch (error: Exception) {
                 if (error is kotlinx.coroutines.CancellationException) throw error
                 val diagnostic = error.message ?: error.javaClass.simpleName
@@ -116,6 +149,21 @@ fun AiScreen(vm: MainViewModel) {
             )
             IconButton(
                 onClick = {
+                    speechEnabled = !speechEnabled
+                    speechPreferences.edit().putBoolean("enabled", speechEnabled).apply()
+                    if (!speechEnabled) textToSpeech.stop()
+                },
+                modifier = Modifier.align(Alignment.CenterEnd).size(48.dp)
+            ) {
+                Icon(
+                    if (speechEnabled) Icons.Outlined.VolumeUp else Icons.Outlined.VolumeOff,
+                    contentDescription = if (speechEnabled) "Tắt giọng nói" else "Bật giọng nói",
+                    tint = if (speechEnabled) Color(0xFF16A34A) else AiMuted,
+                    modifier = Modifier.size(21.dp)
+                )
+            }
+            IconButton(
+                onClick = {
                     if (!busy) scope.launch {
                         runCatching { chatDao.deleteAll() }
                             .onSuccess { lines.clear() }
@@ -125,7 +173,7 @@ fun AiScreen(vm: MainViewModel) {
                     }
                 },
                 enabled = !busy,
-                modifier = Modifier.align(Alignment.CenterEnd).size(48.dp)
+                modifier = Modifier.align(Alignment.CenterEnd).padding(end = 44.dp).size(48.dp)
             ) {
                 Icon(
                     Icons.Outlined.DeleteOutline,
