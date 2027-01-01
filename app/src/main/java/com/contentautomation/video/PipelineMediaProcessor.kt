@@ -10,6 +10,8 @@ import com.arthenica.ffmpegkit.ReturnCode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import java.io.File
 import java.util.Locale
 import java.util.UUID
@@ -51,6 +53,7 @@ class PipelineMediaProcessor(private val context: Context) {
 
             val transcripts = mutableListOf<String>()
             for (index in 0 until chunkCount) {
+                currentCoroutineContext().ensureActive()
                 val startSeconds = index * chunkDurationSeconds
                 val segmentSeconds = minOf(chunkDurationSeconds, duration - startSeconds)
                 val audio = File.createTempFile(
@@ -169,6 +172,7 @@ class PipelineMediaProcessor(private val context: Context) {
 
         val cues = mutableListOf<String>()
         for (index in 0 until chunkCount) {
+            currentCoroutineContext().ensureActive()
             val startSeconds = index * chunkDurationSeconds
             val endSeconds = minOf(duration, startSeconds + chunkDurationSeconds)
             val segmentSeconds = endSeconds - startSeconds
@@ -250,6 +254,7 @@ class PipelineMediaProcessor(private val context: Context) {
 
         val translations = mutableListOf<String>()
         for ((index, chunk) in chunks.withIndex()) {
+            currentCoroutineContext().ensureActive()
             val result = api.sendChat(
                 message = "Hãy dịch nội dung tiếng Trung sau sang tiếng Việt tự nhiên, đúng ngữ cảnh. " +
                     "Chỉ trả về bản dịch, không giải thích, không thêm lời dẫn. Giữ nguyên tên riêng và con số. " +
