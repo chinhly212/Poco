@@ -56,6 +56,7 @@ fun AiScreen(vm: MainViewModel) {
         mutableStateOf(speechPreferences.getBoolean("enabled", false))
     }
     var speechReady by remember { mutableStateOf(false) }
+    var pendingSpeech by remember { mutableStateOf<String?>(null) }
     val textToSpeech = remember(context) {
         TextToSpeech(context) { status ->
             speechReady = status == TextToSpeech.SUCCESS
@@ -80,6 +81,22 @@ fun AiScreen(vm: MainViewModel) {
     var input by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
 
+    LaunchedEffect(speechReady, speechEnabled, pendingSpeech) {
+        val queuedReply = pendingSpeech
+        if (speechReady && speechEnabled && queuedReply != null) {
+            val languageStatus = textToSpeech.setLanguage(Locale.forLanguageTag("vi-VN"))
+            if (languageStatus >= TextToSpeech.LANG_AVAILABLE) {
+                textToSpeech.speak(
+                    queuedReply,
+                    TextToSpeech.QUEUE_FLUSH,
+                    null,
+                    "luno_reply_${System.currentTimeMillis()}"
+                )
+            }
+            pendingSpeech = null
+        }
+    }
+
     LaunchedEffect(Unit) {
         val savedMessages = runCatching { chatDao.getAll() }.getOrElse { emptyList() }
         lines.clear()
@@ -102,15 +119,19 @@ fun AiScreen(vm: MainViewModel) {
                     ?: throw IllegalStateException("Chưa cấu hình Gemini API key. Hãy vào Cài đặt để nhập khóa API.")
                 val reply = server.sendGeminiChat(prompt, geminiKey, chatHistory)
                 appendLine(AiChatLine(reply, false))
-                if (speechEnabled && speechReady) {
-                    val languageStatus = textToSpeech.setLanguage(Locale.forLanguageTag("vi-VN"))
-                    if (languageStatus >= TextToSpeech.LANG_AVAILABLE) {
-                        textToSpeech.speak(
-                            reply,
-                            TextToSpeech.QUEUE_FLUSH,
-                            null,
-                            "luno_reply_${System.currentTimeMillis()}"
-                        )
+                if (speechEnabled) {
+                    if (speechReady) {
+                        val languageStatus = textToSpeech.setLanguage(Locale.forLanguageTag("vi-VN"))
+                        if (languageStatus >= TextToSpeech.LANG_AVAILABLE) {
+                            textToSpeech.speak(
+                                reply,
+                                TextToSpeech.QUEUE_FLUSH,
+                                null,
+                                "luno_reply_${System.currentTimeMillis()}"
+                            )
+                        }
+                    } else {
+                        pendingSpeech = reply
                     }
                 }
             } catch (error: Exception) {
@@ -151,7 +172,10 @@ fun AiScreen(vm: MainViewModel) {
                 onClick = {
                     speechEnabled = !speechEnabled
                     speechPreferences.edit().putBoolean("enabled", speechEnabled).apply()
-                    if (!speechEnabled) textToSpeech.stop()
+                    if (!speechEnabled) {
+                        pendingSpeech = null
+                        textToSpeech.stop()
+                    }
                 },
                 modifier = Modifier.align(Alignment.CenterEnd).size(48.dp)
             ) {
