@@ -27,6 +27,30 @@ import kotlin.coroutines.resume
  */
 class PipelineMediaProcessor(private val context: Context) {
     private val api = AiVideoServerClient()
+
+    /**
+     * Runs FFmpeg asynchronously and cancels the native session when its coroutine is cancelled.
+     * The post-registration active check closes the race where cancellation happens just
+     * before the FFmpeg session reference is stored.
+     */
+    private suspend fun executeFfmpegCancellable(
+        command: String
+    ): com.arthenica.ffmpegkit.FFmpegSession =
+        suspendCancellableCoroutine { continuation ->
+            val sessionRef = AtomicReference<com.arthenica.ffmpegkit.FFmpegSession?>(null)
+            val session = FFmpegKit.executeAsync(command) { completed ->
+                if (continuation.isActive) continuation.resume(completed)
+            }
+            sessionRef.set(session)
+            continuation.invokeOnCancellation {
+                sessionRef.get()?.let { running ->
+                    runCatching { FFmpegKit.cancel(running.sessionId) }
+                }
+            }
+            if (!continuation.isActive) {
+                runCatching { FFmpegKit.cancel(session.sessionId) }
+            }
+        }
     /**
      * Extracts a small mono audio track and transcribes Chinese speech with Gemini.
      * The API key is passed per request and is never written to logs or disk.
@@ -65,7 +89,7 @@ class PipelineMediaProcessor(private val context: Context) {
                     val escapedVideo = video.absolutePath.replace("'", "'\\''")
                     val escapedAudio = audio.absolutePath.replace("'", "'\\''")
                     val command = "-y -ss $startSeconds -i '$escapedVideo' -t $segmentSeconds -vn -ac 1 -ar 16000 -c:a aac -b:a 32k -f ipod '$escapedAudio'"
-                    val extractSession = FFmpegKit.execute(command)
+                    val extractSession = executeFfmpegCancellable(command)
                     if (!ReturnCode.isSuccess(extractSession.returnCode) || !audio.isFile || audio.length() <= 0L) {
                         throw IllegalStateException("Không tách được đoạn âm thanh ${index + 1}/$chunkCount: ${(extractSession.failStackTrace ?: "").take(240)}")
                     }
@@ -185,7 +209,7 @@ class PipelineMediaProcessor(private val context: Context) {
                 val escapedVideo = video.absolutePath.replace("'", "'\\''")
                 val escapedAudio = audio.absolutePath.replace("'", "'\\''")
                 val command = "-y -ss $startSeconds -i '$escapedVideo' -t $segmentSeconds -vn -ac 1 -ar 16000 -c:a aac -b:a 32k -f ipod '$escapedAudio'"
-                val extractSession = FFmpegKit.execute(command)
+                val extractSession = executeFfmpegCancellable(command)
                 if (!ReturnCode.isSuccess(extractSession.returnCode) || !audio.isFile || audio.length() <= 0L) {
                     throw IllegalStateException("Không tách được đoạn âm thanh ${index + 1}/$chunkCount.")
                 }
