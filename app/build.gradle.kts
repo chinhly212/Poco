@@ -11,21 +11,16 @@ android {
     compileSdk = 34
     ndkVersion = "29.0.14206865"
 
-    // Tạo APK riêng cho từng kiến trúc ARM để tránh gói universal quá lớn.
-    splits {
-        abi {
-            isEnable = true
-            reset()
-            include("arm64-v8a", "armeabi-v7a")
-            isUniversalApk = true
-        }
-    }
-
     defaultConfig {
         applicationId = "com.contentautomation"
         minSdk = 26
         targetSdk = 34
-        // CI tăng phiên bản theo số lần chạy workflow; build local giữ phiên bản nền.
+        // MuChi's supported Android devices use 64-bit ARM. Do not bundle
+        // a second 32-bit copy of every native media library in the APK.
+        ndk {
+            abiFilters += setOf("arm64-v8a")
+        }
+        // CI increases the version by workflow run number; local builds use the base version.
         val buildNumber = providers.gradleProperty("buildNumber").orNull?.toIntOrNull() ?: 0
         versionCode = 9 + buildNumber
         versionName = "1.7.$buildNumber"
