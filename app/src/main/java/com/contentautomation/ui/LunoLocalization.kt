@@ -373,6 +373,30 @@ private val translations = mapOf(
     "Đã dịch nội dung. Chờ tạo giọng đọc tiếng Việt." to listOf("Đã dịch nội dung. Chờ tạo giọng đọc tiếng Việt.", "Content translated. Waiting to generate Vietnamese voice-over.", "内容已翻译。等待生成越南语配音。"),
     "Đã tạo giọng đọc tiếng Việt." to listOf("Đã tạo giọng đọc tiếng Việt.", "Vietnamese voice-over generated.", "越南语配音已生成。"),
     "Đã ghép giọng đọc tiếng Việt vào video." to listOf("Đã ghép giọng đọc tiếng Việt vào video.", "Vietnamese voice-over merged into the video.", "越南语配音已合并到视频。"),
+
+    "Máy chủ chưa sẵn sàng." to listOf("Máy chủ chưa sẵn sàng.", "The server is not ready.", "服务器尚未就绪。"),
+    "Nội dung tin nhắn đang trống." to listOf("Nội dung tin nhắn đang trống.", "The message is empty.", "消息内容为空。"),
+    "Gemini trả về dữ liệu JSON không hợp lệ." to listOf("Gemini trả về dữ liệu JSON không hợp lệ.", "Gemini returned invalid JSON data.", "Gemini 返回了无效的 JSON 数据。"),
+    "Gemini đã nhận yêu cầu nhưng không trả về nội dung văn bản." to listOf("Gemini đã nhận yêu cầu nhưng không trả về nội dung văn bản.", "Gemini accepted the request but returned no text content.", "Gemini 已接受请求，但未返回文本内容。"),
+    "Máy chủ không trả về nội dung nhận diện." to listOf("Máy chủ không trả về nội dung nhận diện.", "The server returned no transcription.", "服务器未返回识别文本。"),
+    "Máy chủ không trả lời." to listOf("Máy chủ không trả lời.", "The server did not respond.", "服务器没有响应。"),
+    "GenDownload trả dữ liệu JSON không hợp lệ." to listOf("GenDownload trả dữ liệu JSON không hợp lệ.", "GenDownload returned invalid JSON data.", "GenDownload 返回了无效的 JSON 数据。"),
+    "GenDownload không trả danh sách định dạng tải xuống." to listOf("GenDownload không trả danh sách định dạng tải xuống.", "GenDownload returned no downloadable formats.", "GenDownload 未返回可下载格式列表。"),
+    "Không tìm thấy định dạng video có thể tải." to listOf("Không tìm thấy định dạng video có thể tải.", "No downloadable video formats were found.", "未找到可下载的视频格式。"),
+    "GenDownload trả dữ liệu rỗng." to listOf("GenDownload trả dữ liệu rỗng.", "GenDownload returned empty data.", "GenDownload 返回了空数据。"),
+    "GenDownload không trả về tệp media hợp lệ." to listOf("GenDownload không trả về tệp media hợp lệ.", "GenDownload did not return a valid media file.", "GenDownload 未返回有效的媒体文件。"),
+    "Tệp tải xuống bị rỗng." to listOf("Tệp tải xuống bị rỗng.", "The downloaded file is empty.", "下载文件为空。"),
+    "Không xác định được thư mục lưu video." to listOf("Không xác định được thư mục lưu video.", "Unable to determine the video save folder.", "无法确定视频保存文件夹。"),
+    "Không thể tạo thư mục lưu video." to listOf("Không thể tạo thư mục lưu video.", "Unable to create the video save folder.", "无法创建视频保存文件夹。"),
+    "Máy chủ không trả về đường dẫn video hợp lệ." to listOf("Máy chủ không trả về đường dẫn video hợp lệ.", "The server did not return a valid video path.", "服务器未返回有效的视频路径。"),
+    "Máy chủ trả dữ liệu video rỗng." to listOf("Máy chủ trả dữ liệu video rỗng.", "The server returned empty video data.", "服务器返回了空的视频数据。"),
+    "Video tải về bị rỗng." to listOf("Video tải về bị rỗng.", "The downloaded video is empty.", "下载的视频为空。"),
+    "Không xác minh được file video sau khi tải." to listOf("Không xác minh được file video sau khi tải.", "Unable to verify the video file after download.", "下载后无法验证视频文件。"),
+    "Âm thanh vượt giới hạn gửi trực tiếp Gemini. Hãy dùng video ngắn hơn." to listOf("Âm thanh vượt giới hạn gửi trực tiếp Gemini. Hãy dùng video ngắn hơn.", "The audio exceeds Gemini's direct-upload limit. Use a shorter video.", "音频超过 Gemini 直接上传限制。请使用更短的视频。"),
+    "Máy chủ AI không trả về bản dịch." to listOf("Máy chủ AI không trả về bản dịch.", "The AI server returned no translation.", "AI 服务器未返回译文。"),
+    "Nội dung lỗi không được để trống." to listOf("Nội dung lỗi không được để trống.", "The issue description cannot be empty.", "问题描述不能为空。"),
+    "Nội dung hỗ trợ không được để trống." to listOf("Nội dung hỗ trợ không được để trống.", "The support message cannot be empty.", "支持内容不能为空。"),
+    "Phiên MuChi đã hết hạn. Hãy đăng nhập lại." to listOf("Phiên LUNO đã hết hạn. Hãy đăng nhập lại.", "Your LUNO session has expired. Please sign in again.", "LUNO 会话已过期。请重新登录。"),
     "Chọn lại" to listOf("Chọn lại", "Choose again", "重新选择")
 
 )
@@ -666,6 +690,12 @@ fun translateLunoText(source: String, language: LunoLanguage): String {
         Triple("Định dạng khả dụng: ", "Available formats: ", "可用格式："),
         Triple("Gemini chưa thể phản hồi. Chi tiết: ", "Gemini could not respond. Details: ", "Gemini 暂时无法回复。详情："),
         Triple("Đang thực hiện: ", "In progress: ", "正在执行："),
+        Triple("GenDownload không phân tích được liên kết: ", "GenDownload could not analyze the link: ", "GenDownload 无法解析链接："),
+        Triple("GenDownload tải video thất bại: ", "GenDownload video download failed: ", "GenDownload 视频下载失败："),
+        Triple("Máy chủ không tìm được video: ", "The server could not find the video: ", "服务器未找到视频："),
+        Triple("Không thể nhận video qua máy chủ: ", "Unable to receive the video from the server: ", "无法从服务器接收视频："),
+        Triple("Không thể tải video qua máy chủ: ", "Unable to download the video through the server: ", "无法通过服务器下载视频："),
+        Triple("Ghép giọng Việt vào video thất bại: ", "Failed to merge Vietnamese voice-over into the video: ", "将越南语配音合并到视频失败："),
         Triple("Đã xuất video vào thư viện: ", "Video exported to library: ", "视频已导出到媒体库："),
         Triple("Đã lưu video: ", "Video saved: ", "视频已保存：")
     )
