@@ -63,27 +63,13 @@ fun SettingsScreen(
     auth: SupabaseAuth,
     deviceId: String,
     accounts: List<SourceAccount>,
-    appVersion: String,
-    storage: StorageInfo,
-    drive: DriveUiState,
-    onConnectDrive: () -> Unit,
-    onRefreshDrive: () -> Unit,
-    onPickUpload: () -> Unit,
-    onDeleteDriveFile: (String) -> Unit,
-    onDownloadDriveFile: (String, String) -> Unit,
-    onDisconnectDrive: () -> Unit,
-    onAutoBackupChanged: (Boolean) -> Unit,
+    appIsPro: Boolean,
     onCopyId: () -> Unit,
     onAddAccount: () -> Unit,
     onSetAccountEnabled: (String, Boolean) -> Unit,
     onDeleteAccount: (String) -> Unit,
     onOpenApi: () -> Unit,
     onLogout: () -> Unit,
-    notificationsGranted: Boolean,
-    storagePermissionRequired: Boolean,
-    storageGranted: Boolean,
-    onRequestNotifications: () -> Unit,
-    onRequestStorage: () -> Unit,
     douyinSession: Boolean,
     kuaishouSession: Boolean,
     onLoginDouyin: () -> Unit,
@@ -100,44 +86,35 @@ fun SettingsScreen(
     val profileRepo = remember(context, auth) { PocoChatRepository(context.applicationContext, auth) }
     var profile by remember { mutableStateOf<PocoChatProfile?>(null) }
     var showProfileEditor by remember { mutableStateOf(false) }
-    val supportRepo = remember(context, auth) { UserSupportRepository(context.applicationContext, auth) }
-    val scope = rememberCoroutineScope()
-    var accountStatus by remember { mutableStateOf<MuChiAccountStatus?>(null) }
-    var accountStatusMessage by remember { mutableStateOf("Đang đồng bộ trạng thái tài khoản…") }
-    var showSupportDialog by remember { mutableStateOf(false) }
-    var supportCategory by remember { mutableStateOf("support") }
-    var supportSubject by remember { mutableStateOf("") }
-    var supportMessage by remember { mutableStateOf("") }
-    var supportBusy by remember { mutableStateOf(false) }
-    var supportFeedback by remember { mutableStateOf("") }
-    fun refreshAccountStatus() {
-        scope.launch {
-            accountStatusMessage = "Đang đồng bộ trạng thái tài khoản…"
-            runCatching { supportRepo.accountStatus() }
-                .onSuccess {
-                    accountStatus = it
-                    accountStatusMessage = if (it.isBanned) "Tài khoản đang bị khóa" else "Đã đồng bộ với máy chủ"
-                }
-                .onFailure { accountStatusMessage = it.message ?: "Không thể đồng bộ tài khoản" }
-        }
-    }
-    LaunchedEffect(auth) {
-        runCatching { profileRepo.myProfile() }.onSuccess { profile = it }
-        refreshAccountStatus()
-    }
-    val douyin = accounts.count { it.platform.equals("douyin", true) }
-    val kuaishou = accounts.count { it.platform.equals("kuaishou", true) }
     var confirmLogout by remember { mutableStateOf(false) }
     var selectedDouyinIds by remember(douyinLibrary.accountId) { mutableStateOf(emptySet<String>()) }
-    val shortId = remember(deviceId) {
-        if (deviceId.length > 18) "${deviceId.take(8)}...${deviceId.takeLast(7)}" else deviceId
+
+    LaunchedEffect(auth) {
+        runCatching { profileRepo.myProfile() }.onSuccess { profile = it }
     }
 
     Column(
         Modifier.fillMaxSize().background(SettingsBg).verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        Box(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                .background(if (appIsPro) Color(0xFFE0F7F4) else Color(0xFFF1F3F5))
+                .border(1.dp, if (appIsPro) Color(0xFF8AD8CE) else SettingsBorder, RoundedCornerShape(12.dp))
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            Text(
+                if (appIsPro) "Pro" else "Free",
+                fontSize = 15.sp,
+                color = if (appIsPro) Color(0xFF07877F) else SettingsInk,
+                fontWeight = FontWeight.Bold
+            )
+        }
+
+        Spacer(Modifier.height(4.dp))
+
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(SettingsWhite)
                 .border(1.dp, SettingsBorder, RoundedCornerShape(14.dp))
@@ -149,7 +126,7 @@ fun SettingsScreen(
                     model = profile?.avatarUrl,
                     contentDescription = "Ảnh đại diện",
                     modifier = Modifier.size(56.dp).clip(CircleShape),
-                    contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                    contentScale = ContentScale.Crop
                 )
             } else {
                 Box(Modifier.size(56.dp).clip(CircleShape).background(SettingsBg), contentAlignment = Alignment.Center) {
@@ -160,29 +137,20 @@ fun SettingsScreen(
                 Text("Thông tin tài khoản", fontSize = 11.sp, color = SettingsMuted, fontWeight = FontWeight.SemiBold)
                 Text(profile?.displayName?.ifBlank { "Chưa đặt tên" } ?: "Đang tải hồ sơ…", fontSize = 15.sp, color = SettingsInk, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 Text("Biệt danh: ${profile?.nickname?.takeIf { it.isNotBlank() } ?: "Chưa đặt"}", fontSize = 11.sp, color = SettingsMuted, maxLines = 1)
-                Text("ID: ${profile?.accountId ?: "Đang tải…"}", fontSize = 11.sp, color = SettingsMuted, maxLines = 1)
+                Text("ID: ${profile?.accountId ?: deviceId}", fontSize = 11.sp, color = SettingsMuted, maxLines = 1)
             }
             Icon(Icons.Outlined.ChevronRight, contentDescription = "Chỉnh sửa hồ sơ", tint = SettingsMuted)
         }
 
         SettingsGroup("Tài khoản & Nguồn dữ liệu") {
             Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Tổng: ${accounts.size}  •  Douyin: $douyin  •  Kuaishou: $kuaishou",
-                    modifier = Modifier.weight(1f), fontSize = 12.sp, color = SettingsInk, fontWeight = FontWeight.Medium, maxLines = 1)
+                Text("Thêm tài khoản và nguồn", modifier = Modifier.weight(1f), fontSize = 13.sp, color = SettingsInk, fontWeight = FontWeight.Medium)
                 SmallAction("+ Thêm", onAddAccount)
             }
             SettingsDivider()
             SessionRow("Douyin", douyinSession, onLoginDouyin, onLogoutDouyin)
             SettingsDivider()
             SessionRow("Kuaishou", kuaishouSession, onLoginKuaishou, onLogoutKuaishou)
-            SettingsDivider()
-            Row(
-                Modifier.fillMaxWidth().height(52.dp).clickable(onClick = onOpenApi),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("Cấu hình API mô hình AI", modifier = Modifier.weight(1f), fontSize = 14.sp, color = SettingsInk, fontWeight = FontWeight.Medium)
-                Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = SettingsMuted)
-            }
             if (accounts.isNotEmpty()) {
                 SettingsDivider()
                 Text("Tài khoản nguồn", modifier = Modifier.padding(top = 10.dp, bottom = 4.dp), fontSize = 11.sp, color = SettingsMuted, fontWeight = FontWeight.SemiBold)
@@ -192,7 +160,7 @@ fun SettingsScreen(
                             Text(account.accountName.ifBlank { account.accountIdentifier }, fontSize = 13.sp, color = SettingsInk, fontWeight = FontWeight.SemiBold, maxLines = 1)
                             Text("${account.platform.uppercase(Locale.ROOT)} · ${account.accountIdentifier}", fontSize = 11.sp, color = SettingsMuted, maxLines = 1)
                             val profileStats = buildList {
-                                account.profileVideoCount?.let { add("Video: ${it}") }
+                                account.profileVideoCount?.let { add("Video: $it") }
                                 account.profileFollowerCount?.let { add("Follower: ${formatSettingsCount(it)}") }
                                 account.profileFollowingCount?.let { add("Following: ${formatSettingsCount(it)}") }
                             }
@@ -214,130 +182,13 @@ fun SettingsScreen(
             }
         }
 
-        SettingsGroup("Gói dịch vụ & Hỗ trợ") {
-            Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(if (accountStatus?.isPro == true) "MuChi Pro" else "MuChi Free",
-                        fontSize = 15.sp, color = if (accountStatus?.isPro == true) SettingsGreen else SettingsInk,
-                        fontWeight = FontWeight.SemiBold)
-                    Text(
-                        when {
-                            accountStatus?.isBanned == true -> "Tài khoản bị khóa: ${accountStatus?.banReason ?: "Liên hệ hỗ trợ"}"
-                            accountStatus?.proPermanent == true -> "Pro vĩnh viễn"
-                            accountStatus?.proExpiresAt != null -> "Hết hạn: ${accountStatus?.proExpiresAt}"
-                            accountStatus != null -> "Gói miễn phí"
-                            else -> accountStatusMessage
-                        },
-                        fontSize = 11.sp, color = if (accountStatus?.isBanned == true) SettingsRed else SettingsMuted
-                    )
-                    Text(accountStatusMessage, fontSize = 10.sp, color = SettingsMuted)
-                }
-                TextButton(onClick = { refreshAccountStatus() }) { Text("Làm mới") }
-            }
-            SettingsDivider()
-            Row(Modifier.fillMaxWidth().height(52.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Trung tâm hỗ trợ", fontSize = 14.sp, color = SettingsInk, fontWeight = FontWeight.Medium)
-                    Text("Gửi yêu cầu trực tiếp đến quản trị MuChi", fontSize = 11.sp, color = SettingsMuted)
-                }
-                TextButton(onClick = { showSupportDialog = true }) { Text("Gửi yêu cầu") }
-            }
-            supportFeedback.takeIf { it.isNotBlank() }?.let {
-                Text(it, fontSize = 11.sp, color = SettingsGreen, modifier = Modifier.padding(bottom = 10.dp))
-            }
-        }
-
-        SettingsGroup("Lưu trữ & Đám mây") {
-            val used = String.format(Locale.getDefault(), "%.1f", storage.usedGb)
-            val total = String.format(Locale.getDefault(), "%.1f", storage.totalGb)
-            val free = String.format(Locale.getDefault(), "%.1f", storage.freeGb)
-            Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Bộ nhớ điện thoại", modifier = Modifier.weight(1f), fontSize = 14.sp, color = SettingsInk, fontWeight = FontWeight.SemiBold)
-                    Text("$used / $total GB", fontSize = 13.sp, color = SettingsInk, fontWeight = FontWeight.SemiBold)
-                }
-                Box(Modifier.fillMaxWidth().padding(top = 9.dp).height(5.dp).clip(RoundedCornerShape(8.dp)).background(SettingsBorder)) {
-                    Box(Modifier.fillMaxWidth(storage.fraction.coerceIn(0f, 1f)).fillMaxHeight().clip(RoundedCornerShape(8.dp)).background(SettingsAmber))
-                }
-                Text("Còn trống $free GB • Tự lưu vào thư mục Movies", modifier = Modifier.padding(top = 7.dp), fontSize = 11.sp, color = SettingsMuted)
-            }
-            SettingsDivider()
-            Row(Modifier.fillMaxWidth().heightIn(min = 54.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Google Drive", fontSize = 14.sp, color = SettingsInk, fontWeight = FontWeight.Medium)
-                    Text(
-                        if (drive.connected) drive.account?.email ?: "Đã kết nối" else "Phiên hết hạn",
-                        fontSize = 11.sp, color = if (drive.connected) SettingsGreen else SettingsAmber, maxLines = 1
-                    )
-                }
-                if (drive.connected) {
-                    SmallAction("Làm mới", onRefreshDrive)
-                    Spacer(Modifier.width(6.dp))
-                    SmallAction("Tải lên", onPickUpload)
-                    Spacer(Modifier.width(6.dp))
-                    SmallAction("Ngắt", onDisconnectDrive)
-                } else SmallAction("Kết nối lại", onConnectDrive)
-            }
-            if (drive.connected) {
-                SettingsDivider()
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Tự động sao lưu video", fontSize = 13.sp, color = SettingsInk, fontWeight = FontWeight.Medium)
-                        Text("Video tải về và video quét được sẽ tự lưu lên Drive", fontSize = 10.sp, color = SettingsMuted)
-                    }
-                    Switch(checked = drive.autoBackupEnabled, onCheckedChange = onAutoBackupChanged)
-                }
-            } else {
-                Text("Kết nối Google Drive để bật sao lưu video tự động.", fontSize = 10.sp, color = SettingsMuted, modifier = Modifier.padding(bottom = 6.dp))
-            }
-            if (drive.loading) Text("Đang đồng bộ…", fontSize = 11.sp, color = SettingsMuted, modifier = Modifier.padding(bottom = 6.dp))
-            drive.message?.takeIf { it.isNotBlank() }?.let { Text(it, fontSize = 11.sp, color = SettingsAmber, modifier = Modifier.padding(bottom = 6.dp)) }
-            if (drive.connected) {
-                SettingsDivider()
-                Text("Tệp trên Drive · ${drive.files.size}", modifier = Modifier.padding(top = 10.dp, bottom = 4.dp), fontSize = 11.sp, color = SettingsMuted, fontWeight = FontWeight.SemiBold)
-                if (drive.files.isEmpty()) Text("Chưa có tệp", fontSize = 12.sp, color = SettingsMuted, modifier = Modifier.padding(vertical = 8.dp))
-                drive.files.forEach { file ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(file.name, fontSize = 12.sp, color = SettingsInk, maxLines = 1)
-                            Text(formatSettingsBytes(file.sizeBytes), fontSize = 10.sp, color = SettingsMuted)
-                        }
-                        TextButton(onClick = { onDownloadDriveFile(file.id, file.name) }, contentPadding = PaddingValues(horizontal = 5.dp)) { Text("Tải về", fontSize = 11.sp) }
-                        TextButton(onClick = { onDeleteDriveFile(file.id) }, contentPadding = PaddingValues(horizontal = 5.dp)) { Text("Xóa", fontSize = 11.sp, color = SettingsRed) }
-                    }
-                }
-            }
-        }
-
-        SettingsGroup("Thiết bị & Quyền") {
-            Row(Modifier.fillMaxWidth().height(50.dp).clickable(onClick = onRequestNotifications), verticalAlignment = Alignment.CenterVertically) {
-                Text("Thông báo ứng dụng", modifier = Modifier.weight(1f), fontSize = 14.sp, color = SettingsInk)
-                Text(if (notificationsGranted) "Đã bật" else "Chưa bật", fontSize = 12.sp, color = if (notificationsGranted) SettingsGreen else SettingsAmber, fontWeight = FontWeight.SemiBold)
-            }
-            if (storagePermissionRequired) {
-                SettingsDivider()
-                Row(Modifier.fillMaxWidth().height(48.dp).clickable(onClick = onRequestStorage), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Quyền lưu trữ", modifier = Modifier.weight(1f), fontSize = 14.sp, color = SettingsInk)
-                    Text(if (storageGranted) "Đã bật" else "Cấp quyền", fontSize = 12.sp, color = if (storageGranted) SettingsGreen else SettingsAmber)
-                }
-            }
-            SettingsDivider()
-            Row(Modifier.fillMaxWidth().height(50.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("ID Thiết bị", modifier = Modifier.weight(1f), fontSize = 14.sp, color = SettingsInk)
-                Text("MC-${shortId.removePrefix("MC-")}", fontSize = 12.sp, color = SettingsMuted)
-                IconButton(onClick = onCopyId, modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.Outlined.ContentCopy, contentDescription = "Sao chép ID", tint = SettingsMuted, modifier = Modifier.size(17.dp))
-                }
-            }
-        }
-
-        SettingsGroup("Hệ thống") {
-            Row(Modifier.fillMaxWidth().height(50.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Phiên bản ứng dụng", modifier = Modifier.weight(1f), fontSize = 14.sp, color = SettingsInk)
-                Text(appVersion, fontSize = 13.sp, color = SettingsMuted, fontWeight = FontWeight.SemiBold)
+        SettingsGroup("Cấu hình API và mô hình AI") {
+            Row(
+                Modifier.fillMaxWidth().height(54.dp).clickable(onClick = onOpenApi),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Gemini · OpenRouter · DeepSeek", modifier = Modifier.weight(1f), fontSize = 13.sp, color = SettingsInk, fontWeight = FontWeight.Medium)
+                Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = SettingsMuted)
             }
         }
 
@@ -350,45 +201,6 @@ fun SettingsScreen(
             Text("Đăng xuất tài khoản", fontSize = 14.sp, color = SettingsRed, fontWeight = FontWeight.SemiBold)
         }
         Spacer(Modifier.height(8.dp))
-    }
-
-    if (showSupportDialog) {
-        AlertDialog(
-            onDismissRequest = { if (!supportBusy) showSupportDialog = false },
-            title = { Text("Gửi yêu cầu hỗ trợ") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(value = supportCategory, onValueChange = { supportCategory = it },
-                        label = { Text("Danh mục") }, singleLine = true)
-                    OutlinedTextField(value = supportSubject, onValueChange = { supportSubject = it },
-                        label = { Text("Tiêu đề") }, singleLine = true)
-                    OutlinedTextField(value = supportMessage, onValueChange = { supportMessage = it },
-                        label = { Text("Mô tả vấn đề") }, minLines = 3)
-                    if (supportFeedback.isNotBlank()) Text(supportFeedback, fontSize = 12.sp)
-                }
-            },
-            confirmButton = {
-                TextButton(enabled = !supportBusy && supportMessage.isNotBlank(), onClick = {
-                    scope.launch {
-                        supportBusy = true
-                        supportFeedback = ""
-                        runCatching {
-                            supportRepo.createTicket(supportCategory.ifBlank { "support" },
-                                supportSubject.ifBlank { "Yêu cầu hỗ trợ" }, supportMessage)
-                        }.onSuccess {
-                            supportFeedback = "Đã gửi yêu cầu hỗ trợ thành công."
-                            supportMessage = ""
-                            supportSubject = ""
-                            showSupportDialog = false
-                        }.onFailure {
-                            supportFeedback = it.message ?: "Gửi yêu cầu thất bại."
-                        }
-                        supportBusy = false
-                    }
-                }) { Text(if (supportBusy) "Đang gửi…" else "Gửi") }
-            },
-            dismissButton = { TextButton(enabled = !supportBusy, onClick = { showSupportDialog = false }) { Text("Đóng") } }
-        )
     }
 
     if (showProfileEditor) {
@@ -411,6 +223,7 @@ fun SettingsScreen(
             dismissButton = { TextButton(onClick = { confirmLogout = false }) { Text("Hủy") } }
         )
     }
+
     if (douyinLibrary.accountId != null) {
         DouyinVideoPickerDialog(
             state = douyinLibrary,
@@ -423,7 +236,6 @@ fun SettingsScreen(
         )
     }
 }
-
 
 @Composable
 private fun DouyinVideoPickerDialog(
