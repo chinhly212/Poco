@@ -51,6 +51,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
@@ -86,6 +89,7 @@ fun SupabaseLoginScreen(
     val line = colors.outline.copy(alpha = 0.32f)
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
+    val passwordFocusRequester = remember { FocusRequester() }
 
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -241,7 +245,9 @@ fun SupabaseLoginScreen(
                 keyboardType = KeyboardType.Email,
                 imeAction = ImeAction.Next,
                 visualTransformation = VisualTransformation.None,
-                contentDescription = "Địa chỉ email"
+                contentDescription = "Địa chỉ email",
+                motionEnabled = motionEnabled,
+                onImeAction = { passwordFocusRequester.requestFocus() }
             )
             Spacer(Modifier.height(10.dp))
             AuthInputField(
@@ -261,6 +267,8 @@ fun SupabaseLoginScreen(
                 imeAction = ImeAction.Done,
                 visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
                 contentDescription = "Mật khẩu",
+                motionEnabled = motionEnabled,
+                focusRequester = passwordFocusRequester,
                 trailing = {
                     Box(
                         modifier = Modifier.size(38.dp).clip(RoundedCornerShape(9.dp))
@@ -374,6 +382,8 @@ private fun AuthInputField(
     imeAction: ImeAction,
     visualTransformation: VisualTransformation,
     contentDescription: String,
+    motionEnabled: Boolean,
+    focusRequester: FocusRequester? = null,
     trailing: (@Composable () -> Unit)? = null,
     onImeAction: (() -> Unit)? = null
 ) {
@@ -381,12 +391,12 @@ private fun AuthInputField(
     val up = focused || value.isNotEmpty()
     val labelScale by animateFloatAsState(
         targetValue = if (up) 0.76f else 1f,
-        animationSpec = tween(400),
+        animationSpec = tween(if (motionEnabled) 400 else 1),
         label = "floating-label-scale"
     )
     val labelOffset by animateFloatAsState(
         targetValue = if (up) -10f else 0f,
-        animationSpec = tween(400),
+        animationSpec = tween(if (motionEnabled) 400 else 1),
         label = "floating-label-offset"
     )
     val borderColor = when {
@@ -403,7 +413,10 @@ private fun AuthInputField(
         BasicTextField(
             value = value,
             onValueChange = onValueChange,
-            modifier = Modifier.fillMaxSize().padding(
+            modifier = Modifier.fillMaxSize()
+                .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+                .onFocusChanged { onFocusChanged(it.isFocused) }
+                .padding(
                 start = 15.dp,
                 end = if (trailing != null) 48.dp else 15.dp,
                 top = 20.dp,
