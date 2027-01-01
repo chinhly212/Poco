@@ -1,21 +1,7 @@
 package com.contentautomation.ui
 
-import android.app.Activity
-import android.os.Build
-import android.Manifest
-import android.content.pm.PackageManager
-import androidx.core.content.ContextCompat
-import android.net.Uri
-import android.provider.OpenableColumns
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.IntentSenderRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.LaunchedEffect
-import com.google.android.gms.auth.api.identity.AuthorizationRequest
-import com.google.android.gms.auth.api.identity.Identity
-import com.google.android.gms.common.api.Scope
-import com.google.api.services.drive.DriveScopes
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -73,7 +59,6 @@ import com.contentautomation.ui.screens.ChatScreen
 import com.contentautomation.ui.screens.VideoEditorScreen
 import com.contentautomation.ui.screens.VideoDownloadScreen
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.delay
 
 private object MuChiRoutes {
     const val HOME = "home"
@@ -136,74 +121,6 @@ fun AppNavHost(vm: MainViewModel) {
         }
     }
 
-    val driveAuthorizationLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartIntentSenderForResult()
-    ) { result ->
-        if (result.resultCode == Activity.RESULT_OK) {
-            try {
-                val authorization = Identity.getAuthorizationClient(context)
-                    .getAuthorizationResultFromIntent(result.data)
-                val token = authorization.accessToken
-                if (!token.isNullOrBlank()) vm.acceptDriveAccessToken(token)
-                else Toast.makeText(context, "Google không trả access token.", Toast.LENGTH_LONG).show()
-            } catch (e: Exception) {
-                Toast.makeText(context, e.message ?: "Không nhận được quyền Google Drive.", Toast.LENGTH_LONG).show()
-            }
-        }
-    }
-
-    val permissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        Toast.makeText(context, if (granted) "Đã cấp quyền." else "Bạn chưa cấp quyền. Có thể bật lại trong Cài đặt Android.", Toast.LENGTH_LONG).show()
-    }
-
-    val driveUploadLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri: Uri? ->
-        if (uri != null) {
-            val name = context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
-                val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                if (index >= 0 && cursor.moveToFirst()) cursor.getString(index) else null
-            } ?: "nichi-upload"
-            val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
-            vm.uploadDriveFile(uri, name, mime)
-        }
-    }
-
-    fun connectDrive() {
-        val request = AuthorizationRequest.builder()
-            .setRequestedScopes(
-                listOf(
-                    Scope(DriveScopes.DRIVE_FILE),
-                    Scope("openid"),
-                    Scope("email"),
-                    Scope("profile")
-                )
-            )
-            .build()
-        Identity.getAuthorizationClient(context)
-            .authorize(request)
-            .addOnSuccessListener { authorization ->
-                if (authorization.hasResolution()) {
-                    val pending = authorization.pendingIntent
-                    if (pending != null) {
-                        driveAuthorizationLauncher.launch(
-                            IntentSenderRequest.Builder(pending.intentSender).build()
-                        )
-                    } else {
-                        Toast.makeText(context, "Google không trả yêu cầu cấp quyền.", Toast.LENGTH_LONG).show()
-                    }
-                } else {
-                    val token = authorization.accessToken
-                    if (!token.isNullOrBlank()) vm.acceptDriveAccessToken(token)
-                    else Toast.makeText(context, "Google không trả access token.", Toast.LENGTH_LONG).show()
-                }
-            }
-            .addOnFailureListener { error ->
-                Toast.makeText(context, error.message ?: "Không thể kết nối Google Drive.", Toast.LENGTH_LONG).show()
-            }
-    }
     if (!authenticated) {
         SupabaseLoginScreen(
             auth = auth,
@@ -246,13 +163,8 @@ fun AppNavHost(vm: MainViewModel) {
     val accounts by
         vm.accounts.collectAsStateWithLifecycle()
 
-    val phoneStorage by
-        vm.phoneStorage.collectAsStateWithLifecycle()
-
-    val driveState by vm.driveState.collectAsStateWithLifecycle()
     val douyinLibrary by vm.douyinLibrary.collectAsStateWithLifecycle()
     val douyinDownloadProgress by vm.douyinDownloadProgress.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) { vm.refreshDrive() }
 
     val backStackEntry by
         navController.currentBackStackEntryAsState()
