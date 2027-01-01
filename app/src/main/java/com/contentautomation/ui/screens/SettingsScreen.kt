@@ -139,7 +139,7 @@ fun SettingsScreen(
                 Text("Biệt danh: ${profile?.nickname?.takeIf { it.isNotBlank() } ?: "Chưa đặt"}", fontSize = 11.sp, color = SettingsMuted, maxLines = 1)
                 Text("ID: ${profile?.accountId ?: deviceId}", fontSize = 11.sp, color = SettingsMuted, maxLines = 1)
             }
-            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Chỉnh sửa hồ sơ", fontSize = 10.sp, color = SettingsMuted, maxLines = 1)
                 LunoLanguagePicker(selected = language, onSelected = onLanguageChange)
             }
