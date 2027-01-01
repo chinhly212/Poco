@@ -50,6 +50,7 @@ import com.contentautomation.data.remote.MuChiAccountStatus
 import com.contentautomation.ui.components.BottomItem
 import com.contentautomation.ui.components.GlassBackground
 import com.contentautomation.ui.components.GlassBottomBar
+import com.contentautomation.ui.LunoLanguage
 import com.contentautomation.ui.models.ErrorKind
 import com.contentautomation.ui.screens.HomeScreen
 import com.contentautomation.ui.screens.AiScreen
@@ -77,6 +78,12 @@ fun AppNavHost(vm: MainViewModel) {
 
     val context = LocalContext.current
     val auth = remember(context) { SupabaseAuth(context.applicationContext) }
+    val languagePrefs = remember(context) {
+        context.getSharedPreferences("luno_language", Context.MODE_PRIVATE)
+    }
+    var appLanguage by remember {
+        mutableStateOf(LunoLanguage.fromCode(languagePrefs.getString("code", "vi")))
+    }
     val authScope = rememberCoroutineScope()
     var authenticated by remember { mutableStateOf(!auth.currentAccessToken().isNullOrBlank()) }
     val accountStatusPrefs = remember(context) {
@@ -370,7 +377,12 @@ fun AppNavHost(vm: MainViewModel) {
                         douyinDownloadProgress = douyinDownloadProgress,
                         onScanDouyinChannel = { vm.scanDouyinChannel(it) },
                         onDownloadSelectedDouyinVideos = { vm.downloadSelectedDouyinVideos(it) },
-                        onClearDouyinLibrary = { vm.clearDouyinLibrary() }
+                        onClearDouyinLibrary = { vm.clearDouyinLibrary() },
+                        language = appLanguage,
+                        onLanguageChange = { selected ->
+                            appLanguage = selected
+                            languagePrefs.edit().putString("code", selected.code).apply()
+                        }
                     )
                 }
 
