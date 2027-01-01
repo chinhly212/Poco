@@ -60,17 +60,3 @@ sealed interface PipelineState {
     ) : PipelineState
 }
 
-data class StorageInfo(
-    val usedGb: Float,
-    val totalGb: Float
-) {
-    val freeGb: Float
-        get() = (totalGb - usedGb).coerceAtLeast(0f)
-
-    val fraction: Float
-        get() = if (totalGb > 0f) {
-            (usedGb / totalGb).coerceIn(0f, 1f)
-        } else {
-            0f
-        }
-}
