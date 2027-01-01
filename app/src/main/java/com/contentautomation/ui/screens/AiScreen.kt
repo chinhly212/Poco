@@ -40,6 +40,23 @@ import kotlinx.coroutines.launch
 
 private data class AiChatLine(val text: String, val fromUser: Boolean)
 
+/** Removes Markdown decoration and legacy branding from AI text before it is shown or spoken. */
+private fun toPlainAiText(value: String): String {
+    var text = value.replace("\r\n", "\n").replace("\r", "\n")
+    text = text.replace(Regex("(?m)^\\s*[-*_]{3,}\\s*$"), "")
+    text = text.replace(Regex("\\[([^\\]]+)]\\([^)]*\\)")) { it.groupValues[1] }
+    text = text.replace(Regex("(?m)^\\s{0,3}#{1,6}\\s*"), "")
+    text = text.replace(Regex("(?m)^\\s*>\\s?"), "")
+    text = text.replace(Regex("(?m)^\\s*[-+*]\\s+"), "")
+    text = text.replace(Regex("(?m)^\\s*\\d+[.)]\\s+"), "")
+    text = text.replace(Regex("\\*{1,3}|_{1,3}|~~|\\x60{1,3}"), "")
+    text = text.replace(Regex("[\\u200B-\\u200D\\uFEFF]"), "")
+    text = text.replace(Regex("[ \\t]{2,}"), " ")
+    text = text.replace(Regex("\\n[ \\t]+"), "\n")
+    text = text.replace(Regex("\\n{3,}"), "\n\n")
+    return text.replace(Regex("(?i)mu\\s*chi"), "LUNO").trim()
+}
+
 private val AiBg = Color(0xFFF9FAFB)
 private val AiInk = Color(0xFF18181B)
 private val AiMuted = Color(0xFF71717A)
@@ -100,7 +117,14 @@ fun AiScreen(vm: MainViewModel) {
     LaunchedEffect(Unit) {
         val savedMessages = runCatching { chatDao.getAll() }.getOrElse { emptyList() }
         lines.clear()
-        lines.addAll(savedMessages.map { AiChatLine(it.message, it.fromUser) })
+        val normalizedMessages = savedMessages.map { message ->
+            if (message.fromUser) message else message.copy(message = toPlainAiText(message.message))
+        }
+        if (normalizedMessages.zip(savedMessages).any { (clean, original) -> clean.message != original.message }) {
+            chatDao.deleteAll()
+            normalizedMessages.forEach { chatDao.insert(it) }
+        }
+        lines.addAll(normalizedMessages.map { AiChatLine(it.message, it.fromUser) })
     }
 
     fun submitPrompt() {
@@ -117,7 +141,7 @@ fun AiScreen(vm: MainViewModel) {
                 val geminiKey = vm.getSavedApiKeys()["gemini"]
                     ?.takeIf { it.isNotBlank() }
                     ?: throw IllegalStateException("Chưa cấu hình Gemini API key. Hãy vào Cài đặt để nhập khóa API.")
-                val reply = server.sendGeminiChat(prompt, geminiKey, chatHistory)
+                val reply = toPlainAiText(server.sendGeminiChat(prompt, geminiKey, chatHistory))
                 appendLine(AiChatLine(reply, false))
                 if (speechEnabled) {
                     if (speechReady) {
@@ -162,7 +186,7 @@ fun AiScreen(vm: MainViewModel) {
         ) {
             Box(Modifier.fillMaxWidth().height(1.dp).align(Alignment.BottomCenter).background(AiLine))
             Text(
-                text = "MuChi AI",
+                text = "LUNO AI",
                 modifier = Modifier.align(Alignment.Center),
                 color = AiInk,
                 fontSize = 16.sp,
@@ -231,7 +255,7 @@ fun AiScreen(vm: MainViewModel) {
                     textAlign = TextAlign.Center
                 )
                 Spacer(Modifier.height(22.dp))
-                listOf("Tải video từ đường dẫn", "Kiểm tra trạng thái quét", "Giúp tôi sử dụng MuChi").forEach { suggestion ->
+                listOf("Tải video từ đường dẫn", "Kiểm tra trạng thái quét", "Giúp tôi sử dụng LUNO").forEach { suggestion ->
                     Box(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
                             .clip(RoundedCornerShape(8.dp))
@@ -241,7 +265,7 @@ fun AiScreen(vm: MainViewModel) {
                                 input = when (suggestion) {
                                     "Tải video từ đường dẫn" -> "Tôi muốn tải video từ đường dẫn: "
                                     "Kiểm tra trạng thái quét" -> "Kiểm tra trạng thái quét hiện tại"
-                                    else -> "Hướng dẫn tôi sử dụng MuChi"
+                                    else -> "Hướng dẫn tôi sử dụng LUNO"
                                 }
                             }
                             .padding(horizontal = 14.dp, vertical = 12.dp)
