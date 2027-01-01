@@ -157,7 +157,7 @@ class AiVideoServerClient(
                     append(if (turn.role == "user") "Người dùng" else "Trợ lý")
                     append(": ")
                     append(turn.content.take(2000))
-                    append("\\n")
+                    append(" | ")
                 }
             }
             append("Người dùng: ")
@@ -197,7 +197,7 @@ class AiVideoServerClient(
                             part.optString("text").takeIf { it.isNotBlank() }?.let(::add)
                         }
                     }
-                }.joinToString("\\n")
+                }.joinToString(" | ")
             }.orEmpty()
             (directText ?: stepText).orEmpty().trim().ifBlank {
                 throw IOException("Gemini đã nhận yêu cầu nhưng không trả về nội dung văn bản.")
@@ -453,7 +453,7 @@ class AiVideoServerClient(
                     val detail = buildList {
                         message?.let(::add)
                         addAll(providerErrors)
-                    }.joinToString("\\n").ifBlank { body.take(500) }
+                    }.joinToString(" | ").ifBlank { body.take(500) }
                     throw IOException("Máy chủ không tìm được video: $detail")
                 }
                 JSONObject(body)
