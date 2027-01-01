@@ -83,8 +83,8 @@ jobs:
           set -euo pipefail
           mkdir -p release
 
-          cp app/build/outputs/apk/release/app-arm64-v8a-release.apk release/Poco-arm64-v8a.apk
-          cp app/build/outputs/apk/release/app-armeabi-v7a-release.apk release/Poco-armeabi-v7a.apk
+          cp app/build/outputs/apk/release/app-arm64-v8a-release.apk release/LUNO-arm64-v8a.apk
+          cp app/build/outputs/apk/release/app-armeabi-v7a-release.apk release/LUNO-armeabi-v7a.apk
 
           PREVIOUS="$RUNNER_TEMP/previous-update.json"
           PREVIOUS_TAG=""
@@ -96,10 +96,10 @@ jobs:
             PATCHER="$RUNNER_TEMP/SmartAppUpdates/server/build/libs/server-2.0-all.jar"
             for ABI in arm64-v8a armeabi-v7a; do
               OLD="old-$ABI.apk"
-              NEW="release/Poco-$ABI.apk"
-              PATCH="release/Poco-$ABI.patch"
+              NEW="release/LUNO-$ABI.apk"
+              PATCH="release/LUNO-$ABI.patch"
               REBUILT="rebuilt-$ABI.apk"
-              OLD_URL="https://github.com/$REPOSITORY/releases/download/$PREVIOUS_TAG/Poco-$ABI.apk"
+              OLD_URL="https://github.com/$REPOSITORY/releases/download/$PREVIOUS_TAG/LUNO-$ABI.apk"
               EXPECTED_OLD_SHA="$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d.get("assets",{}).get(sys.argv[2],{}).get("apkSha256",""))' "$PREVIOUS" "$ABI")"
 
               if [ -z "$EXPECTED_OLD_SHA" ] || ! curl -fsSL "$OLD_URL" -o "$OLD"; then
@@ -143,7 +143,7 @@ jobs:
             printf '%s\\n' "Enable in-app updates" > "$RUNNER_TEMP/commit-subjects.txt"
           fi
 
-          # Nội dung giới thiệu hiển thị trong MuChi luôn được tạo bằng tiếng Việt.
+          # Nội dung giới thiệu hiển thị trong LUNO luôn được tạo bằng tiếng Việt.
           python3 - <<'PY'
           from pathlib import Path
           import os
@@ -197,16 +197,16 @@ jobs:
 
           assets = {}
           for abi in ("arm64-v8a", "armeabi-v7a"):
-              apk_name = f"Poco-{abi}.apk"
+              apk_name = f"LUNO-{abi}.apk"
               apk_path = Path("release") / apk_name
-              patch_path = Path("release") / f"Poco-{abi}.patch"
+              patch_path = Path("release") / f"LUNO-{abi}.patch"
               previous_asset = previous.get("assets", {}).get(abi, {})
               has_patch = patch_path.is_file() and bool(previous_asset.get("apkSha256"))
               assets[abi] = {
                   "apkUrl": f"https://github.com/{repository}/releases/download/{tag}/{apk_name}",
                   "apkSha256": sha256(apk_path),
                   "patchUrl": (
-                      f"https://github.com/{repository}/releases/download/{tag}/Poco-{abi}.patch"
+                      f"https://github.com/{repository}/releases/download/{tag}/LUNO-{abi}.patch"
                       if has_patch else None
                   ),
                   "patchSha256": sha256(patch_path) if has_patch else None,
@@ -231,7 +231,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.7.${{ github.run_number }}
-          name: Poco 1.7.${{ github.run_number }}
+          name: LUNO 1.7.${{ github.run_number }}
           body_path: ${{ runner.temp }}/release-notes.md
           files: release/*
           make_latest: true
