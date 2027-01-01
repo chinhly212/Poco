@@ -3,6 +3,7 @@ package com.contentautomation
 import android.app.Application
 import android.util.Log
 import androidx.work.Configuration
+import androidx.work.WorkManager
 import com.contentautomation.data.db.AppDatabase
 import com.contentautomation.data.prefs.AppPreferences
 import com.yausername.ffmpeg.FFmpeg
@@ -50,6 +51,8 @@ class ContentAutomationApp : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+        // The manifest removes WorkManager's automatic initializer; initialize before any getInstance() call.
+        WorkManager.initialize(this, workManagerConfiguration)
         initializeAppComponents()
         initMediaEngines()
     }
