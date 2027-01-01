@@ -12,12 +12,8 @@ import androidx.lifecycle.viewModelScope
 import com.contentautomation.ContentAutomationApp
 import com.contentautomation.data.db.entity.*
 import com.contentautomation.data.prefs.AppPreferences
-import com.contentautomation.data.remote.GoogleDriveClient
 import com.contentautomation.data.remote.UserSupportRepository
-import com.contentautomation.data.remote.DriveAccountInfo
-import com.contentautomation.data.remote.DriveFileItem
 import com.contentautomation.domain.source.SourceVideoItem
-import android.net.Uri
 import com.contentautomation.service.AutomationForegroundService
 import com.contentautomation.ui.models.*
 import com.contentautomation.work.DownloadWorker
@@ -153,113 +149,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             .removeObserver(douyinDownloadObserver)
         super.onCleared()
     }
-
-    private val driveClient = GoogleDriveClient(app)
-    private val _driveState = MutableStateFlow(
-        DriveUiState(
-            connected = driveClient.hasSavedToken(),
-            autoBackupEnabled = driveClient.isAutoBackupEnabled()
-        )
-    )
-    val driveState = _driveState.asStateFlow()
-
-    fun acceptDriveAccessToken(token: String) {
-        driveClient.saveAccessToken(token)
-        refreshDrive()
-    }
-
-    fun setDriveAutoBackupEnabled(enabled: Boolean) {
-        driveClient.setAutoBackupEnabled(enabled)
-        _driveState.update { it.copy(autoBackupEnabled = enabled) }
-    }
-
-    fun refreshDrive() {
-        viewModelScope.launch {
-            _driveState.update { it.copy(loading = true, message = null) }
-            try {
-                if (!driveClient.hasSavedToken()) {
-                    _driveState.value = DriveUiState(
-                        connected = false,
-                        message = "Chưa kết nối Google Drive.",
-                        autoBackupEnabled = driveClient.isAutoBackupEnabled()
-                    )
-                    return@launch
-                }
-                val account = driveClient.accountInfo()
-                val files = driveClient.listFiles()
-                _driveState.value = DriveUiState(
-                    connected = true,
-                    loading = false,
-                    account = account,
-                    files = files,
-                    autoBackupEnabled = driveClient.isAutoBackupEnabled()
-                )
-            } catch (e: Exception) {
-                _driveState.update {
-                    it.copy(
-                        connected = driveClient.hasSavedToken(),
-                        loading = false,
-                        message = e.message ?: "Không thể tải dữ liệu Google Drive."
-                    )
-                }
-            }
-        }
-    }
-
-    fun uploadDriveFile(uri: Uri, name: String, mimeType: String) {
-        viewModelScope.launch {
-            _driveState.update { it.copy(loading = true, message = null) }
-            try {
-                driveClient.upload(uri, name, mimeType)
-                refreshDrive()
-            } catch (e: Exception) {
-                _driveState.update {
-                    it.copy(loading = false, message = e.message ?: "Tải tệp lên thất bại.")
-                }
-            }
-        }
-    }
-
-    fun deleteDriveFile(fileId: String) {
-        viewModelScope.launch {
-            _driveState.update { it.copy(loading = true, message = null) }
-            try {
-                driveClient.delete(fileId)
-                refreshDrive()
-            } catch (e: Exception) {
-                _driveState.update {
-                    it.copy(loading = false, message = e.message ?: "Xóa tệp thất bại.")
-                }
-            }
-        }
-    }
-
-    fun downloadDriveFile(fileId: String, name: String) {
-        viewModelScope.launch {
-            _driveState.update { it.copy(loading = true, message = null) }
-            try {
-                val file = driveClient.download(fileId, name)
-                _driveState.update {
-                    it.copy(loading = false, message = "Đã tải về: ${file.absolutePath}")
-                }
-            } catch (e: Exception) {
-                _driveState.update {
-                    it.copy(loading = false, message = e.message ?: "Tải tệp xuống thất bại.")
-                }
-            }
-        }
-    }
-
-    fun disconnectDrive() {
-        driveClient.setAutoBackupEnabled(false)
-        driveClient.clearAccessToken()
-        _driveState.value = DriveUiState(
-            connected = false,
-            message = "Đã ngắt kết nối Google Drive. Sao lưu tự động đã tắt.",
-            autoBackupEnabled = false
-        )
-    }
-
 
     // SYSTEM STATUS
 
