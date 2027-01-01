@@ -55,6 +55,11 @@ class ContentAutomationApp : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+
+        // WorkManager's AndroidX Startup initializer is removed in AndroidManifest.
+        // Initialize it explicitly before any recovery task calls WorkManager.getInstance().
+        WorkManager.initialize(this, workManagerConfiguration)
+
         initializeAppComponents()
         reconcileInterruptedDouyinDownloads()
         reconcileInterruptedPipelineJobs()
