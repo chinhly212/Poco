@@ -1,10 +1,11 @@
-name: Build MuChi Debug APK
+name: Build MuChi Direct APK
 
 on:
   push:
     branches: [ main, master ]
-  pull_request:
-    branches: [ main, master ]
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -20,7 +21,7 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Cài đặt Gradle Cache (Tăng tốc build)
+      - name: Cài đặt Gradle Cache
         uses: gradle/actions/setup-gradle@v4
 
       - name: Cấp quyền cho Gradlew
@@ -29,9 +30,13 @@ jobs:
       - name: Kiểm tra lỗi và đóng gói APK
         run: ./gradlew assembleDebug --stacktrace
 
-      - name: Xuất file APK xem trước
-        uses: actions/upload-artifact@v4
+      - name: Đổi tên file APK cho dễ nhận biết
+        run: mv app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/MuChi-latest.apk
+
+      - name: Xuất thẳng file APK ra Releases (Không nén ZIP)
+        uses: softprops/action-gh-release@v2
         with:
-          name: MuChi-Debug-APK
-          path: app/build/outputs/apk/debug/*.apk
-          retention-days: 5
+          tag_name: latest-build
+          name: "Bản build mới nhất (MuChi APK)"
+          files: app/build/outputs/apk/debug/MuChi-latest.apk
+          overwrite: true
