@@ -19,7 +19,6 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.WorkOutline
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -59,8 +58,7 @@ fun HomeScreen(
  val features=listOf(
   HomeFeature("Công việc","Theo dõi và quản lý tác vụ tự động",Icons.Outlined.WorkOutline,Color(0xFFE7F0F8),Color(0xFF3986C8),0),
   HomeFeature("Chat","Trò chuyện và trao đổi trực tiếp",Icons.Outlined.ChatBubbleOutline,Color(0xFFE7F0F8),Color(0xFF3986C8),1),
-  HomeFeature("Cộng đồng","Cộng đồng TikTok cập nhật và báo lỗi",Icons.Outlined.MusicNote,Color(0xFFE7F0F8),Color(0xFF3986C8),2),
-  HomeFeature("Tải video","Tải video từ Douyin, Kuaishou, TikTok...",Icons.Outlined.Download,Color(0xFFE7F0F8),Color(0xFF3986C8),3)
+  HomeFeature("Cộng đồng","Cộng đồng TikTok cập nhật và báo lỗi",Icons.Outlined.MusicNote,Color(0xFFE7F0F8),Color(0xFF3986C8),2)
  )
  ScreenColumn {
   Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(16.dp)) {
@@ -71,15 +69,6 @@ fun HomeScreen(
      Text("MUCHI STUDIO",style=MaterialTheme.typography.labelMedium,color=Color(0xFF3986C8),fontWeight=FontWeight.Bold,letterSpacing=1.2.sp)
      Text("Không gian sáng tạo của bạn",style=MaterialTheme.typography.titleMedium,color=Color(0xFF20252B),fontWeight=FontWeight.SemiBold)
     }
-   }
-   Button(
-    onClick=onOpenDownload,
-    modifier=Modifier.fillMaxWidth(),
-    shape=RoundedCornerShape(14.dp)
-   ) {
-    Icon(Icons.Outlined.Download,contentDescription=null)
-    Spacer(Modifier.width(8.dp))
-    Text("Mở trình tải video",fontWeight=FontWeight.SemiBold)
    }
    BoxWithConstraints(Modifier.fillMaxWidth()) {
     val gap=10.dp
@@ -97,6 +86,35 @@ fun HomeScreen(
         FeatureTile(feature,reduceMotion,Modifier.width(tileWidth),action)
        }
       }
+     }
+    }
+   }
+   Card(
+    modifier=Modifier.fillMaxWidth().clickable(
+     interactionSource=remember{MutableInteractionSource()},
+     indication=null,
+     role=Role.Button,
+     onClick=onOpenDownload
+    ),
+    shape=RoundedCornerShape(20.dp),
+    colors=CardDefaults.cardColors(containerColor=Color.White),
+    elevation=CardDefaults.cardElevation(defaultElevation=1.dp)
+   ) {
+    Row(
+     Modifier.fillMaxWidth().padding(16.dp),
+     horizontalArrangement=Arrangement.spacedBy(14.dp),
+     verticalAlignment=Alignment.CenterVertically
+    ) {
+     Box(
+      Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFFE7F0F8)),
+      contentAlignment=Alignment.Center
+     ) {
+      Icon(Icons.Outlined.Download,contentDescription=null,tint=Color(0xFF3986C8),modifier=Modifier.size(27.dp))
+     }
+     Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+      Text("Tải video",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold,color=Color(0xFF20252B))
+      Text("Dán link TikTok, Douyin, Kuaishou… để nhận dạng và tải video",style=MaterialTheme.typography.bodySmall,color=Color(0xFF626B75))
+      Text("MỞ TRÌNH TẢI  →",style=MaterialTheme.typography.labelMedium,color=Color(0xFF3986C8),fontWeight=FontWeight.Bold)
      }
     }
    }
