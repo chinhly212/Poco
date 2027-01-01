@@ -18,6 +18,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,6 +32,7 @@ import com.contentautomation.video.AiVideoResolvedResult
 import com.contentautomation.video.AiVideoServerClient
 import com.contentautomation.video.MediaStoreSaver
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 
 @Composable
 fun VideoDownloadScreen() {
@@ -45,6 +47,38 @@ fun VideoDownloadScreen() {
     var isAnalyzing by remember { mutableStateOf(false) }
     var isDownloading by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
+
+    // Pick up a valid video URL copied before opening this screen.
+    LaunchedEffect(Unit) {
+        val copied = clipboard.getText()?.text.orEmpty()
+        val cleaned = cleanVideoSourceLink(copied)
+        if (cleaned.startsWith("http://") || cleaned.startsWith("https://")) {
+            link = cleaned
+        }
+    }
+
+    // Automatically clean and resolve a link after the user pastes or finishes typing.
+    LaunchedEffect(link) {
+        val cleaned = cleanVideoSourceLink(link)
+        if (cleaned != link) {
+            link = cleaned
+            return@LaunchedEffect
+        }
+        if (!cleaned.startsWith("https://") && !cleaned.startsWith("http://")) return@LaunchedEffect
+        delay(700)
+        if (link != cleaned || isAnalyzing || isDownloading) return@LaunchedEffect
+        resolved = null
+        message = null
+        isAnalyzing = true
+        try {
+            resolved = client.resolveVideo(cleaned)
+            message = "Đã tự động nhận dạng liên kết."
+        } catch (error: Exception) {
+            message = error.message ?: "Không thể nhận dạng liên kết."
+        } finally {
+            isAnalyzing = false
+        }
+    }
 
     fun analyze() {
         val cleaned = cleanVideoSourceLink(link)
@@ -75,9 +109,9 @@ fun VideoDownloadScreen() {
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text("TẢI VIDEO TỪ LIÊN KẾT", style = MaterialTheme.typography.titleLarge)
+        Text("Trình tải video", style = MaterialTheme.typography.headlineSmall)
         Text(
-            "Dán liên kết Douyin, TikTok, Kuaishou, Bilibili, YouTube hoặc nền tảng được máy chủ hỗ trợ.",
+            "Dán hoặc nhập liên kết Douyin, TikTok, Kuaishou, Bilibili, YouTube và nền tảng máy chủ hỗ trợ. Link thừa sẽ được tự động loại bỏ và phân tích.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -90,7 +124,7 @@ fun VideoDownloadScreen() {
                 message = null
             },
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("Liên kết video") },
+            label = { Text("Dán liên kết video tại đây") },
             placeholder = { Text("https://...") },
             minLines = 2,
             maxLines = 4,
