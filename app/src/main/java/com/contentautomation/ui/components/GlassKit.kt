@@ -52,24 +52,9 @@ fun GlassBackground(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color.White)
-    ) {
-        content()
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(92.dp)
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            Color.White.copy(alpha = 0.62f),
-                            Color.White.copy(alpha = 0.22f),
-                            Color.Transparent
-                        )
-                    )
-                )
-        )
-    }
+            .background(Color.White),
+        content = content
+    )
 }
 
 @Composable
