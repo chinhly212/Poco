@@ -167,6 +167,7 @@ class DouyinBulkDownloadWorker(
             downloaded.delete()
             app.database.sourceVideoDao().updateStatus(video.id, VideoStatus.SAVED_TO_PHONE.name)
 
+            var backupEnqueueFailed = false
             runCatching {
                 DriveBackupWorker.enqueue(
                     applicationContext,
@@ -175,6 +176,7 @@ class DouyinBulkDownloadWorker(
                     "douyin_${video.id}_original"
                 )
             }.onFailure { backupError ->
+                backupEnqueueFailed = true
                 setProgress(workDataOf(
                     "message" to "Đã lưu video vào Movies · sao lưu Drive chưa được xếp hàng: ${backupError.message ?: "lỗi không xác định"}",
                     "video_id" to video.id,
@@ -187,7 +189,12 @@ class DouyinBulkDownloadWorker(
             }
             setForeground(createForegroundInfo(videoId, "Đã lưu video vào Movies"))
             setProgress(workDataOf(
-                "message" to "Đã lưu video vào Movies · ${formatBytes(downloadedBytes)}",
+                "message" to if (backupEnqueueFailed) {
+                    "Đã lưu video vào Movies · chưa xếp hàng sao lưu Drive"
+                } else {
+                    "Đã lưu video vào Movies · ${formatBytes(downloadedBytes)}"
+                },
+                "backup_enqueue_failed" to backupEnqueueFailed,
                 "video_id" to video.id,
                 "external_video_id" to video.externalVideoId,
                 "bytes_downloaded" to downloadedBytes,
@@ -202,7 +209,12 @@ class DouyinBulkDownloadWorker(
                 "bytes_downloaded" to downloadedBytes,
                 "total_bytes" to downloadedBytes,
                 "progress_percent" to 100,
-                "message" to "Đã lưu video vào Movies · ${formatBytes(downloadedBytes)}"
+                "backup_enqueue_failed" to backupEnqueueFailed,
+                "message" to if (backupEnqueueFailed) {
+                    "Đã lưu video vào Movies · chưa xếp hàng sao lưu Drive"
+                } else {
+                    "Đã lưu video vào Movies · ${formatBytes(downloadedBytes)}"
+                }
             ))
         } catch (cancelled: CancellationException) {
             throw cancelled
