@@ -249,7 +249,7 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
             } else {
                 // Capture the delegated state value once; Compose state properties
                 // cannot be smart-cast reliably inside AndroidView callbacks.
-                val activeVideoUri = videoUri ?: return@Column
+                val activeVideoUri = requireNotNull(videoUri)
                 AndroidView(
                     factory = { ctx -> VideoView(ctx).also { view ->
                         player = view
