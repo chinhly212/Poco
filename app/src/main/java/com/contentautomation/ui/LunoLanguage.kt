@@ -10,6 +10,6 @@ enum class LunoLanguage(
 
     companion object {
         fun fromCode(code: String?): LunoLanguage =
-            entries.firstOrNull { it.code == code } ?: VIETNAMESE
+            values().firstOrNull { it.code == code } ?: VIETNAMESE
     }
 }
