@@ -345,7 +345,7 @@ fun translateLunoText(source: String, language: LunoLanguage): String {
             LunoLanguage.VIETNAMESE -> source
         }
     }
-    val completedScan = Regex("""Hoàn tất: (\\d+) kênh · (\\d+) video mới · (\\d+) công việc\\.""").matchEntire(source)
+    val completedScan = Regex("""Hoàn tất: (\d+) kênh · (\d+) video mới · (\d+) công việc\.""").matchEntire(source)
     if (completedScan != null) {
         val channels = completedScan.groupValues[1]
         val videos = completedScan.groupValues[2]
@@ -356,7 +356,7 @@ fun translateLunoText(source: String, language: LunoLanguage): String {
             LunoLanguage.VIETNAMESE -> source
         }
     }
-    val pageScan = Regex("""Đã lấy được (\\d+) video · đang (quét trang tiếp theo|hoàn tất danh sách)…""").matchEntire(source)
+    val pageScan = Regex("""Đã lấy được (\d+) video · đang (quét trang tiếp theo|hoàn tất danh sách)…""").matchEntire(source)
     if (pageScan != null) {
         val count = pageScan.groupValues[1]
         val nextPage = pageScan.groupValues[2] == "quét trang tiếp theo"
@@ -366,7 +366,7 @@ fun translateLunoText(source: String, language: LunoLanguage): String {
             LunoLanguage.VIETNAMESE -> source
         }
     }
-    val libraryDone = Regex("""Hoàn tất: (\\d+) video · lưu mới (\\d+) video\\. Hãy chọn video muốn tải\\.""").matchEntire(source)
+    val libraryDone = Regex("""Hoàn tất: (\d+) video · lưu mới (\d+) video\. Hãy chọn video muốn tải\.""").matchEntire(source)
     if (libraryDone != null) {
         val total = libraryDone.groupValues[1]
         val saved = libraryDone.groupValues[2]
@@ -376,7 +376,7 @@ fun translateLunoText(source: String, language: LunoLanguage): String {
             LunoLanguage.VIETNAMESE -> source
         }
     }
-    val queuedVideos = Regex("""Đã xác nhận (\\d+) video để tải trực tiếp về điện thoại(?: · (\\d+) video đang tải hoặc đã lưu nên được bỏ qua)?\\.""").matchEntire(source)
+    val queuedVideos = Regex("""Đã xác nhận (\d+) video để tải trực tiếp về điện thoại(?: · (\d+) video đang tải hoặc đã lưu nên được bỏ qua)?\.""").matchEntire(source)
     if (queuedVideos != null) {
         val queued = queuedVideos.groupValues[1]
         val skipped = queuedVideos.groupValues[2]
