@@ -157,12 +157,6 @@ class DouyinBulkDownloadWorker(
             if (savedUri.toString().isBlank()) throw IllegalStateException("Android chưa xác nhận vị trí video đã lưu.")
             downloaded.delete()
 
-            DriveBackupWorker.enqueue(
-                applicationContext,
-                savedUri,
-                displayName,
-                "douyin_${video.id}_original"
-            )
             app.database.sourceVideoDao().updateStatus(video.id, VideoStatus.SAVED_TO_PHONE.name)
             setForeground(createForegroundInfo(videoId, "Đã lưu video vào Movies"))
             setProgress(workDataOf(
