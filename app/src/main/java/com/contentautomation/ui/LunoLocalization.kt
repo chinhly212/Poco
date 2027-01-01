@@ -352,6 +352,27 @@ private val translations = mapOf(
     "Đã lưu video vào Movies" to listOf("Đã lưu video vào Movies", "Video saved to Movies", "视频已保存到 Movies"),
     "Chưa có kênh Kuaishou nào được bật để quét tự động." to listOf("Chưa có kênh Kuaishou nào được bật để quét tự động.", "No Kuaishou channels are enabled for automatic scanning.", "没有启用可自动扫描的快手频道。"),
     "LUNO · Tải Douyin" to listOf("LUNO · Tải Douyin", "LUNO · Douyin download", "LUNO · 抖音下载"),
+
+    "Video không còn trong danh sách tải." to listOf("Video không còn trong danh sách tải.", "This video is no longer in the download list.", "此视频已不在下载列表中。"),
+    "Bộ máy tải và xử lý video chưa sẵn sàng." to listOf("Bộ máy tải và xử lý video chưa sẵn sàng.", "The video download and processing engine is not ready.", "视频下载与处理引擎尚未就绪。"),
+    "Không thể tối ưu video nguồn." to listOf("Không thể tối ưu video nguồn.", "Unable to optimize the source video.", "无法优化源视频。"),
+    "Lỗi không xác định." to listOf("Lỗi không xác định.", "Unknown error.", "未知错误。"),
+    "Tải video thất bại: không tìm thấy tệp video hợp lệ." to listOf("Tải video thất bại: không tìm thấy tệp video hợp lệ.", "Video download failed: no valid video file was found.", "视频下载失败：未找到有效的视频文件。"),
+    "Video tải về rỗng." to listOf("Video tải về rỗng.", "The downloaded video is empty.", "下载的视频文件为空。"),
+    "Không tìm thấy video gốc đã tải." to listOf("Không tìm thấy video gốc đã tải.", "Downloaded source video not found.", "未找到已下载的源视频。"),
+    "Không tìm thấy video đã tối ưu để nhận diện lời nói." to listOf("Không tìm thấy video đã tối ưu để nhận diện lời nói.", "Optimized video not found for speech recognition.", "未找到用于语音识别的优化视频。"),
+    "Chưa có Gemini API để nhận diện lời nói và tài khoản nguồn cũng không có tiêu đề/mô tả. Hãy kết nối Gemini trong Cài đặt → API." to listOf("Chưa có Gemini API để nhận diện lời nói và tài khoản nguồn cũng không có tiêu đề/mô tả. Hãy kết nối Gemini trong Cài đặt → API.", "Gemini API is unavailable for speech recognition, and the source account has no title or description. Connect Gemini in Settings → API.", "无法使用 Gemini API 识别语音，来源账号也没有标题或描述。请在设置 → API 中连接 Gemini。"),
+    "Không có lời thoại hoặc nội dung nguồn để dịch sang tiếng Việt." to listOf("Không có lời thoại hoặc nội dung nguồn để dịch sang tiếng Việt.", "There is no speech or source text to translate into Vietnamese.", "没有可翻译成越南语的语音或源文本。"),
+    "Không tìm thấy bản dịch tiếng Việt để tạo giọng đọc." to listOf("Không tìm thấy bản dịch tiếng Việt để tạo giọng đọc.", "Vietnamese translation not found for voice-over generation.", "未找到用于生成配音的越南语译文。"),
+    "Không tìm thấy video đã ghép tiếng Việt để xuất." to listOf("Không tìm thấy video đã ghép tiếng Việt để xuất.", "Vietnamese-dubbed video not found for export.", "未找到可导出的越南语配音视频。"),
+    "Kiểm tra sau xuất thất bại: tệp đầu ra không tồn tại hoặc rỗng." to listOf("Kiểm tra sau xuất thất bại: tệp đầu ra không tồn tại hoặc rỗng.", "Post-export verification failed: the output file is missing or empty.", "导出后验证失败：输出文件不存在或为空。"),
+    "Đã tải video không logo và lưu vào điện thoại." to listOf("Đã tải video không logo và lưu vào điện thoại.", "Downloaded the watermark-free video and saved it to the phone.", "已下载无水印视频并保存到手机。"),
+    "Đã tối ưu video không logo và lưu vào điện thoại." to listOf("Đã tối ưu video không logo và lưu vào điện thoại.", "Optimized the watermark-free video and saved it to the phone.", "已优化无水印视频并保存到手机。"),
+    "Chưa cấu hình Gemini: dùng tiêu đề/mô tả nguồn thay cho lời thoại." to listOf("Chưa cấu hình Gemini: dùng tiêu đề/mô tả nguồn thay cho lời thoại.", "Gemini is not configured: using the source title and description instead of speech.", "尚未配置 Gemini：使用来源标题和描述代替语音内容。"),
+    "Đã nhận diện lời nói bằng Gemini." to listOf("Đã nhận diện lời nói bằng Gemini.", "Speech recognized with Gemini.", "已使用 Gemini 完成语音识别。"),
+    "Đã dịch nội dung. Chờ tạo giọng đọc tiếng Việt." to listOf("Đã dịch nội dung. Chờ tạo giọng đọc tiếng Việt.", "Content translated. Waiting to generate Vietnamese voice-over.", "内容已翻译。等待生成越南语配音。"),
+    "Đã tạo giọng đọc tiếng Việt." to listOf("Đã tạo giọng đọc tiếng Việt.", "Vietnamese voice-over generated.", "越南语配音已生成。"),
+    "Đã ghép giọng đọc tiếng Việt vào video." to listOf("Đã ghép giọng đọc tiếng Việt vào video.", "Vietnamese voice-over merged into the video.", "越南语配音已合并到视频。"),
     "Chọn lại" to listOf("Chọn lại", "Choose again", "重新选择")
 
 )
@@ -644,6 +665,8 @@ fun translateLunoText(source: String, language: LunoLanguage): String {
         Triple("Bản dịch: ", "Translation: ", "译文："),
         Triple("Định dạng khả dụng: ", "Available formats: ", "可用格式："),
         Triple("Gemini chưa thể phản hồi. Chi tiết: ", "Gemini could not respond. Details: ", "Gemini 暂时无法回复。详情："),
+        Triple("Đang thực hiện: ", "In progress: ", "正在执行："),
+        Triple("Đã xuất video vào thư viện: ", "Video exported to library: ", "视频已导出到媒体库："),
         Triple("Đã lưu video: ", "Video saved: ", "视频已保存：")
     )
     prefixes.forEach { (vi, en, zh) ->
