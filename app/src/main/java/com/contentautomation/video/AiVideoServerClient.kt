@@ -27,6 +27,12 @@ data class AiVideoDownloadResult(
     val bytesWritten: Long
 )
 
+data class AiVideoResolvedResult(
+    val videoUrl: String,
+    val provider: String,
+    val title: String?
+)
+
 data class AiServerHealth(
     val version: String,
     val aiReady: Boolean,
@@ -216,6 +222,43 @@ class AiVideoServerClient(
                         }
                     }
                 }.orEmpty()
+            )
+        }
+    }
+
+    suspend fun resolveVideo(sourceUrl: String): AiVideoResolvedResult = withContext(Dispatchers.IO) {
+        val normalizedUrl = sourceUrl.trim()
+        require(normalizedUrl.startsWith("https://") || normalizedUrl.startsWith("http://")) {
+            "Liên kết video không hợp lệ."
+        }
+        val request = Request.Builder()
+            .url("${baseUrl.trimEnd('/')}/download")
+            .post(JSONObject().put("url", normalizedUrl).toString()
+                .toRequestBody("application/json; charset=utf-8".toMediaType()))
+            .header("Accept", "application/json")
+            .build()
+        executeCancellable(request) { response ->
+            val body = response.body?.string().orEmpty()
+            val payload = runCatching { JSONObject(body) }.getOrNull()
+            if (!response.isSuccessful) {
+                val message = payload?.optString("message")?.takeIf { it.isNotBlank() }
+                    ?: payload?.optString("detail")?.takeIf { it.isNotBlank() }
+                    ?: "HTTP ${response.code}"
+                throw IOException("Phân tích liên kết thất bại: ${message.take(300)}")
+            }
+            val json = payload ?: throw IOException("Máy chủ trả dữ liệu không hợp lệ.")
+            if (json.optString("status") != "success") {
+                throw IOException(json.optString("message").takeIf { it.isNotBlank() }
+                    ?: "Máy chủ không tìm thấy video.")
+            }
+            val videoUrl = json.optString("video_url")
+            if (!videoUrl.startsWith("https://") && !videoUrl.startsWith("http://")) {
+                throw IOException("Máy chủ không trả về đường dẫn video hợp lệ.")
+            }
+            AiVideoResolvedResult(
+                videoUrl = videoUrl,
+                provider = json.optString("provider", "MuChi"),
+                title = json.optString("title").takeIf { it.isNotBlank() }
             )
         }
     }
