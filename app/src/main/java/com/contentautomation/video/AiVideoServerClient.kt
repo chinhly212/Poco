@@ -91,7 +91,7 @@ class AiVideoServerClient(
 
     suspend fun getHealth(): AiServerHealth = withContext(Dispatchers.IO) {
         val request = Request.Builder().url("${baseUrl.trimEnd('/')}/health").get().build()
-        client.newCall(request).execute().use { response ->
+        executeCancellable(request) { response ->
             val body = response.body?.string().orEmpty()
             if (!response.isSuccessful) throw IOException("Health HTTP ${response.code}: ${body.take(200)}")
             val json = JSONObject(body)
@@ -131,7 +131,7 @@ class AiVideoServerClient(
                 .toRequestBody("application/json; charset=utf-8".toMediaType()))
             .header("X-Provider-Api-Key", apiKey)
             .build()
-        client.newCall(request).execute().use { response ->
+        executeCancellable(request) { response ->
             val body = response.body?.string().orEmpty()
             val json = runCatching { JSONObject(body) }.getOrNull()
             if (!response.isSuccessful || json?.optBoolean("valid") != true) {
