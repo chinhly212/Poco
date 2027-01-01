@@ -30,17 +30,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 object GlassColors {
-    val Ink = Color(0xFF18181B)
-    val InkSoft = Color(0xFF71717A)
-    val InkFaint = Color(0xFFA1A1AA)
-    val Blue = Color(0xFF2563EB)
+    val Ink = Color(0xFF20252B)
+    val InkSoft = Color(0xFF626B75)
+    val InkFaint = Color(0xFF858D96)
+    val Blue = Color(0xFF3986C8)
     val Green = Color(0xFF16A34A)
     val Red = Color(0xFFDC2626)
     val Amber = Color(0xFFD97706)
-    val Divider = Color(0xFFE4E4E7)
-    val BgTop = Color(0xFFF4F4F5)
-    val BgMid = Color(0xFFF4F4F5)
-    val BgBottom = Color(0xFFF4F4F5)
+    val Divider = Color(0xFFE0E3E6)
+    val BgTop = Color(0xFFF3F4F5)
+    val BgMid = Color(0xFFF3F4F5)
+    val BgBottom = Color(0xFFF3F4F5)
 }
 
 /** Nền xám phẳng theo giao diện Minimalist SaaS. */
@@ -52,7 +52,7 @@ fun GlassBackground(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFFF4F4F5)),
+            .background(Color(0xFFF3F4F5)),
         content = content
     )
 }
@@ -90,7 +90,7 @@ fun GlassCard(
             .clip(shape)
             .background(
                 Brush.linearGradient(
-                    listOf(Color.White.copy(alpha = 0.78f), Color.White.copy(alpha = 0.34f))
+                    listOf(Color(0xFFFFFFFF), Color(0xFFF6F7F8))
                 )
             )
             .border(
@@ -190,10 +190,10 @@ fun GlassBottomBar(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(Color.White)
+            .background(Color(0xFFFFFFFF))
             .drawBehind {
                 drawLine(
-                    color = Color(0xFFE4E4E7),
+                    color = Color(0xFFE2E5E8),
                     start = Offset(0f, 0f),
                     end = Offset(size.width, 0f),
                     strokeWidth = 1.dp.toPx()
@@ -202,37 +202,23 @@ fun GlassBottomBar(
             .navigationBarsPadding()
     ) {
         Row(
-            Modifier
-                .fillMaxWidth()
-                .height(62.dp)
-                .padding(horizontal = 5.dp)
+            Modifier.fillMaxWidth().height(66.dp).padding(horizontal = 8.dp, vertical = 4.dp)
         ) {
             items.forEachIndexed { i, item ->
                 val selected = i == selectedIndex
-                val tint = if (selected) Color(0xFF18181B) else Color(0xFF71717A)
+                val tint = if (selected) Color(0xFF3986C8) else Color(0xFF626B75)
                 Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(6.dp))
+                    modifier = Modifier.weight(1f).fillMaxHeight()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(if (selected) Color(0xFFE7F0F8) else Color.Transparent)
                         .clickable { onSelect(i) }
-                        .padding(top = 9.dp, bottom = 6.dp),
+                        .padding(vertical = 5.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    Icon(
-                        item.icon,
-                        contentDescription = item.label,
-                        tint = tint,
-                        modifier = Modifier.size(21.dp)
-                    )
+                    Icon(item.icon, contentDescription = item.label, tint = tint, modifier = Modifier.size(23.dp))
                     Spacer(Modifier.height(3.dp))
-                    GText(
-                        item.label,
-                        10.sp,
-                        weight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                        color = tint
-                    )
+                    GText(item.label, 11.sp, weight = if (selected) FontWeight.Bold else FontWeight.Medium, color = tint)
                 }
             }
         }
