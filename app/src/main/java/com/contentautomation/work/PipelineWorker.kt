@@ -8,7 +8,6 @@ import com.contentautomation.data.db.entity.*
 import com.contentautomation.video.MediaStoreSaver
 import com.contentautomation.video.PipelineMediaProcessor
 import com.contentautomation.video.VideoCompressor
-import com.contentautomation.work.DriveBackupWorker
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import kotlinx.coroutines.CancellationException
@@ -121,7 +120,7 @@ class PipelineWorker(
                     }
 
                     db.sourceVideoDao().updateStatus(video.id, VideoStatus.PROCESSING_VIDEO.name)
-                    next(PipelineStage.ANALYZE, "Đã tải video không logo, lưu vào điện thoại và đưa vào hàng đợi sao lưu Drive.")
+                    next(PipelineStage.ANALYZE, "Đã tải video không logo và lưu vào điện thoại.")
                 }
 
                 PipelineStage.ANALYZE -> {
@@ -137,13 +136,7 @@ class PipelineWorker(
                     val sourceDisplayName = "MuChi_Goc_${video.id.take(8)}.mp4"
                     val sourceUri = MediaStoreSaver(applicationContext)
                         .saveVideoToGallery(optimized, sourceDisplayName)
-                    DriveBackupWorker.enqueue(
-                        applicationContext,
-                        sourceUri,
-                        sourceDisplayName,
-                        "video_${video.id}_source"
-                    )
-                    next(PipelineStage.SPEECH_TO_TEXT, "Đã tối ưu video không logo, lưu vào điện thoại và đưa vào hàng đợi sao lưu Drive.")
+                    next(PipelineStage.SPEECH_TO_TEXT, "Đã tối ưu video không logo và lưu vào điện thoại.")
                 }
 
                 PipelineStage.SPEECH_TO_TEXT -> {
@@ -243,12 +236,6 @@ class PipelineWorker(
                     val processedDisplayName = "MuChi_VI_${video.id.take(8)}.mp4"
                     val savedUri = MediaStoreSaver(applicationContext)
                         .saveVideoToGallery(dubbed, processedDisplayName)
-                    DriveBackupWorker.enqueue(
-                        applicationContext,
-                        savedUri,
-                        processedDisplayName,
-                        "video_${video.id}_processed"
-                    )
 
                     val processedDao = db.processedVideoDao()
                     val existing = processedDao.findBySourceId(video.id)
