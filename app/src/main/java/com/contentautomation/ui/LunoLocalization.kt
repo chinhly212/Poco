@@ -337,6 +337,20 @@ private val translations = mapOf(
     "Thử tải lại thất bại" to listOf("Thử tải lại thất bại", "Retry download failed", "重试下载失败"),
     "Lỗi khởi chạy tải video" to listOf("Lỗi khởi chạy tải video", "Video download could not start", "视频下载启动失败"),
     "Không thể tải video" to listOf("Không thể tải video", "Unable to download video", "无法下载视频"),
+
+    "Tải video Douyin" to listOf("Tải video Douyin", "Douyin video download", "抖音视频下载"),
+    "Không tìm thấy tài khoản Douyin." to listOf("Không tìm thấy tài khoản Douyin.", "Douyin account not found.", "未找到抖音账号。"),
+    "Đang chuẩn bị tải video Douyin…" to listOf("Đang chuẩn bị tải video Douyin…", "Preparing to download Douyin video…", "正在准备下载抖音视频…"),
+    "Đang tải trực tiếp từ Douyin về điện thoại…" to listOf("Đang tải trực tiếp từ Douyin về điện thoại…", "Downloading directly from Douyin to your phone…", "正在从抖音直接下载到手机…"),
+    "Đang phân giải video trên điện thoại…" to listOf("Đang phân giải video trên điện thoại…", "Resolving the video on this phone…", "正在此手机上解析视频…"),
+    "Bộ tải video trên điện thoại chưa sẵn sàng. Hãy thử lại." to listOf("Bộ tải video trên điện thoại chưa sẵn sàng. Hãy thử lại.", "The video downloader on this phone is not ready. Try again.", "此手机上的视频下载器尚未就绪。请重试。"),
+    "Phiên Douyin đã hết hạn. Hãy đăng nhập lại trong Cài đặt." to listOf("Phiên Douyin đã hết hạn. Hãy đăng nhập lại trong Cài đặt.", "The Douyin session has expired. Sign in again in Settings.", "抖音会话已过期。请在设置中重新登录。"),
+    "Phiên Douyin không có cookie hợp lệ." to listOf("Phiên Douyin không có cookie hợp lệ.", "The Douyin session has no valid cookies.", "抖音会话没有有效的 Cookie。"),
+    "Douyin không trả file video hợp lệ về điện thoại." to listOf("Douyin không trả file video hợp lệ về điện thoại.", "Douyin did not return a valid video file to this phone.", "抖音未向此手机返回有效的视频文件。"),
+    "Đã tải trực tiếp · đang lưu vào Movies…" to listOf("Đã tải trực tiếp · đang lưu vào Movies…", "Downloaded directly · saving to Movies…", "已直接下载 · 正在保存到 Movies…"),
+    "Android chưa xác nhận vị trí video đã lưu." to listOf("Android chưa xác nhận vị trí video đã lưu.", "Android has not confirmed where the video was saved.", "Android 尚未确认视频保存位置。"),
+    "Đã lưu video vào Movies" to listOf("Đã lưu video vào Movies", "Video saved to Movies", "视频已保存到 Movies"),
+    "Chưa có kênh Kuaishou nào được bật để quét tự động." to listOf("Chưa có kênh Kuaishou nào được bật để quét tự động.", "No Kuaishou channels are enabled for automatic scanning.", "没有启用可自动扫描的快手频道。"),
     "Chọn lại" to listOf("Chọn lại", "Choose again", "重新选择")
 
 )
@@ -358,6 +372,92 @@ fun translateLunoText(source: String, language: LunoLanguage): String {
         return when (language) {
             LunoLanguage.ENGLISH -> "Showing up to $count tasks."
             LunoLanguage.CHINESE -> "最多显示 $count 个任务。"
+            LunoLanguage.VIETNAMESE -> source
+        }
+    }
+    val directDownloadEta = Regex("""Đang tải trực tiếp · (\\d+)% · còn khoảng (\\d+)s""").matchEntire(source)
+    if (directDownloadEta != null) {
+        val percent = directDownloadEta.groupValues[1]
+        val seconds = directDownloadEta.groupValues[2]
+        return when (language) {
+            LunoLanguage.ENGLISH -> "Downloading directly · $percent% · about $seconds s remaining"
+            LunoLanguage.CHINESE -> "正在直接下载 · $percent% · 约剩余 $seconds 秒"
+            LunoLanguage.VIETNAMESE -> source
+        }
+    }
+    val directDownload = Regex("""Đang tải trực tiếp · (\\d+)%""").matchEntire(source)
+    if (directDownload != null) {
+        val percent = directDownload.groupValues[1]
+        return when (language) {
+            LunoLanguage.ENGLISH -> "Downloading directly · $percent%"
+            LunoLanguage.CHINESE -> "正在直接下载 · $percent%"
+            LunoLanguage.VIETNAMESE -> source
+        }
+    }
+    val savedDownload = Regex("""Đã lưu video vào Movies · (.+)""").matchEntire(source)
+    if (savedDownload != null) {
+        val size = savedDownload.groupValues[1]
+        return when (language) {
+            LunoLanguage.ENGLISH -> "Video saved to Movies · $size"
+            LunoLanguage.CHINESE -> "视频已保存到 Movies · $size"
+            LunoLanguage.VIETNAMESE -> source
+        }
+    }
+    val channelCheck = Regex("""Đang kiểm tra kênh (\\d+)/(\\d+): (.+)""").matchEntire(source)
+    if (channelCheck != null) {
+        val current = channelCheck.groupValues[1]
+        val total = channelCheck.groupValues[2]
+        val name = channelCheck.groupValues[3]
+        return when (language) {
+            LunoLanguage.ENGLISH -> "Checking channel $current/$total: $name"
+            LunoLanguage.CHINESE -> "正在检查频道 $current/$total：$name"
+            LunoLanguage.VIETNAMESE -> source
+        }
+    }
+    val channelProgress = Regex("""Đã kiểm tra (\\d+)/(\\d+) kênh · (\\d+) video mới hôm nay""").matchEntire(source)
+    if (channelProgress != null) {
+        val current = channelProgress.groupValues[1]
+        val total = channelProgress.groupValues[2]
+        val videos = channelProgress.groupValues[3]
+        return when (language) {
+            LunoLanguage.ENGLISH -> "Checked $current/$total channels · $videos new videos today"
+            LunoLanguage.CHINESE -> "已检查 $current/$total 个频道 · 今天新增 $videos 个视频"
+            LunoLanguage.VIETNAMESE -> source
+        }
+    }
+    val channelSummary = Regex("""Đã kiểm tra (\\d+) kênh; tìm thấy (\\d+) video đăng hôm nay; đã tạo (\\d+) công việc; (\\d+) kênh lỗi\\.""").matchEntire(source)
+    if (channelSummary != null) {
+        val scanned = channelSummary.groupValues[1]
+        val found = channelSummary.groupValues[2]
+        val queued = channelSummary.groupValues[3]
+        val failed = channelSummary.groupValues[4]
+        return when (language) {
+            LunoLanguage.ENGLISH -> "Checked $scanned channels; found $found videos posted today; created $queued tasks; $failed channel errors."
+            LunoLanguage.CHINESE -> "已检查 $scanned 个频道；发现今天发布的 $found 个视频；创建 $queued 个任务；$failed 个频道出错。"
+            LunoLanguage.VIETNAMESE -> source
+        }
+    }
+    if (source.startsWith("Bắt đầu kiểm tra video Kuaishou đăng hôm nay: ")) {
+        val date = source.removePrefix("Bắt đầu kiểm tra video Kuaishou đăng hôm nay: ")
+        return when (language) {
+            LunoLanguage.ENGLISH -> "Starting today's Kuaishou video check: $date"
+            LunoLanguage.CHINESE -> "开始检查快手今天发布的视频：$date"
+            LunoLanguage.VIETNAMESE -> source
+        }
+    }
+    if (source.startsWith("Chưa đăng nhập ") && source.endsWith(". Hãy đăng nhập nền tảng trước khi quét.")) {
+        val platform = source.removePrefix("Chưa đăng nhập ").removeSuffix(". Hãy đăng nhập nền tảng trước khi quét.")
+        return when (language) {
+            LunoLanguage.ENGLISH -> "Not signed in to $platform. Sign in to the platform before scanning."
+            LunoLanguage.CHINESE -> "尚未登录 $platform。请先登录该平台再扫描。"
+            LunoLanguage.VIETNAMESE -> source
+        }
+    }
+    if (source.startsWith("Quét thất bại · ")) {
+        val account = source.removePrefix("Quét thất bại · ")
+        return when (language) {
+            LunoLanguage.ENGLISH -> "Scan failed · $account"
+            LunoLanguage.CHINESE -> "扫描失败 · $account"
             LunoLanguage.VIETNAMESE -> source
         }
     }
