@@ -92,7 +92,8 @@ fun VideoDownloadScreen() {
         if (copied.startsWith("https://") || copied.startsWith("http://")) link = copied
     }
 
-    LaunchedEffect(link, analysisRequest) {
+    LaunchedEffect(analysisRequest) {
+        if (analysisRequest == 0) return@LaunchedEffect
         val cleaned = cleanVideoSourceLink(link)
         if (cleaned != link) {
             link = cleaned
