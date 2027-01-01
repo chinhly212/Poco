@@ -27,6 +27,8 @@ import com.contentautomation.data.db.entity.PipelineJob
 import com.contentautomation.data.db.entity.PipelineStatus
 import com.contentautomation.data.db.entity.PipelineStage
 import com.contentautomation.ui.MainViewModel
+import com.contentautomation.ui.LocalLunoLanguage
+import com.contentautomation.ui.translateLunoText
 import com.contentautomation.ui.components.GText
 import com.contentautomation.ui.components.GlassColors
 import com.contentautomation.ui.components.ScreenColumn
@@ -62,6 +64,7 @@ fun SystemScreen(
     onResumeJob: (String) -> Unit
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    val language = LocalLunoLanguage.current
     var filter by remember { mutableStateOf(JobFilter.ALL) }
     val scanProgress by vm.scanProgress.collectAsStateWithLifecycle()
     val douyinDownloads by vm.douyinDownloadProgress.collectAsStateWithLifecycle()
@@ -126,15 +129,18 @@ fun SystemScreen(
                             if (resumable.isEmpty()) {
                                 android.widget.Toast.makeText(
                                     context,
-                                    if (jobs.isEmpty()) "Chưa có công việc để tiếp tục."
-                                    else "Không có công việc nào đang tạm dừng hoặc bị lỗi có thể tiếp tục.",
+                                    translateLunoText(
+                                        if (jobs.isEmpty()) "Chưa có công việc để tiếp tục."
+                                        else "Không có công việc nào đang tạm dừng hoặc bị lỗi có thể tiếp tục.",
+                                        language
+                                    ),
                                     android.widget.Toast.LENGTH_LONG
                                 ).show()
                             } else {
                                 resumable.forEach { onResumeJob(it.id) }
                                 android.widget.Toast.makeText(
                                     context,
-                                    "Đã đưa ${resumable.size} công việc trở lại hàng đợi.",
+                                    translateLunoText("Đã đưa ${resumable.size} công việc trở lại hàng đợi.", language),
                                     android.widget.Toast.LENGTH_LONG
                                 ).show()
                             }
