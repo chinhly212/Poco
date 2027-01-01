@@ -31,9 +31,7 @@ import com.contentautomation.ContentAutomationApp
 import com.contentautomation.data.db.entity.AiChatMessage
 import com.contentautomation.ui.MainViewModel
 import com.contentautomation.video.AiVideoServerClient
-import com.contentautomation.video.AiVideoChatResult
 import com.contentautomation.video.AiChatTurn
-import com.contentautomation.video.MediaStoreSaver
 import kotlinx.coroutines.launch
 
 private data class AiChatLine(val text: String, val fromUser: Boolean)
@@ -72,127 +70,30 @@ fun AiScreen(vm: MainViewModel) {
         input = ""
         busy = true
         scope.launch {
-                            appendLine(AiChatLine(prompt, true))
-                            val sourceUrls = Regex("""https?://[^\s<>]+""")
-                                .findAll(prompt)
-                                .map { it.value.trimEnd('.', ',', ')', ']', '}') }
-                                .toList()
-                            val sourceUrl = sourceUrls.firstOrNull()
-                            try {
-                                if (sourceUrls.isNotEmpty() &&
-                                    (sourceUrls.size != 1 || sourceUrl == null || !isSupportedVideoLink(sourceUrl))
-                                ) {
-                                    appendLine(
-                                        AiChatLine(
-                                            "Đường dẫn này không được hỗ trợ. MuChi chỉ nhận một link video hợp lệ từ các nền tảng được hỗ trợ.",
-                                            false
-                                        )
-                                    )
-                                    return@launch
-                                }
-                                val chatHistory = lines.dropLast(1).takeLast(12).map {
-                                    AiChatTurn(if (it.fromUser) "user" else "assistant", it.text)
-                                }
-                                val savedApiKeys = vm.getSavedApiKeys()
-                                val response = runCatching {
-                                    val geminiKey = savedApiKeys["gemini"]
-                                    if (sourceUrl == null && !geminiKey.isNullOrBlank()) {
-                                        AiVideoChatResult(
-                                            type = "text",
-                                            message = server.sendGeminiChat(prompt, geminiKey, chatHistory)
-                                        )
-                                    } else {
-                                        server.sendChat(prompt, savedApiKeys, chatHistory)
-                                    }
-                                }
-                                val serverReply = response.getOrNull()
-                                val resolvedUrl = serverReply?.videoUrl
-                                    ?.takeIf { serverReply.type == "video" && it.isNotBlank() }
-
-                                if (sourceUrl != null && serverReply?.type == "unsupported_link") {
-                                    appendLine(AiChatLine(serverReply.message, false))
-                                } else if (sourceUrl != null) {
-                                    var saved = false
-                                    var serverError = serverReply?.message
-                                        ?: response.exceptionOrNull()?.message
-                                        ?: "Không nhận được kết quả từ máy chủ."
-                                    val providerErrors = serverReply?.providerErrors.orEmpty()
-
-                                    if (resolvedUrl != null) {
-                                        appendLine(AiChatLine("Tôi đã tìm thấy video.", false))
-                                        try {
-                                            server.downloadResolvedVideoToGallery(
-                                                resolvedUrl,
-                                                MediaStoreSaver(context),
-                                                "MuChi_${System.currentTimeMillis()}.mp4",
-                                                serverReply?.provider,
-                                                serverReply?.title,
-                                                sourceUrl
-                                            )
-                                            appendLine(AiChatLine("Tôi đã tải và lưu video vào thư viện cho chủ nhân.", false))
-                                            saved = true
-                                        } catch (error: Exception) {
-                                            serverError = error.message ?: "Không thể tải hoặc lưu video."
-                                        }
-                                    }
-
-                                    if (!saved) {
-                                        val diagnostics = buildString {
-                                            append("Đường dẫn: ").append(sourceUrl).append("\n")
-                                            append("Lỗi xử lý từ máy chủ: ").append(serverError).append("\n")
-                                            if (providerErrors.isNotEmpty()) {
-                                                append("Nguồn dự phòng: ").append(providerErrors.joinToString(" | ")).append("\n")
-                                            }
-                                            append("Không sử dụng tải tạm trên điện thoại; video chưa được lưu vào thư viện.")
-                                        }
-                                        vm.reportAiIssue("AI không tải được video", diagnostics)
-                                        appendLine(
-                                            AiChatLine(
-                                                "Xin lỗi chủ nhân, lần này tôi chưa tải được video. Tôi đã ghi nhận sự cố trong thông báo hệ thống để kiểm tra.",
-                                                false
-                                            )
-                                        )
-                                    }
-                                } else {
-                                    val reply = serverReply?.message
-                                    if (serverReply?.type == "error" || reply.isNullOrBlank()) {
-                                        val diagnostic = reply
-                                            ?: response.exceptionOrNull()?.message
-                                            ?: "Trợ lý không trả lời."
-                                        vm.reportAiIssue("MuChi AI chưa thể phản hồi", diagnostic)
-                                        appendLine(
-                                            AiChatLine(
-                                                "Gemini/AI chưa thể phản hồi. Chi tiết: ${diagnostic.take(350)}",
-                                                false
-                                            )
-                                        )
-                                    } else if (
-                                        reply.contains("GEMINI_API_KEY", ignoreCase = true) ||
-                                        reply.contains("OPENROUTER_API_KEY", ignoreCase = true) ||
-                                        reply.contains("DEEPSEEK_API_KEY", ignoreCase = true) ||
-                                        reply.contains("Chưa cấu hình API", ignoreCase = true)
-                                    ) {
-                                        vm.reportAiIssue("MuChi AI chưa được kết nối", reply)
-                                        appendLine(AiChatLine("Xin lỗi chủ nhân, trợ lý đang gặp sự cố kết nối. Tôi đã ghi nhận trong thông báo hệ thống.", false))
-                                    } else {
-                                        appendLine(AiChatLine(reply, false))
-                                    }
-                                }
-                            } catch (error: Exception) {
-                                vm.reportAiIssue(
-                                    "MuChi AI gặp sự cố",
-                                    error.message ?: error.javaClass.simpleName
-                                )
-                                appendLine(
-                                    AiChatLine(
-                                        "Xin lỗi chủ nhân, tôi vừa gặp sự cố khi xử lý yêu cầu. Tôi đã ghi nhận lỗi trong thông báo hệ thống.",
-                                        false
-                                    )
-                                )
-                            } finally {
-                                busy = false
-                            }
-                        }
+            try {
+                appendLine(AiChatLine(prompt, true))
+                val chatHistory = lines.dropLast(1).takeLast(12).map {
+                    AiChatTurn(if (it.fromUser) "user" else "assistant", it.text)
+                }
+                val geminiKey = vm.getSavedApiKeys()["gemini"]
+                    ?.takeIf { it.isNotBlank() }
+                    ?: throw IllegalStateException("Chưa cấu hình Gemini API key. Hãy vào Cài đặt để nhập khóa API.")
+                val reply = server.sendGeminiChat(prompt, geminiKey, chatHistory)
+                appendLine(AiChatLine(reply, false))
+            } catch (error: Exception) {
+                if (error is kotlinx.coroutines.CancellationException) throw error
+                val diagnostic = error.message ?: error.javaClass.simpleName
+                vm.reportAiIssue("Gemini AI gặp sự cố", diagnostic)
+                appendLine(
+                    AiChatLine(
+                        "Gemini chưa thể phản hồi. Chi tiết: ${diagnostic.take(350)}",
+                        false
+                    )
+                )
+            } finally {
+                busy = false
+            }
+        }
     }
 
     Column(
@@ -351,45 +252,5 @@ fun AiScreen(vm: MainViewModel) {
                 }
             }
         }
-    }
-}
-
-private fun isSupportedVideoLink(rawUrl: String): Boolean {
-    val uri = runCatching { android.net.Uri.parse(rawUrl) }.getOrNull() ?: return false
-    val scheme = uri.scheme?.lowercase() ?: return false
-    if (scheme != "http" && scheme != "https") return false
-    val host = uri.host?.lowercase()?.removeSuffix(".") ?: return false
-    val path = uri.path.orEmpty().lowercase()
-    val query = uri.encodedQuery.orEmpty().lowercase()
-    fun hostIs(domain: String) = host == domain || host.endsWith(".$domain")
-
-    return when {
-        hostIs("tiktok.com") -> if (host == "vm.tiktok.com" || host == "vt.tiktok.com") {
-            path.isNotBlank() && path != "/"
-        } else {
-            Regex("""/@[^/]+/video/[^/?]+|/t/[^/]+|/v/[^/]+""").containsMatchIn(path)
-        }
-        hostIs("douyin.com") || hostIs("iesdouyin.com") -> if (host == "v.douyin.com") {
-            path.isNotBlank() && path != "/"
-        } else {
-            Regex("""/video/[^/?]+|/share/video/[^/?]+""").containsMatchIn(path)
-        }
-        hostIs("kuaishou.com") || hostIs("gifshow.com") -> if (host == "v.kuaishou.com" || host == "v.gifshow.com") {
-            path.isNotBlank() && path != "/"
-        } else {
-            Regex("""/short-video/[^/?]+|/fw/photo/[^/?]+|/photo/[^/?]+|/s/[^/?]+|/share/[^/?]+""").containsMatchIn(path)
-        }
-        host == "youtu.be" || host == "fb.watch" || host == "redd.it" || host == "b23.tv" ->
-            path.isNotBlank() && path != "/"
-        hostIs("youtube.com") ->
-            (path == "/watch" && query.split("&").any { it.startsWith("v=") }) ||
-                Regex("""/(shorts|live|embed)/[^/?]+""").containsMatchIn(path)
-        hostIs("instagram.com") -> Regex("""/(reel|p|tv)/[^/?]+""").containsMatchIn(path)
-        hostIs("facebook.com") -> Regex("""/(watch|videos|reel|share/v|share/r)(/|$)""").containsMatchIn(path)
-        hostIs("threads.net") -> Regex("""/@[^/]+/post/[^/?]+""").containsMatchIn(path)
-        hostIs("x.com") || hostIs("twitter.com") -> Regex("""/[^/]+/status/[^/?]+""").containsMatchIn(path)
-        hostIs("reddit.com") -> Regex("""/comments/[^/?]+""").containsMatchIn(path)
-        hostIs("bilibili.com") -> Regex("""/video/(bv[0-9a-z]+|av[0-9]+)""").containsMatchIn(path)
-        else -> false
     }
 }
