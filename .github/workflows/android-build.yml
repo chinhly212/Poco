@@ -1,6 +1,9 @@
 name: Android Build
 
 on:
+  push:
+    branches:
+      - refactor/muchi-optimization
   workflow_dispatch:
 
 permissions:
