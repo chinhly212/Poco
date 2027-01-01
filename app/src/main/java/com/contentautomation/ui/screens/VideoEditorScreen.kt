@@ -247,20 +247,23 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                     if (busy) CircularProgressIndicator()
                 }
             } else {
+                // Capture the delegated state value once; Compose state properties
+                // cannot be smart-cast reliably inside AndroidView callbacks.
+                val activeVideoUri = videoUri ?: return@Column
                 AndroidView(
                     factory = { ctx -> VideoView(ctx).also { view ->
                         player = view
                         playerPrepared = false
-                        configureVideoView(view, videoUri)
+                        configureVideoView(view, activeVideoUri)
                     } },
                     update = { view ->
-                        if (view.tag != videoUri) {
+                        if (view.tag != activeVideoUri) {
                             view.stopPlayback()
                             durationMs = 0
                             positionMs = 0
                             playing = false
                             playerPrepared = false
-                            configureVideoView(view, videoUri)
+                            configureVideoView(view, activeVideoUri)
                         }
                     },
                     modifier = Modifier
