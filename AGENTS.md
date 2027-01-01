@@ -1,16 +1,16 @@
-# QUY TẮC PHÁT TRIỂN DỰ ÁN MUCHI (ANDROID)
+# QUY TẮC BẮT BUỘC CHO AI KHI SỬA CODE MUCHI
 
-## 1. Tech Stack & Kiến trúc
-- Ngôn ngữ: Kotlin
-- Giao diện: Jetpack Compose (Material 3)
-- Build System: Gradle (Kotlin DSL - `.kts`)
-- Database: Quản lý trong package `data.db` (sử dụng Entity `SourceVideo`).
+## 1. Cấm "viết cho có" & Cấm xóa code cũ
+- **Bắt buộc kết nối UI:** Mọi màn hình hoặc nút bấm mới tạo BẮT BUỘC phải được gắn vào luồng điều hướng chính (`MainActivity` hoặc `NavGraph`) để người dùng mở app lên là thấy và bấm được ngay. Không được tạo file lẻ rồi để không.
+- **Cấm dùng comment rút gọn:** Tuyệt đối KHÔNG được viết các dòng như `// ... code cũ giữ nguyên ...` hay `// TODO`. Khi sửa file nào, phải giữ nguyên 100% logic và các tính năng đã có của file đó.
+- **Đối chiếu trước khi báo cáo:** Trước khi trả lời "đã xong", phải tự đọc lại file trên GitHub để xác nhận hàm đã được gọi và code không bị mất.
 
-## 2. Quy trình làm việc bắt buộc (6 bước)
-Trước khi chỉnh sửa hoặc tạo mới mã nguồn, AI bắt buộc phải thực hiện tuần tự:
-1. **Phân tích yêu cầu:** Đọc kỹ các file liên quan trong repo, không đoán mò tên hàm hay cấu trúc dữ liệu.
-2. **Lập kế hoạch:** Trình bày ngắn gọn danh sách các file sẽ tạo mới hoặc chỉnh sửa.
-3. **Bảo toàn code cũ:** Tuyệt đối không xóa hoặc rút gọn các tính năng đang hoạt động nếu không được yêu cầu.
-4. **Viết code chuẩn Compose:** Tách nhỏ các Composable, quản lý State rõ ràng, tối ưu hiệu năng cho thiết bị cấu hình tầm trung.
-5. **Kiểm tra logic & Import:** Đảm bảo đầy đủ thư viện import, đúng tên package và không có lỗi cú pháp Kotlin.
-6. **Tóm tắt thay đổi:** Liệt kê những gì đã sửa sau khi hoàn tất.
+## 2. Kiểm soát dung lượng APK (Giữ app nhẹ dưới 30MB)
+- **Không tự ý thêm thư viện nặng:** Tuyệt đối không thêm các thư viện native nặng (như FFmpeg bản full, thư viện AI/OCR đóng gói sẵn) vào `build.gradle.kts` nếu chưa hỏi ý kiến.
+- **Lọc kiến trúc CPU (ABI Filters):** Trong file `app/build.gradle.kts` (khối `defaultConfig`), luôn đảm bảo chỉ đóng gói cho chip điện thoại thực tế để giảm 70% dung lượng:
+  ```kotlin
+  ndk {
+      abiFilters += listOf("arm64-v8a")
+  }
+  ```
+- **Dọn dẹp tài nguyên:** Không lưu trữ file video, âm thanh mẫu hay file nén dung lượng lớn bên trong thư mục `app/src/main/assets` hoặc `res/raw`.
