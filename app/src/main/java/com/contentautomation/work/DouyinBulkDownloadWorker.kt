@@ -161,15 +161,30 @@ class DouyinBulkDownloadWorker(
             val savedUri = MediaStoreSaver(applicationContext)
                 .saveVideoToGallery(downloaded, displayName)
             if (savedUri.toString().isBlank()) throw IllegalStateException("Android chưa xác nhận vị trí video đã lưu.")
+            // The gallery save is the primary operation. A backup-queue failure
+            // must not turn a successfully saved video into a failed download and
+            // cause WorkManager to download/save it again on retry.
             downloaded.delete()
-
-            DriveBackupWorker.enqueue(
-                applicationContext,
-                savedUri,
-                displayName,
-                "douyin_${video.id}_original"
-            )
             app.database.sourceVideoDao().updateStatus(video.id, VideoStatus.SAVED_TO_PHONE.name)
+
+            runCatching {
+                DriveBackupWorker.enqueue(
+                    applicationContext,
+                    savedUri,
+                    displayName,
+                    "douyin_${video.id}_original"
+                )
+            }.onFailure { backupError ->
+                setProgress(workDataOf(
+                    "message" to "Đã lưu video vào Movies · sao lưu Drive chưa được xếp hàng: ${backupError.message ?: "lỗi không xác định"}",
+                    "video_id" to video.id,
+                    "external_video_id" to video.externalVideoId,
+                    "bytes_downloaded" to downloadedBytes,
+                    "total_bytes" to downloadedBytes,
+                    "progress_percent" to 100,
+                    "backup_enqueue_failed" to true
+                ))
+            }
             setForeground(createForegroundInfo(videoId, "Đã lưu video vào Movies"))
             setProgress(workDataOf(
                 "message" to "Đã lưu video vào Movies · ${formatBytes(downloadedBytes)}",
@@ -193,6 +208,7 @@ class DouyinBulkDownloadWorker(
             throw cancelled
         } catch (error: Exception) {
             target.delete()
+            File(target.absolutePath + ".part").delete()
             val permanent = runAttemptCount >= 3
             app.database.sourceVideoDao().updateStatusError(
                 video.id,
