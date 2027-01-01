@@ -194,7 +194,8 @@ fun translateLunoText(source: String, language: LunoLanguage): String {
         Triple("Video ", "Video ", "视频 "),
         Triple("Chọn tất cả (", "Select all (", "全选（"),
         Triple("Đã chọn ", "Selected ", "已选择 "),
-        Triple("Xác nhận tải (", "Confirm download (", "确认下载（")
+        Triple("Xác nhận tải (", "Confirm download (", "确认下载（"),
+        Triple("Công đoạn hiện tại: ", "Current stage: ", "当前阶段：")
     )
     prefixes.forEach { (vi, en, zh) ->
         if (source.startsWith(vi)) return (if (language == LunoLanguage.ENGLISH) en else if (language == LunoLanguage.CHINESE) zh else vi) + source.removePrefix(vi)
