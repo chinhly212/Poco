@@ -1,6 +1,7 @@
 package com.contentautomation.video
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
@@ -45,6 +46,32 @@ data class AiVideoChatResult(
 class AiVideoServerClient(
     private val baseUrl: String = DEFAULT_BASE_URL
 ) {
+    /**
+     * Executes an OkHttp request in the IO context and binds coroutine cancellation
+     * to Call.cancel(), so cancelled transcription/chat work stops waiting on the socket.
+     */
+    private suspend fun <T> executeCancellable(
+        request: Request,
+        parse: (okhttp3.Response) -> T
+    ): T = kotlinx.coroutines.suspendCancellableCoroutine { continuation ->
+        val call = client.newCall(request)
+        continuation.invokeOnCancellation { call.cancel() }
+        if (!continuation.isActive) {
+            call.cancel()
+            return@suspendCancellableCoroutine
+        }
+        try {
+            val result = call.execute().use(parse)
+            if (continuation.isActive) {
+                continuation.resumeWith(Result.success(result))
+            }
+        } catch (error: Exception) {
+            if (continuation.isActive) {
+                continuation.resumeWith(Result.failure(error))
+            }
+        }
+    }
+
     private val client = OkHttpClient.Builder()
         .connectTimeout(60, TimeUnit.SECONDS)
         .readTimeout(8, TimeUnit.MINUTES)
@@ -123,7 +150,7 @@ class AiVideoServerClient(
             .header("X-Gemini-Api-Key", geminiApiKey)
             .post(requestBody)
             .build()
-        client.newCall(request).execute().use { response ->
+        executeCancellable(request) { response ->
             val body = response.body?.string().orEmpty()
             val payload = runCatching { JSONObject(body) }.getOrNull()
             if (!response.isSuccessful || payload?.optString("status") != "success") {
@@ -162,7 +189,7 @@ class AiVideoServerClient(
         apiKeys["openrouter"]?.takeIf { it.isNotBlank() }?.let { builder.header("X-OpenRouter-Api-Key", it) }
         apiKeys["deepseek"]?.takeIf { it.isNotBlank() }?.let { builder.header("X-DeepSeek-Api-Key", it) }
         val request = builder.build()
-        client.newCall(request).execute().use { response ->
+        executeCancellable(request) { response ->
             val body = response.body?.string().orEmpty()
             if (!response.isSuccessful) throw IOException("AI HTTP ${response.code}: ${body.take(300)}")
             val payload = JSONObject(body)
