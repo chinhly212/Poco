@@ -1,5 +1,8 @@
 package com.contentautomation.ui.screens
 
+import android.animation.ValueAnimator
+import android.os.Build
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,6 +20,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,6 +38,7 @@ import com.contentautomation.video.AiVideoServerClient
 import com.contentautomation.video.AiChatTurn
 import com.contentautomation.video.MediaStoreSaver
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 
 private data class AiChatLine(val text: String, val fromUser: Boolean)
 
@@ -58,6 +63,9 @@ fun AiScreen(vm: MainViewModel) {
 
     var input by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var lastPrompt by remember { mutableStateOf("") }
+    var animatedReply by remember { mutableStateOf<String?>(null) }
+    var revealing by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         val savedMessages = runCatching { chatDao.getAll() }.getOrElse { emptyList() }
@@ -66,10 +74,13 @@ fun AiScreen(vm: MainViewModel) {
         runCatching { server.getHealth() }
     }
 
-    fun submitPrompt() {
-        val prompt = input.trim()
+    fun submitPrompt(overridePrompt: String? = null) {
+        val prompt = (overridePrompt ?: input).trim()
         if (prompt.isEmpty() || busy) return
         input = ""
+        lastPrompt = prompt
+        revealing = false
+        animatedReply = null
         busy = true
         scope.launch {
                             appendLine(AiChatLine(prompt, true))
@@ -162,6 +173,8 @@ fun AiScreen(vm: MainViewModel) {
                                         appendLine(AiChatLine("Xin lỗi chủ nhân, trợ lý đang gặp sự cố kết nối. Tôi đã ghi nhận trong thông báo hệ thống.", false))
                                     } else {
                                         appendLine(AiChatLine(reply, false))
+                                        animatedReply = reply
+                                        revealing = true
                                     }
                                 }
                             } catch (error: Exception) {
@@ -270,7 +283,7 @@ fun AiScreen(vm: MainViewModel) {
                     .padding(horizontal = 14.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                lines.forEach { line ->
+                lines.forEachIndexed { index, line ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = if (line.fromUser) Arrangement.End else Arrangement.Start
@@ -282,7 +295,27 @@ fun AiScreen(vm: MainViewModel) {
                                 .border(1.dp, AiLine, RoundedCornerShape(14.dp))
                                 .padding(horizontal = 13.dp, vertical = 11.dp)
                         ) {
-                            Text(line.text, color = AiInk, fontSize = 14.sp, lineHeight = 20.sp)
+                            if (!line.fromUser && line.text == animatedReply && revealing) {
+                                AnimatedAiAnswer(text = line.text, onFinished = { revealing = false })
+                            } else {
+                                Text(line.text, color = AiInk, fontSize = 14.sp, lineHeight = 20.sp)
+                            }
+                        }
+                    }
+                    if (index == lines.lastIndex && !line.fromUser && lastPrompt.isNotBlank()) {
+                        Row(
+                            modifier = Modifier.padding(start = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (revealing) {
+                                TextButton(onClick = { revealing = false }) {
+                                    Text("Dừng hiệu ứng", color = AiMuted, fontSize = 12.sp)
+                                }
+                            }
+                            TextButton(onClick = { submitPrompt(lastPrompt) }, enabled = !busy) {
+                                Text("Tạo lại", color = AiMuted, fontSize = 12.sp)
+                            }
                         }
                     }
                 }
@@ -340,6 +373,24 @@ fun AiScreen(vm: MainViewModel) {
     }
 }
 
+// Lucian UX/UI Prompt #086 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#086
+@Composable
+private fun AnimatedAiAnswer(text: String, onFinished: () -> Unit) {
+    val motionEnabled = remember { Build.VERSION.SDK_INT < Build.VERSION_CODES.O || ValueAnimator.areAnimatorsEnabled() }
+    var visibleText by remember(text, motionEnabled) { mutableStateOf(if (motionEnabled) "" else text) }
+    LaunchedEffect(text, motionEnabled) {
+        if (motionEnabled) {
+            val wordEnds = Regex("""\S+""").findAll(text).map { it.range.last + 1 }.toList()
+            if (wordEnds.isEmpty()) visibleText = text
+            else for (end in wordEnds) { visibleText = text.substring(0, end); delay(24) }
+        }
+        onFinished()
+    }
+    Text(
+        text = if (visibleText.isEmpty()) "▍" else visibleText + if (motionEnabled && visibleText.length < text.length) " ▍" else "",
+        color = AiInk, fontSize = 14.sp, lineHeight = 20.sp
+    )
+}
 private fun isSupportedVideoLink(rawUrl: String): Boolean {
     val uri = runCatching { android.net.Uri.parse(rawUrl) }.getOrNull() ?: return false
     val scheme = uri.scheme?.lowercase() ?: return false

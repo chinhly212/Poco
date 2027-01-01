@@ -3,8 +3,12 @@ package com.contentautomation
 import android.app.Application
 import android.util.Log
 import androidx.work.Configuration
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
 import com.contentautomation.data.db.AppDatabase
+import com.contentautomation.data.db.entity.VideoStatus
 import com.contentautomation.data.prefs.AppPreferences
+import com.contentautomation.work.PipelineWorker
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import kotlinx.coroutines.CompletableDeferred
@@ -15,6 +19,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 class ContentAutomationApp : Application(), Configuration.Provider {
 
@@ -51,6 +56,8 @@ class ContentAutomationApp : Application(), Configuration.Provider {
     override fun onCreate() {
         super.onCreate()
         initializeAppComponents()
+        reconcileInterruptedDouyinDownloads()
+        reconcileInterruptedPipelineJobs()
         initMediaEngines()
     }
 
@@ -67,6 +74,64 @@ class ContentAutomationApp : Application(), Configuration.Provider {
             Log.d("MuChiApp", "App components initialized")
         } catch (e: Exception) {
             Log.e("MuChiApp", "App initialization error", e)
+        }
+    }
+
+    /**
+     * WorkManager persists work across ordinary process death. Reconcile only rows
+     * still marked DOWNLOADING that no longer have an active persisted download
+     * request, so a live queued/running worker is never reset underneath itself.
+     */
+    private fun reconcileInterruptedDouyinDownloads() {
+        applicationScope.launch(Dispatchers.IO) {
+            try {
+                val workInfos: List<WorkInfo> = WorkManager.getInstance(applicationContext)
+                    .getWorkInfosByTag("muchi-douyin-archive-download")
+                    .get(10, TimeUnit.SECONDS)
+
+                val activeVideoIds = workInfos
+                    .asSequence()
+                    .filter { info: WorkInfo ->
+                        info.state == WorkInfo.State.ENQUEUED ||
+                            info.state == WorkInfo.State.BLOCKED ||
+                            info.state == WorkInfo.State.RUNNING
+                    }
+                    .mapNotNull { info: WorkInfo -> info.inputData.getString("video_id") }
+                    .toSet()
+
+                val interrupted = database.sourceVideoDao()
+                    .findByStatuses(listOf(VideoStatus.DOWNLOADING.name))
+                interrupted.forEach { video ->
+                    if (video.id !in activeVideoIds) {
+                        database.sourceVideoDao().updateStatus(
+                            video.id,
+                            VideoStatus.RETRY_PENDING.name
+                        )
+                        Log.w(
+                            "MuChiRecovery",
+                            "Reset interrupted Douyin download ${video.id} to RETRY_PENDING"
+                        )
+                    }
+                }
+            } catch (error: Exception) {
+                // A failed WorkManager query must not cause database rows to be
+                // reset blindly; the next app launch can safely retry reconciliation.
+                Log.e("MuChiRecovery", "Could not reconcile interrupted downloads", error)
+            }
+        }
+    }
+
+    /**
+     * Restore pending or interrupted pipeline jobs from the Room database.
+     * PipelineWorker checks each unique WorkManager chain before re-enqueueing.
+     */
+    private fun reconcileInterruptedPipelineJobs() {
+        applicationScope.launch(Dispatchers.IO) {
+            try {
+                PipelineWorker.reconcilePending(applicationContext)
+            } catch (error: Exception) {
+                Log.e("MuChiRecovery", "Could not reconcile pipeline jobs", error)
+            }
         }
     }
 

@@ -39,18 +39,35 @@ android {
         }
     }
 
+    // Release signing is enabled only when the private keystore and credentials
+    // are supplied locally or through CI environment variables. Never commit the keystore.
+    val releaseKeystore = file("nichi-release.jks")
+    val releaseStorePassword = System.getenv("SIGNING_STORE_PASSWORD").orEmpty()
+    val releaseKeyAlias = System.getenv("SIGNING_KEY_ALIAS").orEmpty()
+    val releaseKeyPassword = System.getenv("SIGNING_KEY_PASSWORD").orEmpty()
+    val releaseSigningReady = releaseKeystore.isFile &&
+        releaseStorePassword.isNotBlank() &&
+        releaseKeyAlias.isNotBlank() &&
+        releaseKeyPassword.isNotBlank()
+
     signingConfigs {
         create("release") {
-            storeFile = file("nichi-release.jks")
-            storePassword = System.getenv("SIGNING_STORE_PASSWORD") ?: ""
-            keyAlias = System.getenv("SIGNING_KEY_ALIAS") ?: ""
-            keyPassword = System.getenv("SIGNING_KEY_PASSWORD") ?: ""
+            if (releaseSigningReady) {
+                storeFile = releaseKeystore
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
         }
     }
 
     buildTypes {
         getByName("release") {
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = if (releaseSigningReady) {
+                signingConfigs.getByName("release")
+            } else {
+                null
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(

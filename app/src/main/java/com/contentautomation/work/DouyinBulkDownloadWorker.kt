@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
@@ -26,6 +27,7 @@ import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -117,26 +119,31 @@ class DouyinBulkDownloadWorker(
                     addOption("--cookies", cookieFile.absolutePath)
                     addOption("--newline")
                 }
+                var lastUiUpdateMs = 0L
                 YoutubeDL.getInstance().execute(request) { progress, etaInSeconds, _ ->
                     val percent = progress.toInt().coerceIn(0, 99)
-                    val message = if (etaInSeconds > 0L) {
-                        "Đang tải trực tiếp · $percent% · còn khoảng ${etaInSeconds}s"
-                    } else {
-                        "Đang tải trực tiếp · $percent%"
+                    val now = SystemClock.elapsedRealtime()
+                    // Avoid flooding WorkManager's database and notification service
+                    // with progress callbacks; the initial and final states are sent separately.
+                    if (now - lastUiUpdateMs >= PROGRESS_UPDATE_INTERVAL_MS || percent == 99) {
+                        lastUiUpdateMs = now
+                        val message = if (etaInSeconds > 0L) {
+                            "Đang tải trực tiếp · $percent% · còn khoảng ${etaInSeconds}s"
+                        } else {
+                            "Đang tải trực tiếp · $percent%"
+                        }
+                        val partial = File(target.absolutePath + ".part")
+                        val bytesOnDisk = maxOf(target.length(), partial.length())
+                        setProgressAsync(workDataOf(
+                            "message" to message,
+                            "video_id" to video.id,
+                            "external_video_id" to video.externalVideoId,
+                            "bytes_downloaded" to bytesOnDisk,
+                            "total_bytes" to -1L,
+                            "progress_percent" to percent
+                        ))
+                        setForegroundAsync(createForegroundInfo(videoId, message))
                     }
-                    // yt-dlp writes to the final file or its temporary .part file.
-                    // Report real bytes instead of incorrectly treating percent as bytes.
-                    val partial = File(target.absolutePath + ".part")
-                    val bytesOnDisk = maxOf(target.length(), partial.length())
-                    setProgressAsync(workDataOf(
-                        "message" to message,
-                        "video_id" to video.id,
-                        "external_video_id" to video.externalVideoId,
-                        "bytes_downloaded" to bytesOnDisk,
-                        "total_bytes" to -1L,
-                        "progress_percent" to percent
-                    ))
-                    setForegroundAsync(createForegroundInfo(videoId, message))
                 }
             } finally {
                 cookieFile.delete()
@@ -155,18 +162,42 @@ class DouyinBulkDownloadWorker(
             val savedUri = MediaStoreSaver(applicationContext)
                 .saveVideoToGallery(downloaded, displayName)
             if (savedUri.toString().isBlank()) throw IllegalStateException("Android chưa xác nhận vị trí video đã lưu.")
+            // The gallery save is the primary operation. A backup-queue failure
+            // must not turn a successfully saved video into a failed download and
+            // cause WorkManager to download/save it again on retry.
             downloaded.delete()
-
-            DriveBackupWorker.enqueue(
-                applicationContext,
-                savedUri,
-                displayName,
-                "douyin_${video.id}_original"
-            )
             app.database.sourceVideoDao().updateStatus(video.id, VideoStatus.SAVED_TO_PHONE.name)
+
+            var backupEnqueueFailed = false
+            try {
+                DriveBackupWorker.enqueue(
+                    applicationContext,
+                    savedUri,
+                    displayName,
+                    "douyin_${video.id}_original"
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (backupError: Exception) {
+                backupEnqueueFailed = true
+                setProgress(workDataOf(
+                    "message" to "Đã lưu video vào Movies · sao lưu Drive chưa được xếp hàng: ${backupError.message ?: "lỗi không xác định"}",
+                    "video_id" to video.id,
+                    "external_video_id" to video.externalVideoId,
+                    "bytes_downloaded" to downloadedBytes,
+                    "total_bytes" to downloadedBytes,
+                    "progress_percent" to 100,
+                    "backup_enqueue_failed" to true
+                ))
+            }
             setForeground(createForegroundInfo(videoId, "Đã lưu video vào Movies"))
             setProgress(workDataOf(
-                "message" to "Đã lưu video vào Movies · ${formatBytes(downloadedBytes)}",
+                "message" to if (backupEnqueueFailed) {
+                    "Đã lưu video vào Movies · chưa xếp hàng sao lưu Drive"
+                } else {
+                    "Đã lưu video vào Movies · ${formatBytes(downloadedBytes)}"
+                },
+                "backup_enqueue_failed" to backupEnqueueFailed,
                 "video_id" to video.id,
                 "external_video_id" to video.externalVideoId,
                 "bytes_downloaded" to downloadedBytes,
@@ -181,12 +212,33 @@ class DouyinBulkDownloadWorker(
                 "bytes_downloaded" to downloadedBytes,
                 "total_bytes" to downloadedBytes,
                 "progress_percent" to 100,
-                "message" to "Đã lưu video vào Movies · ${formatBytes(downloadedBytes)}"
+                "backup_enqueue_failed" to backupEnqueueFailed,
+                "message" to if (backupEnqueueFailed) {
+                    "Đã lưu video vào Movies · chưa xếp hàng sao lưu Drive"
+                } else {
+                    "Đã lưu video vào Movies · ${formatBytes(downloadedBytes)}"
+                }
             ))
         } catch (cancelled: CancellationException) {
+            // WorkManager cancellation does not pass through the ordinary retry/error
+            // branch. Clean up partial artifacts and avoid leaving a stale DOWNLOADING
+            // row. Do not overwrite SAVED_TO_PHONE if cancellation happened during
+            // the optional Drive-backup enqueue after the gallery save completed.
+            withContext(NonCancellable + Dispatchers.IO) {
+                target.delete()
+                File(target.absolutePath + ".part").delete()
+                val latest = app.database.sourceVideoDao().findById(video.id)
+                if (latest?.status == VideoStatus.DOWNLOADING.name) {
+                    app.database.sourceVideoDao().updateStatus(
+                        video.id,
+                        VideoStatus.RETRY_PENDING.name
+                    )
+                }
+            }
             throw cancelled
         } catch (error: Exception) {
             target.delete()
+            File(target.absolutePath + ".part").delete()
             val permanent = runAttemptCount >= 3
             app.database.sourceVideoDao().updateStatusError(
                 video.id,
@@ -242,6 +294,7 @@ class DouyinBulkDownloadWorker(
         private const val KEY_VIDEO_ID = "video_id"
         private const val KEY_EXTERNAL_VIDEO_ID = "external_video_id"
         private const val UNIQUE_QUEUE_NAME = "muchi-douyin-sequential-download-queue"
+        private const val PROGRESS_UPDATE_INTERVAL_MS = 1_000L
 
         fun enqueue(context: Context, videoId: String, externalVideoId: String) {
             val request = OneTimeWorkRequestBuilder<DouyinBulkDownloadWorker>()

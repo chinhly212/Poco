@@ -1,0 +1,12 @@
+# Local Android release signing material — never commit these files
+/app/nichi-release.jks
+*.jks
+*.keystore
+
+# Local signing secrets
+/signing.properties
+/local.properties
+
+# Gradle and Android build outputs
+.gradle/
+**/build/

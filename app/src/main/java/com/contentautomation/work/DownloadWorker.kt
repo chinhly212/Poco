@@ -5,6 +5,7 @@ import androidx.work.*
 import com.contentautomation.data.db.entity.PipelineJob
 import com.contentautomation.data.db.entity.PipelineStage
 import com.contentautomation.data.db.entity.PipelineStatus
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
@@ -99,6 +100,11 @@ class DownloadWorker(
 
                 Result.success()
 
+            } catch (cancelled: CancellationException) {
+                // Cancellation is a WorkManager control signal, not a download
+                // failure. Propagate it so WorkManager records the cancellation
+                // instead of scheduling an unintended retry.
+                throw cancelled
             } catch (e: Exception) {
                 db.sourceVideoDao().updateStatusError(
                     video.id,

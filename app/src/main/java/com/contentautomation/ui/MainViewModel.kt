@@ -294,7 +294,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         kind: ErrorKind,
         title: String,
         message: String,
-        actionLabel: String
+        actionLabel: String,
+        reportToServer: Boolean = true
     ) {
         val error = AppError(
             id = UUID.randomUUID().toString(),
@@ -311,13 +312,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _uiErrors.update { current ->
             (listOf(error) + current).take(50)
         }
-        // Chỉ gửi lỗi thật lên máy chủ; recordError cũng được dùng cho một số thông báo thành công.
-        val isSuccessNotice = title.startsWith("Kết nối thành công") ||
-            title.startsWith("Đã kết nối") ||
-            title.startsWith("Đã xóa API") ||
-            title.startsWith("Đã ngắt phiên") ||
-            title.startsWith("Đã lưu phiên")
-        if (!isSuccessNotice) {
+        if (reportToServer) {
             viewModelScope.launch {
                 runCatching {
                     userSupportRepository.reportError(
@@ -411,7 +406,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     ErrorKind.NetworkLost,
                     "Kết nối thành công · $label",
                     "Khóa API đã được xác thực với nhà cung cấp và lưu mã hóa trên điện thoại.",
-                    "Đã hiểu"
+                    "Đã hiểu",
+                    reportToServer = false
                 )
             } catch (e: Exception) {
                 val reason = e.message ?: "Không xác định được nguyên nhân. Hãy kiểm tra mạng và API key."
@@ -434,7 +430,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             ErrorKind.NetworkLost,
             "Đã xóa API · ${provider.replaceFirstChar { it.uppercase() }}",
             "Khóa API đã được xóa khỏi vùng lưu trữ mã hóa trên điện thoại.",
-            "Đã hiểu"
+            "Đã hiểu",
+            reportToServer = false
         )
     }
 
@@ -596,13 +593,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             ErrorKind.NetworkLost,
             "Đã lưu phiên ${platform}",
             "Phiên đăng nhập đã được lưu mã hóa trên điện thoại.",
-            "Đã hiểu"
+            "Đã hiểu",
+            reportToServer = false
         )
     }
 
     fun clearPlatformSession(platform: String) {
         application.prefs.removeSecret("platform_cookie_${platform.lowercase()}")
-        recordError(ErrorKind.NetworkLost, "Đã ngắt phiên ${platform}", "Phiên đăng nhập đã được xóa khỏi điện thoại.", "Đã hiểu")
+        recordError(ErrorKind.NetworkLost, "Đã ngắt phiên ${platform}", "Phiên đăng nhập đã được xóa khỏi điện thoại.", "Đã hiểu", reportToServer = false)
     }
 
     // SOURCE ACCOUNTS
@@ -659,7 +657,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     ErrorKind.NetworkLost,
                     "Đã kết nối tài khoản ${profile.displayName}",
                     "Đã xác minh hồ sơ ${profile.displayName} trên ${normalizedPlatform}.",
-                    "Đã hiểu"
+                    "Đã hiểu",
+                    reportToServer = false
                 )
                 onResult(true, "Đã kết nối thành công: ${profile.displayName}")
             } catch (e: Exception) {
@@ -768,21 +767,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val videos = adapter.getAllVideos(account.accountIdentifier, cookie) { pageVideos, totalSoFar, hasMore ->
                     for (item in pageVideos) {
                         if (visibleVideos.putIfAbsent(item.id, item) == null) {
-                            val existing = dao.findByAccountAndExternalId(account.id, item.id)
-                            if (existing == null) {
-                                val inserted = dao.insert(
-                                    SourceVideo(
-                                        sourceAccountId = account.id,
-                                        externalVideoId = item.id,
-                                        sourceUrl = item.url,
-                                        title = item.title,
-                                        descriptionZh = item.description,
-                                        publishedAt = item.publishedAt,
-                                        status = VideoStatus.NEW.name
-                                    )
+                            // The unique index on (source_account_id, external_video_id)
+                            // already prevents duplicates; INSERT IGNORE avoids a SELECT per video.
+                            val inserted = dao.insert(
+                                SourceVideo(
+                                    sourceAccountId = account.id,
+                                    externalVideoId = item.id,
+                                    sourceUrl = item.url,
+                                    title = item.title,
+                                    descriptionZh = item.description,
+                                    publishedAt = item.publishedAt,
+                                    status = VideoStatus.NEW.name
                                 )
-                                if (inserted != -1L) savedToDatabase++
-                            }
+                            )
+                            if (inserted != -1L) savedToDatabase++
                         }
                     }
                     val currentVideos = visibleVideos.values.toList()
@@ -835,8 +833,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val dao = application.database.sourceVideoDao()
                 var queued = 0
                 var skipped = 0
+                // Batch lookups in chunks to avoid one database round-trip per selected video
+                // and stay below SQLite's bind-parameter limit.
+                val existingByExternalId = selected
+                    .map { it.id }
+                    .distinct()
+                    .chunked(500)
+                    .flatMap { ids -> dao.findByAccountAndExternalIds(account.id, ids) }
+                    .associateBy { it.externalVideoId }
                 for (item in selected) {
-                    val existing = dao.findByAccountAndExternalId(account.id, item.id)
+                    val existing = existingByExternalId[item.id]
                     val videoId = if (existing != null) {
                         if (existing.status == VideoStatus.SAVED_TO_PHONE.name ||
                             existing.status == VideoStatus.DOWNLOADING.name

@@ -78,20 +78,28 @@ class ScanWorker(
 
                     scanned++
 
-                    for (item in items) {
+                    val todayItems = items.filter { item ->
                         val publishedAt = item.publishedAt
                         if (publishedAt == null || publishedAt < dayStart || publishedAt >= dayEnd) {
                             skippedNotToday++
-                            continue
+                            false
+                        } else {
+                            true
                         }
+                    }
+                    // Fetch known IDs in batches instead of issuing one SELECT per video.
+                    val existingIds = todayItems.map { it.id }
+                        .distinct()
+                        .chunked(500)
+                        .flatMap { ids ->
+                            db.sourceVideoDao()
+                                .findByAccountAndExternalIds(account.id, ids)
+                                .map { it.externalVideoId }
+                        }
+                        .toMutableSet()
 
-                        if (db.sourceVideoDao().exists(
-                                account.id,
-                                item.id
-                            ) != 0
-                        ) {
-                            continue
-                        }
+                    for (item in todayItems) {
+                        if (item.id in existingIds) continue
 
                         val video = SourceVideo(
                             sourceAccountId = account.id,
@@ -110,6 +118,7 @@ class ScanWorker(
                             continue
                         }
 
+                        existingIds.add(item.id)
                         discovered++
 
                         val pipelineJob = PipelineJob(
