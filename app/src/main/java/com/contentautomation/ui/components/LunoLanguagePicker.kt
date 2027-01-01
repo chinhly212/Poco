@@ -52,8 +52,9 @@ fun LunoLanguagePicker(
     modifier: Modifier = Modifier
 ) {
     var expanded by remember { mutableStateOf(false) }
+    var spinCount by remember { mutableStateOf(0) }
     val rotation by animateFloatAsState(
-        targetValue = if (expanded) 180f else 0f,
+        targetValue = spinCount * 360f,
         animationSpec = spring(dampingRatio = 0.62f, stiffness = 420f),
         label = "languageGlobeRotation"
     )
@@ -110,6 +111,7 @@ fun LunoLanguagePicker(
                     },
                     onClick = {
                         expanded = false
+                        if (language != selected) spinCount++
                         onSelected(language)
                     }
                 )
