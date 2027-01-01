@@ -27,10 +27,20 @@ data class AiVideoDownloadResult(
     val bytesWritten: Long
 )
 
+data class AiVideoFormat(
+    val label: String,
+    val type: String,
+    val extension: String,
+    val fileSize: Long?,
+    val url: String
+)
+
 data class AiVideoResolvedResult(
     val videoUrl: String,
     val provider: String,
-    val title: String?
+    val title: String?,
+    val thumbnail: String? = null,
+    val formats: List<AiVideoFormat> = emptyList()
 )
 
 data class AiServerHealth(
@@ -226,43 +236,65 @@ class AiVideoServerClient(
         }
     }
 
+    /**
+     * Uses GenDownload's documented REST API:
+     * POST https://gendownload.com/api/extract
+     */
     suspend fun resolveVideo(sourceUrl: String): AiVideoResolvedResult = withContext(Dispatchers.IO) {
         val normalizedUrl = sourceUrl.trim()
         require(normalizedUrl.startsWith("https://") || normalizedUrl.startsWith("http://")) {
             "Liên kết video không hợp lệ."
         }
         val request = Request.Builder()
-            .url("${baseUrl.trimEnd('/')}/download")
+            .url("https://gendownload.com/api/extract")
             .post(JSONObject().put("url", normalizedUrl).toString()
                 .toRequestBody("application/json; charset=utf-8".toMediaType()))
             .header("Accept", "application/json")
             .build()
+
         executeCancellable(request) { response ->
             val body = response.body?.string().orEmpty()
             val payload = runCatching { JSONObject(body) }.getOrNull()
             if (!response.isSuccessful) {
-                val message = payload?.optString("message")?.takeIf { it.isNotBlank() }
-                    ?: payload?.optString("detail")?.takeIf { it.isNotBlank() }
+                val detail = payload?.optString("error")?.takeIf { it.isNotBlank() }
+                    ?: payload?.optString("message")?.takeIf { it.isNotBlank() }
                     ?: "HTTP ${response.code}"
-                throw IOException("Phân tích liên kết thất bại: ${message.take(300)}")
+                throw IOException("GenDownload không phân tích được liên kết: ${detail.take(300)}")
             }
-            val json = payload ?: throw IOException("Máy chủ trả dữ liệu không hợp lệ.")
-            if (json.optString("status") != "success") {
-                throw IOException(json.optString("message").takeIf { it.isNotBlank() }
-                    ?: "Máy chủ không tìm thấy video.")
+            val json = payload ?: throw IOException("GenDownload trả dữ liệu JSON không hợp lệ.")
+            val formatsJson = json.optJSONArray("formats")
+                ?: throw IOException("GenDownload không trả danh sách định dạng tải xuống.")
+            val formats = buildList {
+                for (index in 0 until formatsJson.length()) {
+                    val item = formatsJson.optJSONObject(index) ?: continue
+                    val url = item.optString("url")
+                    if (!url.startsWith("https://")) continue
+                    add(
+                        AiVideoFormat(
+                            label = item.optString("label").ifBlank { "Chất lượng ${index + 1}" },
+                            type = item.optString("type", "video"),
+                            extension = item.optString("ext", "mp4"),
+                            fileSize = item.optLong("filesize").takeIf { it > 0L },
+                            url = url
+                        )
+                    )
+                }
             }
-            val videoUrl = json.optString("video_url")
-            if (!videoUrl.startsWith("https://") && !videoUrl.startsWith("http://")) {
-                throw IOException("Máy chủ không trả về đường dẫn video hợp lệ.")
-            }
+            if (formats.isEmpty()) throw IOException("Không tìm thấy định dạng video có thể tải.")
             AiVideoResolvedResult(
-                videoUrl = videoUrl,
-                provider = json.optString("provider", "MuChi"),
-                title = json.optString("title").takeIf { it.isNotBlank() }
+                videoUrl = formats.first().url,
+                provider = json.optString("source").ifBlank { "GenDownload" },
+                title = json.optString("title").takeIf { it.isNotBlank() },
+                thumbnail = json.optString("thumbnail").takeIf { it.startsWith("https://") },
+                formats = formats
             )
         }
     }
 
+    /**
+     * Streams the selected GenDownload /api/stream URL directly to MediaStore.
+     * The API returns tokenized streaming URLs; no intermediate proxy is used.
+     */
     suspend fun downloadResolvedVideoToGallery(
         videoUrl: String,
         saver: MediaStoreSaver,
@@ -271,28 +303,28 @@ class AiVideoServerClient(
         title: String?,
         sourceUrl: String
     ): AiVideoDownloadResult = withContext(Dispatchers.IO) {
-        val requestJson = JSONObject()
-            .put("video_url", videoUrl)
-            .put("source_url", sourceUrl)
-            .put("provider", provider.orEmpty())
+        require(videoUrl.startsWith("https://")) { "Đường dẫn tải video không hợp lệ." }
         val request = Request.Builder()
-            .url("${baseUrl.trimEnd('/')}/download/proxy")
-            .post(requestJson.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
-            .header("Accept", "video/*,application/octet-stream")
+            .url(videoUrl)
+            .get()
+            .header("Accept", "video/*,audio/*,application/octet-stream")
             .build()
 
         executeCancellable(request) { response ->
             if (!response.isSuccessful) {
                 val bodyText = response.body?.string().orEmpty()
-                val detail = runCatching { JSONObject(bodyText).optString("detail") }
-                    .getOrNull()?.takeIf { it.isNotBlank() }
-                    ?: bodyText.take(300).ifBlank { "HTTP ${response.code}" }
-                throw IOException("Không thể nhận video từ nguồn tải: ${detail.take(240)}")
+                val detail = runCatching {
+                    JSONObject(bodyText).optString("error").ifBlank {
+                        JSONObject(bodyText).optString("message")
+                    }
+                }.getOrNull()?.takeIf { it.isNotBlank() }
+                    ?: bodyText.take(240).ifBlank { "HTTP ${response.code}" }
+                throw IOException("GenDownload tải video thất bại: ${detail.take(240)}")
             }
-            val body = response.body ?: throw IOException("Nguồn video trả dữ liệu rỗng.")
+            val body = response.body ?: throw IOException("GenDownload trả dữ liệu rỗng.")
             val type = body.contentType()?.toString()?.lowercase().orEmpty()
             if (type.contains("text/html") || type.contains("application/json")) {
-                throw IOException("Nguồn tải không trả dữ liệu video.")
+                throw IOException("GenDownload không trả về tệp media hợp lệ.")
             }
             val expectedBytes = body.contentLength().takeIf { it > 0L }
             var bytesWritten = 0L
@@ -301,14 +333,14 @@ class AiVideoServerClient(
                 displayName,
                 expectedBytes
             ) { copied -> bytesWritten = copied }
+            if (bytesWritten <= 0L) throw IOException("Tệp tải xuống bị rỗng.")
             AiVideoDownloadResult(
-                provider = provider ?: "MuChi",
+                provider = provider ?: "GenDownload",
                 title = title,
                 bytesWritten = bytesWritten
             )
         }
     }
-
 
     suspend fun downloadVideo(
         sourceUrl: String,
