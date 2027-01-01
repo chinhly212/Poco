@@ -67,9 +67,9 @@ class ContentAutomationApp : Application(), Configuration.Provider {
         try {
             database
             prefs
-            Log.d("MuChiApp", "App components initialized")
+            Log.d("LunoApp", "App components initialized")
         } catch (e: Exception) {
-            Log.e("MuChiApp", "App initialization error", e)
+            Log.e("LunoApp", "App initialization error", e)
         }
     }
 
