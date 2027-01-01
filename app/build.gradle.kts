@@ -195,21 +195,6 @@ dependencies {
     // FFmpegKit references this Android exception formatter at runtime.
     implementation("com.arthenica:smart-exception-java:0.2.1")
 
-    // Google Identity authorization for per-user Google Drive access
-    implementation("com.google.android.gms:play-services-auth:22.0.0")
-
-    // ==============================
-    // Google Drive
-    // ==============================
-
-    implementation("com.google.auth:google-auth-library-oauth2-http:1.20.0")
-
-    implementation(
-        "com.google.apis:google-api-services-drive:v3-rev20240509-2.0.0"
-    )
-
-    implementation("com.google.http-client:google-http-client-gson:1.43.3")
-
     // ==============================
     // Secure Preferences & DataStore
     // ==============================
