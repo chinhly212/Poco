@@ -65,7 +65,7 @@ private data class LinkAnalysis(
 private fun cleanVideoLink(raw: String): String {
     val candidate = Regex("https?://[^\\s<>\\\"']+", RegexOption.IGNORE_CASE)
         .find(raw.trim())?.value.orEmpty()
-    return candidate.trimEnd('.', ',', ';', ':', '!', '?', ')', ']', '}', '\\u3002', '\\uFF0C')
+    return candidate.trimEnd('.', ',', ';', ':', '!', '?', ')', ']', '}')
 }
 
 private fun videoProvider(raw: String): String {
