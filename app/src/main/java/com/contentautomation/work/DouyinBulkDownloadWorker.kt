@@ -27,6 +27,7 @@ import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -219,6 +220,21 @@ class DouyinBulkDownloadWorker(
                 }
             ))
         } catch (cancelled: CancellationException) {
+            // WorkManager cancellation does not pass through the ordinary retry/error
+            // branch. Clean up partial artifacts and avoid leaving a stale DOWNLOADING
+            // row. Do not overwrite SAVED_TO_PHONE if cancellation happened during
+            // the optional Drive-backup enqueue after the gallery save completed.
+            withContext(NonCancellable + Dispatchers.IO) {
+                target.delete()
+                File(target.absolutePath + ".part").delete()
+                val latest = app.database.sourceVideoDao().findById(video.id)
+                if (latest?.status == VideoStatus.DOWNLOADING.name) {
+                    app.database.sourceVideoDao().updateStatus(
+                        video.id,
+                        VideoStatus.RETRY_PENDING.name
+                    )
+                }
+            }
             throw cancelled
         } catch (error: Exception) {
             target.delete()
