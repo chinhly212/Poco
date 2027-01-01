@@ -1,11 +1,15 @@
 // Lucian UX/UI Prompt #448 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#448
 package com.contentautomation.ui.components
 
+import android.provider.Settings
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -45,6 +49,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
 import com.contentautomation.ui.LunoLanguage
 
 @Composable
@@ -53,18 +58,31 @@ fun LunoLanguagePicker(
     onSelected: (LunoLanguage) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val reduceMotion = remember(context) {
+        runCatching {
+            Settings.Global.getFloat(
+                context.contentResolver,
+                Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f
+            ) == 0f
+        }.getOrDefault(false)
+    }
     var expanded by remember { mutableStateOf(false) }
     var spinCount by remember { mutableStateOf(0) }
     val rotation by animateFloatAsState(
         targetValue = spinCount * 360f,
-        animationSpec = spring(dampingRatio = 0.62f, stiffness = 420f),
+        animationSpec = if (reduceMotion) snap() else spring(dampingRatio = 0.62f, stiffness = 420f),
         label = "languageGlobeRotation"
     )
 
     Column(modifier = modifier, horizontalAlignment = Alignment.End) {
         Row(
             modifier = Modifier
-                .animateContentSize(animationSpec = spring(dampingRatio = 0.72f, stiffness = 360f))
+                .animateContentSize(
+                    animationSpec = if (reduceMotion) snap()
+                    else spring(dampingRatio = 0.72f, stiffness = 360f)
+                )
                 .clip(RoundedCornerShape(22.dp))
                 .background(Color(0xFFF1F3F5))
                 .clickable { expanded = !expanded }
@@ -84,8 +102,12 @@ fun LunoLanguagePicker(
             AnimatedContent(
                 targetState = selected,
                 transitionSpec = {
-                    (fadeIn() + scaleIn(initialScale = 0.92f)) togetherWith
-                        (fadeOut() + scaleOut(targetScale = 0.92f)) using SizeTransform(clip = false)
+                    if (reduceMotion) {
+                        EnterTransition.None togetherWith ExitTransition.None
+                    } else {
+                        (fadeIn() + scaleIn(initialScale = 0.92f)) togetherWith
+                            (fadeOut() + scaleOut(targetScale = 0.92f)) using SizeTransform(clip = false)
+                    }
                 },
                 label = "languageLabel"
             ) { language ->
