@@ -60,6 +60,7 @@ import com.contentautomation.video.AiVideoServerClient
 import com.contentautomation.video.MediaStoreSaver
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 private val DownloadBlue = Color(0xFF287FC1)
 private val DownloadInk = Color(0xFF18232D)
