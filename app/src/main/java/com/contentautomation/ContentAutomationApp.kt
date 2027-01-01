@@ -8,6 +8,7 @@ import androidx.work.WorkManager
 import com.contentautomation.data.db.AppDatabase
 import com.contentautomation.data.db.entity.VideoStatus
 import com.contentautomation.data.prefs.AppPreferences
+import com.contentautomation.work.PipelineWorker
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import kotlinx.coroutines.CompletableDeferred
@@ -56,6 +57,7 @@ class ContentAutomationApp : Application(), Configuration.Provider {
         super.onCreate()
         initializeAppComponents()
         reconcileInterruptedDouyinDownloads()
+        reconcileInterruptedPipelineJobs()
         initMediaEngines()
     }
 
@@ -113,6 +115,20 @@ class ContentAutomationApp : Application(), Configuration.Provider {
                 // A failed WorkManager query must not cause database rows to be
                 // reset blindly; the next app launch can safely retry reconciliation.
                 Log.e("MuChiRecovery", "Could not reconcile interrupted downloads", error)
+            }
+        }
+    }
+
+    /**
+     * Restore pending or interrupted pipeline jobs from the Room database.
+     * PipelineWorker checks each unique WorkManager chain before re-enqueueing.
+     */
+    private fun reconcileInterruptedPipelineJobs() {
+        applicationScope.launch(Dispatchers.IO) {
+            try {
+                PipelineWorker.reconcilePending(applicationContext)
+            } catch (error: Exception) {
+                Log.e("MuChiRecovery", "Could not reconcile pipeline jobs", error)
             }
         }
     }
