@@ -42,10 +42,10 @@ import kotlinx.coroutines.delay
 
 private data class AiChatLine(val text: String, val fromUser: Boolean)
 
-private val AiBg = Color(0xFF17212B)
-private val AiInk = Color(0xFFF4F7FA)
-private val AiMuted = Color(0xFF9EACBA)
-private val AiLine = Color(0xFF344454)
+private val AiBg = Color(0xFFF3F4F5)
+private val AiInk = Color(0xFF20252B)
+private val AiMuted = Color(0xFF626B75)
+private val AiLine = Color(0xFFE0E3E6)
 
 @Composable
 fun AiScreen(vm: MainViewModel) {
@@ -201,7 +201,7 @@ fun AiScreen(vm: MainViewModel) {
         // Header 52dp, trắng, đường phân cách mảnh.
         Box(
             modifier = Modifier.fillMaxWidth().height(52.dp)
-                .background(Color(0xFF1F2C39))
+                .background(Color(0xFFFFFFFF))
                 .border(width = 0.dp, color = Color.Transparent)
         ) {
             Box(Modifier.fillMaxWidth().height(1.dp).align(Alignment.BottomCenter).background(AiLine))
@@ -291,14 +291,14 @@ fun AiScreen(vm: MainViewModel) {
                         Box(
                             modifier = Modifier.fillMaxWidth(if (line.fromUser) 0.88f else 0.94f)
                                 .clip(RoundedCornerShape(14.dp))
-                                .background(if (line.fromUser) Color(0xFF2B5278) else Color(0xFF1F2C39))
+                                .background(if (line.fromUser) Color(0xFFE7F0F8) else Color(0xFFFFFFFF))
                                 .border(1.dp, AiLine, RoundedCornerShape(14.dp))
                                 .padding(horizontal = 13.dp, vertical = 11.dp)
                         ) {
                             if (!line.fromUser && line.text == animatedReply && revealing) {
                                 AnimatedAiAnswer(text = line.text, onFinished = { revealing = false })
                             } else {
-                                Text(line.text, color = Color(0xFFF4F7FA), fontSize = 14.sp, lineHeight = 20.sp)
+                                Text(line.text, color = Color(0xFF20252B), fontSize = 14.sp, lineHeight = 20.sp)
                             }
                         }
                     }
@@ -342,7 +342,7 @@ fun AiScreen(vm: MainViewModel) {
                 modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp)
                     .clip(RoundedCornerShape(24.dp))
                     .background(Color.White)
-                    .border(1.dp, Color(0xFF344454), RoundedCornerShape(24.dp))
+                    .border(1.dp, Color(0xFFE0E3E6), RoundedCornerShape(24.dp))
                     .padding(start = 16.dp, end = 7.dp, top = 6.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
