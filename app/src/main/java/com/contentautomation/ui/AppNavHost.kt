@@ -64,6 +64,7 @@ import com.contentautomation.ui.screens.SettingsScreen
 import com.contentautomation.ui.screens.SystemScreen
 import com.contentautomation.ui.screens.ApiSettingsScreen
 import com.contentautomation.ui.screens.ChatScreen
+import com.contentautomation.ui.screens.VideoEditorScreen
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 
@@ -73,6 +74,7 @@ private object MuChiRoutes {
     const val AI = "ai"
     const val CHAT = "chat"
     const val DOWNLOAD = "download"
+    const val EDITOR = "editor"
     const val SETTINGS = "settings"
     const val API = "api"
 }
@@ -382,6 +384,10 @@ fun AppNavHost(vm: MainViewModel) {
                             vm.clearErrors()
                         }
                     )
+                }
+
+                composable(MuChiRoutes.EDITOR) {
+                    VideoEditorScreen(vm = vm, onBack = { navController.popBackStack() })
                 }
 
                 composable(MuChiRoutes.WORK) {
