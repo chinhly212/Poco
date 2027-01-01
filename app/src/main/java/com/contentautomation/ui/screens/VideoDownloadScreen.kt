@@ -264,7 +264,7 @@ fun VideoDownloadScreen() {
 }
 
 private fun cleanVideoSourceLink(raw: String): String {
-    val candidate = Regex("""https?://[^\\s<>"']+""")
+    val candidate = Regex("""https?://[^\s<>"']+""")
         .find(raw.trim())
         ?.value
         .orEmpty()
