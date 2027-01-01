@@ -237,6 +237,22 @@ private val translations = mapOf(
     "Không ghi được video vào thư viện." to listOf("Không ghi được video vào thư viện.", "Unable to write the video to the library.", "无法将视频写入媒体库。"),
     "Chưa lưu Gemini API key. Vào Cài đặt → API." to listOf("Chưa lưu Gemini API key. Vào Cài đặt → API.", "Gemini API key not saved. Go to Settings → API.", "尚未保存 Gemini API 密钥。请前往设置 → API。"),
     "Chưa lưu DeepSeek API key. Vào Cài đặt → API." to listOf("Chưa lưu DeepSeek API key. Vào Cài đặt → API.", "DeepSeek API key not saved. Go to Settings → API.", "尚未保存 DeepSeek API 密钥。请前往设置 → API。"),
+
+    "Tiến trình quét kênh" to listOf("Tiến trình quét kênh", "Channel scan progress", "频道扫描进度"),
+    "Quét ngay" to listOf("Quét ngay", "Scan now", "立即扫描"),
+    "Tiếp tục tất cả" to listOf("Tiếp tục tất cả", "Resume all", "全部继续"),
+    "Chưa có công việc để tiếp tục." to listOf("Chưa có công việc để tiếp tục.", "There are no tasks to resume.", "没有可继续的任务。"),
+    "Không có công việc nào đang tạm dừng hoặc bị lỗi có thể tiếp tục." to listOf("Không có công việc nào đang tạm dừng hoặc bị lỗi có thể tiếp tục.", "There are no paused or failed tasks that can be resumed.", "没有可继续的已暂停或失败任务。"),
+    "Lọc công việc" to listOf("Lọc công việc", "Filter tasks", "筛选任务"),
+    "Chưa có công việc" to listOf("Chưa có công việc", "No tasks yet", "暂无任务"),
+    "Không tìm thấy công việc" to listOf("Không tìm thấy công việc", "No tasks found", "未找到任务"),
+    "Video được đưa vào xử lý sẽ xuất hiện tại đây" to listOf("Video được đưa vào xử lý sẽ xuất hiện tại đây", "Videos queued for processing will appear here", "提交处理的视频会显示在这里"),
+    "Hãy chọn một trạng thái khác để xem công việc." to listOf("Hãy chọn một trạng thái khác để xem công việc.", "Choose another status to view tasks.", "请选择其他状态以查看任务。"),
+    "Danh sách công việc" to listOf("Danh sách công việc", "Task list", "任务列表"),
+    "Tiếp tục" to listOf("Tiếp tục", "Resume", "继续"),
+    "Cần cập nhật quy trình" to listOf("Cần cập nhật quy trình", "Workflow update required", "需要更新工作流程"),
+    "Đã đưa công việc trở lại hàng đợi." to listOf("Đã đưa công việc trở lại hàng đợi.", "Tasks have been returned to the queue.", "任务已重新加入队列。"),
+    "Chưa cấu hình Gemini API key. Hãy vào Cài đặt để nhập khóa API." to listOf("Chưa cấu hình Gemini API key. Hãy vào Cài đặt để nhập khóa API.", "Gemini API key is not configured. Go to Settings to enter it.", "尚未配置 Gemini API 密钥。请前往设置输入密钥。"),
     "Chọn lại" to listOf("Chọn lại", "Choose again", "重新选择")
 
 )
@@ -269,6 +285,22 @@ fun translateLunoText(source: String, language: LunoLanguage): String {
             LunoLanguage.VIETNAMESE -> source
         }
     }
+    if (source.startsWith("Đã đưa ") && source.endsWith(" công việc trở lại hàng đợi.")) {
+        val count = source.removePrefix("Đã đưa ").removeSuffix(" công việc trở lại hàng đợi.")
+        return when (language) {
+            LunoLanguage.ENGLISH -> "$count tasks have been returned to the queue."
+            LunoLanguage.CHINESE -> "已将 $count 个任务重新加入队列。"
+            LunoLanguage.VIETNAMESE -> source
+        }
+    }
+    if (source.startsWith("Tải video Douyin · ") && source.endsWith(" tác vụ đang hoạt động")) {
+        val count = source.removePrefix("Tải video Douyin · ").removeSuffix(" tác vụ đang hoạt động")
+        return when (language) {
+            LunoLanguage.ENGLISH -> "Douyin video downloads · $count active tasks"
+            LunoLanguage.CHINESE -> "抖音视频下载 · $count 个活动任务"
+            LunoLanguage.VIETNAMESE -> source
+        }
+    }
     val prefixes = listOf(
         Triple("Biệt danh: ", "Nickname: ", "昵称："),
         Triple("ID: ", "ID: ", "ID："),
@@ -295,7 +327,8 @@ fun translateLunoText(source: String, language: LunoLanguage): String {
         Triple("Công đoạn hiện tại: ", "Current stage: ", "当前阶段："),
         Triple("Tạo nhóm (", "Create group (", "创建群组（"),
         Triple("Bản dịch: ", "Translation: ", "译文："),
-        Triple("Định dạng khả dụng: ", "Available formats: ", "可用格式：")
+        Triple("Định dạng khả dụng: ", "Available formats: ", "可用格式："),
+        Triple("Gemini chưa thể phản hồi. Chi tiết: ", "Gemini could not respond. Details: ", "Gemini 暂时无法回复。详情：")
     )
     prefixes.forEach { (vi, en, zh) ->
         if (source.startsWith(vi)) return (if (language == LunoLanguage.ENGLISH) en else if (language == LunoLanguage.CHINESE) zh else vi) + source.removePrefix(vi)
