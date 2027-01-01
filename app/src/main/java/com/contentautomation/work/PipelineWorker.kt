@@ -12,6 +12,7 @@ import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -140,13 +141,30 @@ class PipelineWorker(
                     val sourceDisplayName = "MuChi_Goc_${video.id.take(8)}.mp4"
                     val sourceUri = MediaStoreSaver(applicationContext)
                         .saveVideoToGallery(optimized, sourceDisplayName)
-                    DriveBackupWorker.enqueue(
-                        applicationContext,
-                        sourceUri,
-                        sourceDisplayName,
-                        "video_${video.id}_source"
-                    )
-                    next(PipelineStage.SPEECH_TO_TEXT, "Đã tối ưu video không logo, lưu vào điện thoại và đưa vào hàng đợi sao lưu Drive.")
+                    // The gallery save is the primary result. Keep the stage transition and
+                    // backup enqueue together so cancellation cannot leave ANALYZE to save a
+                    // second copy on the next run.
+                    withContext(NonCancellable) {
+                        val backupQueued = try {
+                            DriveBackupWorker.enqueue(
+                                applicationContext,
+                                sourceUri,
+                                sourceDisplayName,
+                                "video_${video.id}_source"
+                            )
+                            true
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            false
+                        }
+                        val message = if (backupQueued) {
+                            "Đã tối ưu video, lưu vào thư viện và đưa vào hàng đợi sao lưu Drive."
+                        } else {
+                            "Đã lưu video nguồn vào thư viện; không thể xếp hàng sao lưu Drive, có thể thử lại sau."
+                        }
+                        next(PipelineStage.SPEECH_TO_TEXT, message)
+                    }
                 }
 
                 PipelineStage.SPEECH_TO_TEXT -> {
@@ -250,35 +268,52 @@ class PipelineWorker(
                     val processedDisplayName = "MuChi_VI_${video.id.take(8)}.mp4"
                     val savedUri = MediaStoreSaver(applicationContext)
                         .saveVideoToGallery(dubbed, processedDisplayName)
-                    DriveBackupWorker.enqueue(
-                        applicationContext,
-                        savedUri,
-                        processedDisplayName,
-                        "video_${video.id}_processed"
-                    )
+                    // Persist the successful gallery export before queuing optional cloud backup.
+                    // NonCancellable prevents a stop between save and checkpoint from exporting
+                    // another duplicate when WorkManager retries this stage.
+                    withContext(NonCancellable) {
+                        val processedDao = db.processedVideoDao()
+                        val existing = processedDao.findBySourceId(video.id)
+                        val translated = File(workDir, "translated-vi.txt")
+                            .takeIf { it.exists() }?.readText(Charsets.UTF_8)
+                        val row = if (existing == null) {
+                            ProcessedVideo(
+                                sourceVideoId = video.id,
+                                originalPath = findOriginalVideo(workDir)?.absolutePath,
+                                processedPath = dubbed.absolutePath,
+                                descriptionVi = translated,
+                                status = VideoStatus.SAVED_TO_PHONE.name
+                            )
+                        } else {
+                            existing.copy(
+                                processedPath = dubbed.absolutePath,
+                                descriptionVi = translated ?: existing.descriptionVi,
+                                status = VideoStatus.SAVED_TO_PHONE.name
+                            )
+                        }
+                        processedDao.insert(row)
+                        db.sourceVideoDao().updateStatus(video.id, VideoStatus.SAVED_TO_PHONE.name)
 
-                    val processedDao = db.processedVideoDao()
-                    val existing = processedDao.findBySourceId(video.id)
-                    val translated = File(workDir, "translated-vi.txt")
-                        .takeIf { it.exists() }?.readText(Charsets.UTF_8)
-                    val row = if (existing == null) {
-                        ProcessedVideo(
-                            sourceVideoId = video.id,
-                            originalPath = findOriginalVideo(workDir)?.absolutePath,
-                            processedPath = dubbed.absolutePath,
-                            descriptionVi = translated,
-                            status = VideoStatus.SAVED_TO_PHONE.name
-                        )
-                    } else {
-                        existing.copy(
-                            processedPath = dubbed.absolutePath,
-                            descriptionVi = translated ?: existing.descriptionVi,
-                            status = VideoStatus.SAVED_TO_PHONE.name
-                        )
+                        val backupQueued = try {
+                            DriveBackupWorker.enqueue(
+                                applicationContext,
+                                savedUri,
+                                processedDisplayName,
+                                "video_${video.id}_processed"
+                            )
+                            true
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            false
+                        }
+                        val message = if (backupQueued) {
+                            "Đã xuất video vào thư viện và đưa vào hàng đợi sao lưu Drive: $savedUri"
+                        } else {
+                            "Đã xuất video vào thư viện; không thể xếp hàng sao lưu Drive: $savedUri"
+                        }
+                        next(PipelineStage.VERIFY, message)
                     }
-                    processedDao.insert(row)
-                    db.sourceVideoDao().updateStatus(video.id, VideoStatus.SAVED_TO_PHONE.name)
-                    next(PipelineStage.VERIFY, "Đã xuất video vào thư viện: $savedUri")
                 }
 
                 PipelineStage.VERIFY -> {
@@ -304,10 +339,14 @@ class PipelineWorker(
 
             Result.success()
         } catch (e: CancellationException) {
-            dao.update(job.copy(
-                status = PipelineStatus.PENDING,
-                updatedAt = System.currentTimeMillis()
-            ))
+            // The coroutine is already cancelled; use a non-cancellable context so the
+            // pending checkpoint is not lost before WorkManager retries the job.
+            withContext(NonCancellable) {
+                dao.update(job.copy(
+                    status = PipelineStatus.PENDING,
+                    updatedAt = System.currentTimeMillis()
+                ))
+            }
             throw e
         } catch (e: Exception) {
             val retryCount = job.retries + 1
