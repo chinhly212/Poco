@@ -253,6 +253,14 @@ private val translations = mapOf(
     "Cần cập nhật quy trình" to listOf("Cần cập nhật quy trình", "Workflow update required", "需要更新工作流程"),
     "Đã đưa công việc trở lại hàng đợi." to listOf("Đã đưa công việc trở lại hàng đợi.", "Tasks have been returned to the queue.", "任务已重新加入队列。"),
     "Chưa cấu hình Gemini API key. Hãy vào Cài đặt để nhập khóa API." to listOf("Chưa cấu hình Gemini API key. Hãy vào Cài đặt để nhập khóa API.", "Gemini API key is not configured. Go to Settings to enter it.", "尚未配置 Gemini API 密钥。请前往设置输入密钥。"),
+
+    "Mở Douyin, Kuaishou, Bilibili… Nhấn Chia sẻ rồi sao chép URL video." to listOf("Mở Douyin, Kuaishou, Bilibili… Nhấn Chia sẻ rồi sao chép URL video.", "Open Douyin, Kuaishou, or Bilibili… Tap Share and copy the video URL.", "打开抖音、快手或哔哩哔哩……点击分享并复制视频链接。"),
+    "Dán URL vào ô nhập phía trên, sau đó nhấn “Phân tích link”." to listOf("Dán URL vào ô nhập phía trên, sau đó nhấn “Phân tích link”.", "Paste the URL into the field above, then tap “Analyze link”.", "将 URL 粘贴到上方输入框，然后点击“解析链接”。"),
+    "Chọn định dạng hoặc chất lượng phù hợp rồi nhấn tải xuống. Video sẽ được lưu trực tiếp vào máy." to listOf("Chọn định dạng hoặc chất lượng phù hợp rồi nhấn tải xuống. Video sẽ được lưu trực tiếp vào máy.", "Choose a format or quality, then tap Download. The video will be saved directly to your device.", "选择合适的格式或画质，然后点击下载。视频将直接保存到设备。"),
+    "Tài khoản này hiện không được phép sử dụng MuChi. Vui lòng liên hệ quản trị viên." to listOf("Tài khoản này hiện không được phép sử dụng LUNO. Vui lòng liên hệ quản trị viên.", "This account is currently not allowed to use LUNO. Please contact the administrator.", "此账号目前无权使用 LUNO。请联系管理员。"),
+    "Chưa lấy được UIFID từ phiên Douyin. Hãy tải lại trang, chờ đăng nhập hoàn tất rồi bấm lưu phiên lại. Không thể quét kênh nếu thiếu cookie này." to listOf("Chưa lấy được UIFID từ phiên Douyin. Hãy tải lại trang, chờ đăng nhập hoàn tất rồi bấm lưu phiên lại. Không thể quét kênh nếu thiếu cookie này.", "Could not retrieve UIFID from the Douyin session. Reload the page, wait for sign-in to finish, then save the session again. Channel scanning requires this cookie.", "无法从抖音会话获取 UIFID。请重新加载页面，等待登录完成后再次保存会话。缺少此 Cookie 将无法扫描频道。"),
+    "Không đọc được cookie. Hãy đăng nhập lại rồi thử lưu phiên." to listOf("Không đọc được cookie. Hãy đăng nhập lại rồi thử lưu phiên.", "Unable to read cookies. Sign in again and try saving the session.", "无法读取 Cookie。请重新登录后再尝试保存会话。"),
+    "Đang tải…" to listOf("Đang tải…", "Loading…", "正在加载…"),
     "Chọn lại" to listOf("Chọn lại", "Choose again", "重新选择")
 
 )
