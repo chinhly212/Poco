@@ -34,10 +34,6 @@ class AppPreferences(private val context: Context) {
         val KEY_MAX_RETRY = intPreferencesKey("max_retry")
         val KEY_DEFAULT_HASHTAG = stringPreferencesKey("default_hashtag")
 
-        val KEY_DRIVE_FOLDER_ID =
-            stringPreferencesKey("drive_folder_id")
-
-
         val KEY_FOREGROUND_ENABLED =
             booleanPreferencesKey("foreground_enabled")
     }
@@ -70,11 +66,6 @@ class AppPreferences(private val context: Context) {
     val defaultHashtag: Flow<String> =
         context.dataStore.data.map {
             it[KEY_DEFAULT_HASHTAG] ?: "#thienlaolucqianqian"
-        }
-
-    val driveFolderId: Flow<String> =
-        context.dataStore.data.map {
-            it[KEY_DRIVE_FOLDER_ID] ?: ""
         }
 
 
