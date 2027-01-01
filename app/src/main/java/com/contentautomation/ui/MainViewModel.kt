@@ -55,6 +55,14 @@ data class DouyinDownloadProgressUiState(
 class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private val application = app as ContentAutomationApp
+
+    private fun localizedUiMessage(source: String): String {
+        val languageCode = application.getSharedPreferences(
+            "luno_language",
+            android.content.Context.MODE_PRIVATE
+        ).getString("code", "vi")
+        return translateLunoText(source, LunoLanguage.fromCode(languageCode))
+    }
     private val userSupportRepository by lazy { UserSupportRepository(app.applicationContext) }
 
     private val _scanProgress = MutableStateFlow(ScanProgressUiState())
@@ -777,7 +785,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (enabledAccounts.isEmpty()) {
                     android.widget.Toast.makeText(
                         application,
-                        "Chưa có nguồn đang bật. Hãy thêm tài khoản tại Cài đặt trước khi quét.",
+                        localizedUiMessage("Chưa có nguồn đang bật. Hãy thêm tài khoản tại Cài đặt trước khi quét."),
                         android.widget.Toast.LENGTH_LONG
                     ).show()
                     return@launch
@@ -798,7 +806,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     )
                 android.widget.Toast.makeText(
                     application,
-                    "Đã gửi lệnh quét ${enabledAccounts.size} nguồn. Kết quả sẽ xuất hiện trong Công việc.",
+                    localizedUiMessage("Đã gửi lệnh quét ${enabledAccounts.size} nguồn. Kết quả sẽ xuất hiện trong Công việc."),
                     android.widget.Toast.LENGTH_LONG
                 ).show()
             } catch (e: Exception) {
@@ -810,7 +818,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 )
                 android.widget.Toast.makeText(
                     application,
-                    "Không thể bắt đầu quét: " + (e.message ?: "lỗi không xác định"),
+                    localizedUiMessage("Không thể bắt đầu quét: " + (e.message ?: "lỗi không xác định")),
                     android.widget.Toast.LENGTH_LONG
                 ).show()
             }
