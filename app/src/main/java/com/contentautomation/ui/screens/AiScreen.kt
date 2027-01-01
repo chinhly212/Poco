@@ -42,10 +42,10 @@ import kotlinx.coroutines.delay
 
 private data class AiChatLine(val text: String, val fromUser: Boolean)
 
-private val AiBg = Color(0xFFF9FAFB)
-private val AiInk = Color(0xFF18181B)
-private val AiMuted = Color(0xFF71717A)
-private val AiLine = Color(0xFFE4E4E7)
+private val AiBg = Color(0xFF17212B)
+private val AiInk = Color(0xFFF4F7FA)
+private val AiMuted = Color(0xFF9EACBA)
+private val AiLine = Color(0xFF344454)
 
 @Composable
 fun AiScreen(vm: MainViewModel) {
@@ -201,7 +201,7 @@ fun AiScreen(vm: MainViewModel) {
         // Header 52dp, trắng, đường phân cách mảnh.
         Box(
             modifier = Modifier.fillMaxWidth().height(52.dp)
-                .background(Color.White)
+                .background(Color(0xFF1F2C39))
                 .border(width = 0.dp, color = Color.Transparent)
         ) {
             Box(Modifier.fillMaxWidth().height(1.dp).align(Alignment.BottomCenter).background(AiLine))
@@ -291,14 +291,14 @@ fun AiScreen(vm: MainViewModel) {
                         Box(
                             modifier = Modifier.fillMaxWidth(if (line.fromUser) 0.88f else 0.94f)
                                 .clip(RoundedCornerShape(14.dp))
-                                .background(if (line.fromUser) Color(0xFFF1F1F3) else Color.White)
+                                .background(if (line.fromUser) Color(0xFF2B5278) else Color(0xFF1F2C39))
                                 .border(1.dp, AiLine, RoundedCornerShape(14.dp))
                                 .padding(horizontal = 13.dp, vertical = 11.dp)
                         ) {
                             if (!line.fromUser && line.text == animatedReply && revealing) {
                                 AnimatedAiAnswer(text = line.text, onFinished = { revealing = false })
                             } else {
-                                Text(line.text, color = AiInk, fontSize = 14.sp, lineHeight = 20.sp)
+                                Text(line.text, color = Color(0xFFF4F7FA), fontSize = 14.sp, lineHeight = 20.sp)
                             }
                         }
                     }
@@ -342,13 +342,13 @@ fun AiScreen(vm: MainViewModel) {
                 modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp)
                     .clip(RoundedCornerShape(24.dp))
                     .background(Color.White)
-                    .border(1.dp, Color(0xFFD4D4D8), RoundedCornerShape(24.dp))
+                    .border(1.dp, Color(0xFF344454), RoundedCornerShape(24.dp))
                     .padding(start = 16.dp, end = 7.dp, top = 6.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     if (input.isEmpty()) {
-                        Text("Nhắn tin hoặc dán link...", color = Color(0xFFA1A1AA), fontSize = 13.sp, maxLines = 1)
+                        Text("Nhắn tin hoặc dán link...", color = Color(0xFF718096), fontSize = 13.sp, maxLines = 1)
                     }
                     BasicTextField(
                         value = input,
