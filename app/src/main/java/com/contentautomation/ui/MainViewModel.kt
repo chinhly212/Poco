@@ -1,8 +1,6 @@
 package com.contentautomation.ui
 
 import android.app.Application
-import android.os.Environment
-import android.os.StatFs
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.Observer
@@ -24,15 +22,6 @@ import java.util.Date
 import java.util.Locale
 import java.util.UUID
 
-
-data class DriveUiState(
-    val connected: Boolean = false,
-    val loading: Boolean = false,
-    val account: DriveAccountInfo? = null,
-    val files: List<DriveFileItem> = emptyList(),
-    val message: String? = null,
-    val autoBackupEnabled: Boolean = true
-)
 
 data class ApiConnectionStatus(
     val checking: Boolean = false,
@@ -433,45 +422,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // PHONE STORAGE
-
-    val phoneStorage: StateFlow<StorageInfo> =
-        flow {
-            try {
-                val stat = StatFs(
-                    Environment.getDataDirectory().path
-                )
-
-                val total =
-                    stat.blockCountLong * stat.blockSizeLong
-
-                val available =
-                    stat.availableBlocksLong * stat.blockSizeLong
-
-                val used = total - available
-
-                emit(
-                    StorageInfo(
-                        usedGb = used /
-                            (1024f * 1024f * 1024f),
-                        totalGb = total /
-                            (1024f * 1024f * 1024f)
-                    )
-                )
-
-            } catch (e: Exception) {
-                Log.e(
-                    "MainViewModel",
-                    "Lỗi đọc bộ nhớ điện thoại",
-                    e
-                )
-
-                emit(StorageInfo(0f, 0f))
-            }
-        }.stateIn(
-            viewModelScope,
-            SharingStarted.WhileSubscribed(5000),
-            StorageInfo(0f, 0f)
-        )
 
     // PLATFORM WEB SESSIONS: encrypted locally, one login per platform.
     fun hasPlatformSession(platform: String): Boolean =
