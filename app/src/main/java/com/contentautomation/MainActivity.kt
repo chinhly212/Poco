@@ -17,8 +17,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.viewinterop.AndroidView
-import android.widget.VideoView
 import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -54,32 +52,29 @@ class MainActivity : ComponentActivity() {
             val vm: MainViewModel = viewModel()
             val updateManager = remember { AppUpdateManager(applicationContext) }
             val scope = rememberCoroutineScope()
-            var showSplash by remember { mutableStateOf(true) }
             var updateState by remember { mutableStateOf<UpdateUiState>(UpdateUiState.Idle) }
             var recheckAfterSkip by remember { mutableStateOf(false) }
 
-            // Lần mở app đầu tiên sau splash.
-            LaunchedEffect(showSplash) {
-                if (!showSplash) {
-                    updateState = UpdateUiState.Checking
-                    try {
-                        val update = updateManager.checkForUpdate()
-                        updateState = if (update != null) {
-                            UpdateUiState.Available(update)
-                        } else {
-                            UpdateUiState.Idle
-                        }
-                    } catch (error: Exception) {
-                        updateState = UpdateUiState.CheckFailed(
-                            error.message ?: "Không thể kết nối máy chủ cập nhật. Hãy kiểm tra Internet rồi thử lại."
-                        )
+            // Mở thẳng giao diện chính, không phát video splash.
+            LaunchedEffect(Unit) {
+                updateState = UpdateUiState.Checking
+                try {
+                    val update = updateManager.checkForUpdate()
+                    updateState = if (update != null) {
+                        UpdateUiState.Available(update)
+                    } else {
+                        UpdateUiState.Idle
                     }
+                } catch (error: Exception) {
+                    updateState = UpdateUiState.CheckFailed(
+                        error.message ?: "Không thể kết nối máy chủ cập nhật. Hãy kiểm tra Internet rồi thử lại."
+                    )
                 }
             }
 
             // Nếu người dùng bỏ qua rồi đưa app xuống nền và mở lại, kiểm tra lại ngay.
             LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-                if (!showSplash && recheckAfterSkip) {
+                if (recheckAfterSkip) {
                     recheckAfterSkip = false
                     scope.launch {
                         updateState = UpdateUiState.Checking
@@ -100,28 +95,7 @@ class MainActivity : ComponentActivity() {
             }
 
             Box(modifier = Modifier.fillMaxSize()) {
-                if (showSplash) {
-                    AndroidView(
-                        modifier = Modifier.fillMaxSize(),
-                        factory = { context ->
-                            VideoView(context).apply {
-                                setVideoPath("android.resource://${context.packageName}/${R.raw.muchi_splash}")
-                                setOnPreparedListener { player ->
-                                    player.isLooping = false
-                                    player.setVolume(0f, 0f)
-                                    start()
-                                }
-                                setOnCompletionListener { showSplash = false }
-                                setOnErrorListener { _, _, _ ->
-                                    showSplash = false
-                                    true
-                                }
-                            }
-                        }
-                    )
-                } else {
-                    AppNavHost(vm)
-                }
+                AppNavHost(vm)
 
                 AppUpdateDialog(
                     state = updateState,
