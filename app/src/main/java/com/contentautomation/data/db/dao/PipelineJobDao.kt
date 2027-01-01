@@ -22,6 +22,13 @@ interface PipelineJobDao {
 
     @Query("""
         SELECT * FROM pipeline_jobs
+        WHERE status IN ('PENDING', 'RUNNING')
+        ORDER BY updatedAt ASC
+    """)
+    suspend fun findRecoverable(): List<PipelineJob>
+
+    @Query("""
+        SELECT * FROM pipeline_jobs
         WHERE status = 'PENDING'
         ORDER BY updatedAt ASC
         LIMIT 1
