@@ -48,10 +48,22 @@ jobs:
         run: |
           gradle --no-daemon --parallel --build-cache -PbuildNumber=${GITHUB_RUN_NUMBER} :app:testDebugUnitTest :app:assembleDebug
 
-      - name: Upload debug APKs
+      - name: Verify single universal APK
+        shell: bash
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug-universal.apk"
+          if [ ! -f "$APK" ]; then
+            APK="app/build/outputs/apk/debug/app-debug.apk"
+          fi
+          test -f "$APK"
+          mkdir -p dist
+          cp "$APK" dist/MuChi.apk
+          test "$(find dist -maxdepth 1 -type f -name '*.apk' | wc -l)" -eq 1
+
+      - name: Upload one main APK
         uses: actions/upload-artifact@v4
         with:
-          name: poco-chat-debug-apks
-          path: app/build/outputs/apk/debug/*.apk
+          name: MuChi-APK
+          path: dist/MuChi.apk
           if-no-files-found: error
           retention-days: 14
