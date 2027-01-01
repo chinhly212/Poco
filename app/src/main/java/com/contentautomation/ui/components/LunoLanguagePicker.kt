@@ -5,7 +5,6 @@ import android.provider.Settings
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -21,11 +20,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Language
@@ -47,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
@@ -68,6 +65,16 @@ fun LunoLanguagePicker(
             ) == 0f
         }.getOrDefault(false)
     }
+    val accessibilityDescription = when (selected) {
+        LunoLanguage.VIETNAMESE -> "Ngôn ngữ: Tiếng Việt. Mở danh sách ngôn ngữ"
+        LunoLanguage.ENGLISH -> "Language: English. Open language choices"
+        LunoLanguage.CHINESE -> "语言：简体中文。打开语言选项"
+    }
+    val selectedLabel = when (selected) {
+        LunoLanguage.VIETNAMESE -> "Đã chọn"
+        LunoLanguage.ENGLISH -> "Selected"
+        LunoLanguage.CHINESE -> "已选择"
+    }
     var expanded by remember { mutableStateOf(false) }
     var spinCount by remember { mutableStateOf(0) }
     val rotation by animateFloatAsState(
@@ -85,9 +92,9 @@ fun LunoLanguagePicker(
                 )
                 .clip(RoundedCornerShape(22.dp))
                 .background(Color(0xFFF1F3F5))
-                .clickable { expanded = !expanded }
+                .clickable(role = Role.Button) { expanded = !expanded }
                 .semantics {
-                    contentDescription = "Language: ${selected.nativeName}. Open language choices"
+                    contentDescription = accessibilityDescription
                 }
                 .padding(start = 9.dp, end = 11.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -130,7 +137,7 @@ fun LunoLanguagePicker(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(language.nativeName, modifier = Modifier.weight(1f))
                             if (language == selected) {
-                                Icon(Icons.Outlined.Check, contentDescription = "Selected", tint = MaterialTheme.colorScheme.primary)
+                                Icon(Icons.Outlined.Check, contentDescription = selectedLabel, tint = MaterialTheme.colorScheme.primary)
                             }
                         }
                     },
