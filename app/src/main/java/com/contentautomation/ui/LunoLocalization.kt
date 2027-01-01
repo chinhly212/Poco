@@ -274,6 +274,53 @@ private val translations = mapOf(
     "Không thể đồng bộ Chat." to listOf("Không thể đồng bộ Chat.", "Unable to sync Chat.", "无法同步聊天。"),
     "Có lỗi khi thao tác với Chat." to listOf("Có lỗi khi thao tác với Chat.", "An error occurred while using Chat.", "聊天操作时发生错误。"),
     "Không thể lưu hồ sơ." to listOf("Không thể lưu hồ sơ.", "Unable to save the profile.", "无法保存个人资料。"),
+
+    "Chưa chạy quét kênh." to listOf("Chưa chạy quét kênh.", "No channel scan has run yet.", "尚未扫描频道。"),
+    "Đang chờ tải…" to listOf("Đang chờ tải…", "Waiting to download…", "等待下载…"),
+    "Đã lưu vào Movies" to listOf("Đã lưu vào Movies", "Saved to Movies", "已保存到 Movies"),
+    "Tải thất bại" to listOf("Tải thất bại", "Download failed", "下载失败"),
+    "Đã hủy" to listOf("Đã hủy", "Cancelled", "已取消"),
+    "Đang chuẩn bị tải…" to listOf("Đang chuẩn bị tải…", "Preparing download…", "正在准备下载…"),
+    "Đang chờ lượt tải…" to listOf("Đang chờ lượt tải…", "Waiting for download slot…", "正在等待下载队列…"),
+    "Đang quét các kênh..." to listOf("Đang quét các kênh...", "Scanning channels…", "正在扫描频道…"),
+    "Đang chờ bắt đầu quét..." to listOf("Đang chờ bắt đầu quét...", "Waiting for scan to start…", "等待开始扫描…"),
+    "Lượt quét thất bại. Xem thông báo hệ thống để biết nguyên nhân." to listOf("Lượt quét thất bại. Xem thông báo hệ thống để biết nguyên nhân.", "The scan failed. Check system notifications for details.", "扫描失败。请查看系统通知了解原因。"),
+    "Lượt quét đã bị hủy." to listOf("Lượt quét đã bị hủy.", "The scan was cancelled.", "扫描已取消。"),
+    "Đang kiểm tra trực tiếp với nhà cung cấp…" to listOf("Đang kiểm tra trực tiếp với nhà cung cấp…", "Checking directly with the provider…", "正在直接向服务提供商验证…"),
+    "Nhà cung cấp API chưa được hỗ trợ." to listOf("Nhà cung cấp API chưa được hỗ trợ.", "This API provider is not supported.", "暂不支持此 API 服务提供商。"),
+    "API key không được để trống." to listOf("API key không được để trống.", "API key cannot be empty.", "API 密钥不能为空。"),
+    "Không xác định được nguyên nhân. Hãy kiểm tra mạng và API key." to listOf("Không xác định được nguyên nhân. Hãy kiểm tra mạng và API key.", "The cause could not be determined. Check your network and API key.", "无法确定原因。请检查网络和 API 密钥。"),
+    "Khóa API đã được xóa khỏi vùng lưu trữ mã hóa trên điện thoại." to listOf("Khóa API đã được xóa khỏi vùng lưu trữ mã hóa trên điện thoại.", "The API key was removed from encrypted storage on this phone.", "API 密钥已从此手机的加密存储中删除。"),
+    "Phiên đăng nhập đã được lưu mã hóa trên điện thoại." to listOf("Phiên đăng nhập đã được lưu mã hóa trên điện thoại.", "The login session was saved in encrypted storage on this phone.", "登录会话已加密保存在此手机上。"),
+    "Phiên đăng nhập đã được xóa khỏi điện thoại." to listOf("Phiên đăng nhập đã được xóa khỏi điện thoại.", "The login session was removed from this phone.", "登录会话已从此手机删除。"),
+    "Nền tảng không hợp lệ." to listOf("Nền tảng không hợp lệ.", "Invalid platform.", "平台无效。"),
+    "Không lấy được phiên đăng nhập từ trang web. Hãy đăng nhập hoàn tất rồi thử lại." to listOf("Không lấy được phiên đăng nhập từ trang web. Hãy đăng nhập hoàn tất rồi thử lại.", "Could not retrieve the website login session. Complete sign-in and try again.", "无法获取网页登录会话。请完成登录后重试。"),
+    "Chỉ hỗ trợ tài khoản Douyin hoặc Kuaishou." to listOf("Chỉ hỗ trợ tài khoản Douyin hoặc Kuaishou.", "Only Douyin and Kuaishou accounts are supported.", "仅支持抖音和快手账号。"),
+    "ID tài khoản không được để trống." to listOf("ID tài khoản không được để trống.", "Account ID cannot be empty.", "账号 ID 不能为空。"),
+    "Không đọc được ID từ đường dẫn tài khoản." to listOf("Không đọc được ID từ đường dẫn tài khoản.", "Could not read an ID from the account link.", "无法从账号链接中读取 ID。"),
+    "Bộ đọc hồ sơ của nền tảng chưa được hỗ trợ." to listOf("Bộ đọc hồ sơ của nền tảng chưa được hỗ trợ.", "This platform's profile reader is not supported yet.", "暂不支持此平台的个人资料读取器。"),
+    "Không thể thay đổi trạng thái tài khoản." to listOf("Không thể thay đổi trạng thái tài khoản.", "Unable to change the account status.", "无法更改账号状态。"),
+    "Không thể xóa tài khoản nguồn." to listOf("Không thể xóa tài khoản nguồn.", "Unable to delete the source account.", "无法删除来源账号。"),
+    "Hãy dán liên kết trang cá nhân đầy đủ, bắt đầu bằng https://" to listOf("Hãy dán liên kết trang cá nhân đầy đủ, bắt đầu bằng https://", "Paste the full profile URL beginning with https://", "请粘贴以 https:// 开头的完整个人主页链接"),
+    "Đang kết nối Douyin và chuẩn bị lấy trang video đầu tiên…" to listOf("Đang kết nối Douyin và chuẩn bị lấy trang video đầu tiên…", "Connecting to Douyin and preparing to fetch the first video page…", "正在连接抖音并准备获取第一个视频页面…"),
+    "Không tìm thấy kênh Douyin." to listOf("Không tìm thấy kênh Douyin.", "Douyin channel not found.", "未找到抖音频道。"),
+    "Chức năng này chỉ dành cho kênh Douyin." to listOf("Chức năng này chỉ dành cho kênh Douyin.", "This feature is only available for Douyin channels.", "此功能仅适用于抖音频道。"),
+    "Phiên Douyin chưa kết nối. Hãy đăng nhập Douyin trong Cài đặt." to listOf("Phiên Douyin chưa kết nối. Hãy đăng nhập Douyin trong Cài đặt.", "Douyin session is not connected. Sign in to Douyin in Settings.", "抖音会话尚未连接。请在设置中登录抖音。"),
+    "Bạn chưa chọn video nào." to listOf("Bạn chưa chọn video nào.", "You haven't selected any videos.", "你尚未选择任何视频。"),
+    "Đang đưa video đã chọn vào hàng đợi tải…" to listOf("Đang đưa video đã chọn vào hàng đợi tải…", "Adding selected videos to the download queue…", "正在将所选视频加入下载队列…"),
+    "Không thể tạo hàng đợi tải video." to listOf("Không thể tạo hàng đợi tải video.", "Unable to create the video download queue.", "无法创建视频下载队列。"),
+    "Không thể đưa video vào hàng đợi." to listOf("Không thể đưa video vào hàng đợi.", "Unable to add the video to the queue.", "无法将视频加入队列。"),
+    "Chưa có nguồn đang bật. Hãy thêm tài khoản tại Cài đặt trước khi quét." to listOf("Chưa có nguồn đang bật. Hãy thêm tài khoản tại Cài đặt trước khi quét.", "No sources are enabled. Add an account in Settings before scanning.", "尚未启用任何来源。请先在设置中添加账号再扫描。"),
+    "Không thể tạo tác vụ quét." to listOf("Không thể tạo tác vụ quét.", "Unable to create the scan task.", "无法创建扫描任务。"),
+    "lỗi không xác định" to listOf("lỗi không xác định", "unknown error", "未知错误"),
+    "Công đoạn chưa được hỗ trợ tiếp tục tự động." to listOf("Công đoạn chưa được hỗ trợ tiếp tục tự động.", "This stage cannot be resumed automatically.", "此阶段暂不支持自动继续。"),
+    "Không thể đưa công việc trở lại hàng đợi." to listOf("Không thể đưa công việc trở lại hàng đợi.", "Unable to return the task to the queue.", "无法将任务重新加入队列。"),
+    "Không thể dừng công việc." to listOf("Không thể dừng công việc.", "Unable to stop the task.", "无法停止任务。"),
+    "Không thể bật hoặc tắt dịch vụ nền." to listOf("Không thể bật hoặc tắt dịch vụ nền.", "Unable to enable or disable the background service.", "无法启用或停用后台服务。"),
+    "Không thể thay đổi hệ thống." to listOf("Không thể thay đổi hệ thống.", "Unable to change the system state.", "无法更改系统状态。"),
+    "Không thể khôi phục trạng thái hệ thống" to listOf("Không thể khôi phục trạng thái hệ thống", "Unable to restore system state", "无法恢复系统状态"),
+    "Không thể lưu trạng thái hệ thống" to listOf("Không thể lưu trạng thái hệ thống", "Unable to save system state", "无法保存系统状态"),
+    "Không thể thay đổi trạng thái hệ thống" to listOf("Không thể thay đổi trạng thái hệ thống", "Unable to change system state", "无法更改系统状态"),
     "Chọn lại" to listOf("Chọn lại", "Choose again", "重新选择")
 
 )
@@ -295,6 +342,112 @@ fun translateLunoText(source: String, language: LunoLanguage): String {
         return when (language) {
             LunoLanguage.ENGLISH -> "Showing up to $count tasks."
             LunoLanguage.CHINESE -> "最多显示 $count 个任务。"
+            LunoLanguage.VIETNAMESE -> source
+        }
+    }
+    val completedScan = Regex("""Hoàn tất: (\\d+) kênh · (\\d+) video mới · (\\d+) công việc\\.""").matchEntire(source)
+    if (completedScan != null) {
+        val channels = completedScan.groupValues[1]
+        val videos = completedScan.groupValues[2]
+        val tasks = completedScan.groupValues[3]
+        return when (language) {
+            LunoLanguage.ENGLISH -> "Completed: $channels channels · $videos new videos · $tasks tasks."
+            LunoLanguage.CHINESE -> "已完成：$channels 个频道 · $videos 个新视频 · $tasks 个任务。"
+            LunoLanguage.VIETNAMESE -> source
+        }
+    }
+    val pageScan = Regex("""Đã lấy được (\\d+) video · đang (quét trang tiếp theo|hoàn tất danh sách)…""").matchEntire(source)
+    if (pageScan != null) {
+        val count = pageScan.groupValues[1]
+        val nextPage = pageScan.groupValues[2] == "quét trang tiếp theo"
+        return when (language) {
+            LunoLanguage.ENGLISH -> if (nextPage) "Retrieved $count videos · scanning the next page…" else "Retrieved $count videos · finishing the list…"
+            LunoLanguage.CHINESE -> if (nextPage) "已获取 $count 个视频 · 正在扫描下一页…" else "已获取 $count 个视频 · 正在完成列表…"
+            LunoLanguage.VIETNAMESE -> source
+        }
+    }
+    val libraryDone = Regex("""Hoàn tất: (\\d+) video · lưu mới (\\d+) video\\. Hãy chọn video muốn tải\\.""").matchEntire(source)
+    if (libraryDone != null) {
+        val total = libraryDone.groupValues[1]
+        val saved = libraryDone.groupValues[2]
+        return when (language) {
+            LunoLanguage.ENGLISH -> "Completed: $total videos · $saved new videos saved. Choose videos to download."
+            LunoLanguage.CHINESE -> "已完成：共 $total 个视频 · 新保存 $saved 个视频。请选择要下载的视频。"
+            LunoLanguage.VIETNAMESE -> source
+        }
+    }
+    val queuedVideos = Regex("""Đã xác nhận (\\d+) video để tải trực tiếp về điện thoại(?: · (\\d+) video đang tải hoặc đã lưu nên được bỏ qua)?\\.""").matchEntire(source)
+    if (queuedVideos != null) {
+        val queued = queuedVideos.groupValues[1]
+        val skipped = queuedVideos.groupValues[2]
+        return when (language) {
+            LunoLanguage.ENGLISH -> if (skipped.isBlank()) "$queued videos queued for direct download to your phone." else "$queued videos queued for direct download; $skipped already downloading or saved videos were skipped."
+            LunoLanguage.CHINESE -> if (skipped.isBlank()) "已将 $queued 个视频加入队列，直接下载到手机。" else "已将 $queued 个视频加入直接下载队列；跳过了 $skipped 个正在下载或已保存的视频。"
+            LunoLanguage.VIETNAMESE -> source
+        }
+    }
+    if (source.startsWith("Đã gửi lệnh quét ") && source.endsWith(" nguồn. Kết quả sẽ xuất hiện trong Công việc.")) {
+        val count = source.removePrefix("Đã gửi lệnh quét ").removeSuffix(" nguồn. Kết quả sẽ xuất hiện trong Công việc.")
+        return when (language) {
+            LunoLanguage.ENGLISH -> "Scan started for $count sources. Results will appear in Tasks."
+            LunoLanguage.CHINESE -> "已开始扫描 $count 个来源。结果将显示在任务页面。"
+            LunoLanguage.VIETNAMESE -> source
+        }
+    }
+    if (source.startsWith("Không thể bắt đầu quét: ")) {
+        val detail = source.removePrefix("Không thể bắt đầu quét: ")
+        return when (language) {
+            LunoLanguage.ENGLISH -> "Unable to start scan: $detail"
+            LunoLanguage.CHINESE -> "无法开始扫描：$detail"
+            LunoLanguage.VIETNAMESE -> source
+        }
+    }
+    if (source.startsWith("Bạn chưa đăng nhập ") && source.contains(". Hãy đăng nhập ") && source.endsWith(" trước khi thêm tài khoản theo dõi.")) {
+        val platform = source.removePrefix("Bạn chưa đăng nhập ").substringBefore(". Hãy đăng nhập ")
+        return when (language) {
+            LunoLanguage.ENGLISH -> "You are not signed in to $platform. Sign in to $platform before adding a followed account."
+            LunoLanguage.CHINESE -> "你尚未登录 $platform。请先登录 $platform，再添加关注账号。"
+            LunoLanguage.VIETNAMESE -> source
+        }
+    }
+    if (source.startsWith("Liên kết này không thuộc nền tảng ") && source.endsWith(" đã chọn.")) {
+        val platform = source.removePrefix("Liên kết này không thuộc nền tảng ").removeSuffix(" đã chọn.")
+        return when (language) {
+            LunoLanguage.ENGLISH -> "This link does not belong to the selected $platform platform."
+            LunoLanguage.CHINESE -> "此链接不属于所选的 $platform 平台。"
+            LunoLanguage.VIETNAMESE -> source
+        }
+    }
+    if (source.startsWith("Đã xác minh hồ sơ ") && source.contains(" trên ")) {
+        val profile = source.removePrefix("Đã xác minh hồ sơ ").substringBefore(" trên ")
+        val platform = source.substringAfter(" trên ").removeSuffix(".")
+        return when (language) {
+            LunoLanguage.ENGLISH -> "Verified $profile's profile on $platform."
+            LunoLanguage.CHINESE -> "已在 $platform 上验证 $profile 的个人资料。"
+            LunoLanguage.VIETNAMESE -> source
+        }
+    }
+    if (source.startsWith("Đã kết nối thành công: ")) {
+        val name = source.removePrefix("Đã kết nối thành công: ")
+        return when (language) {
+            LunoLanguage.ENGLISH -> "Successfully connected: $name"
+            LunoLanguage.CHINESE -> "连接成功：$name"
+            LunoLanguage.VIETNAMESE -> source
+        }
+    }
+    if (source.startsWith("Đã xóa API · ")) {
+        val provider = source.removePrefix("Đã xóa API · ")
+        return when (language) {
+            LunoLanguage.ENGLISH -> "API removed · $provider"
+            LunoLanguage.CHINESE -> "已删除 API · $provider"
+            LunoLanguage.VIETNAMESE -> source
+        }
+    }
+    if (source.startsWith("Công đoạn ") && source.endsWith(" chưa được hỗ trợ tiếp tục tự động.")) {
+        val stage = source.removePrefix("Công đoạn ").removeSuffix(" chưa được hỗ trợ tiếp tục tự động.")
+        return when (language) {
+            LunoLanguage.ENGLISH -> "The $stage stage cannot be resumed automatically."
+            LunoLanguage.CHINESE -> "$stage 阶段暂不支持自动继续。"
             LunoLanguage.VIETNAMESE -> source
         }
     }
