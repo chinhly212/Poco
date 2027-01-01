@@ -38,7 +38,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -63,7 +62,7 @@ fun LunoLanguagePicker(
         Row(
             modifier = Modifier
                 .clip(RoundedCornerShape(22.dp))
-                .background(Color(0xFFF7F7F8))
+                .background(MaterialTheme.colorScheme.surfaceVariant)
                 .clickable { expanded = !expanded }
                 .semantics {
                     contentDescription = "Language: ${selected.nativeName}. Open language choices"
@@ -75,7 +74,7 @@ fun LunoLanguagePicker(
             Icon(
                 Icons.Outlined.Language,
                 contentDescription = null,
-                tint = Color(0xFF6A57F2),
+                tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(19.dp).graphicsLayer { rotationZ = rotation }
             )
             AnimatedContent(
@@ -89,7 +88,7 @@ fun LunoLanguagePicker(
                 Text(
                     language.nativeName,
                     fontSize = 11.sp,
-                    color = Color(0xFF24232A),
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1
                 )
             }
