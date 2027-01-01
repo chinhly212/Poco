@@ -85,8 +85,8 @@ fun ApiSettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
             ) {
                 Text(title, color = ApiInk, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Text(
-                    if (saved && state?.connected != false) "Đã lưu khóa" else "Chưa lưu khóa",
-                    color = if (saved && state?.connected != false) ApiTeal else ApiMuted,
+                    if (saved) "Đã lưu khóa" else "Chưa lưu khóa",
+                    color = if (saved) ApiTeal else ApiMuted,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium
                 )
