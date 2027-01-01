@@ -20,6 +20,8 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.contentautomation.ContentAutomationApp
 import com.contentautomation.MainActivity
+import com.contentautomation.ui.LunoLanguage
+import com.contentautomation.ui.translateLunoText
 import com.contentautomation.data.db.entity.VideoStatus
 import com.contentautomation.video.MediaStoreSaver
 import com.yausername.youtubedl_android.YoutubeDL
@@ -201,11 +203,17 @@ class DouyinBulkDownloadWorker(
     }
 
     private fun createForegroundInfo(videoId: String, message: String): ForegroundInfo {
+        val languageCode = applicationContext.getSharedPreferences(
+            "luno_language",
+            Context.MODE_PRIVATE
+        ).getString("code", "vi")
+        val language = LunoLanguage.fromCode(languageCode)
+        val localizedMessage = translateLunoText(message, language)
         val channelId = "muchi_douyin_downloads"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val manager = applicationContext.getSystemService(NotificationManager::class.java)
             manager.createNotificationChannel(
-                NotificationChannel(channelId, "Tải video Douyin", NotificationManager.IMPORTANCE_LOW).apply {
+                NotificationChannel(channelId, translateLunoText("Tải video Douyin", language), NotificationManager.IMPORTANCE_LOW).apply {
                     setShowBadge(false)
                 }
             )
@@ -217,8 +225,8 @@ class DouyinBulkDownloadWorker(
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         val notification = NotificationCompat.Builder(applicationContext, channelId)
-            .setContentTitle("MuChi · Tải Douyin")
-            .setContentText(message)
+            .setContentTitle(translateLunoText("LUNO · Tải Douyin", language))
+            .setContentText(localizedMessage)
             .setSmallIcon(android.R.drawable.stat_sys_download)
             .setContentIntent(pendingIntent)
             .setOngoing(true)
