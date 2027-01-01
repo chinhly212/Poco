@@ -66,6 +66,7 @@ import com.contentautomation.ui.screens.SystemScreen
 import com.contentautomation.ui.screens.ApiSettingsScreen
 import com.contentautomation.ui.screens.ChatScreen
 import com.contentautomation.ui.screens.VideoEditorScreen
+import com.contentautomation.ui.screens.VideoDownloadScreen
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 
@@ -410,7 +411,7 @@ fun AppNavHost(vm: MainViewModel) {
                 }
 
                 composable(MuChiRoutes.DOWNLOAD) {
-                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
+                    VideoDownloadScreen()
                 }
 
                 composable(MuChiRoutes.SETTINGS) {
