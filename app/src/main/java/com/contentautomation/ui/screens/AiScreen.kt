@@ -31,6 +31,7 @@ import com.contentautomation.ContentAutomationApp
 import com.contentautomation.data.db.entity.AiChatMessage
 import com.contentautomation.ui.MainViewModel
 import com.contentautomation.video.AiVideoServerClient
+import com.contentautomation.video.AiVideoChatResult
 import com.contentautomation.video.AiChatTurn
 import com.contentautomation.video.MediaStoreSaver
 import kotlinx.coroutines.launch
@@ -93,8 +94,17 @@ fun AiScreen(vm: MainViewModel) {
                                 val chatHistory = lines.dropLast(1).takeLast(12).map {
                                     AiChatTurn(if (it.fromUser) "user" else "assistant", it.text)
                                 }
+                                val savedApiKeys = vm.getSavedApiKeys()
                                 val response = runCatching {
-                                    server.sendChat(prompt, vm.getSavedApiKeys(), chatHistory)
+                                    val geminiKey = savedApiKeys["gemini"]
+                                    if (sourceUrl == null && !geminiKey.isNullOrBlank()) {
+                                        AiVideoChatResult(
+                                            type = "text",
+                                            message = server.sendGeminiChat(prompt, geminiKey, chatHistory)
+                                        )
+                                    } else {
+                                        server.sendChat(prompt, savedApiKeys, chatHistory)
+                                    }
                                 }
                                 val serverReply = response.getOrNull()
                                 val resolvedUrl = serverReply?.videoUrl
@@ -151,7 +161,12 @@ fun AiScreen(vm: MainViewModel) {
                                             ?: response.exceptionOrNull()?.message
                                             ?: "Trợ lý không trả lời."
                                         vm.reportAiIssue("MuChi AI chưa thể phản hồi", diagnostic)
-                                        appendLine(AiChatLine("Xin lỗi chủ nhân, hiện tại tôi chưa thể trả lời. Tôi đã ghi nhận sự cố trong thông báo hệ thống.", false))
+                                        appendLine(
+                                            AiChatLine(
+                                                "Gemini/AI chưa thể phản hồi. Chi tiết: ${diagnostic.take(350)}",
+                                                false
+                                            )
+                                        )
                                     } else if (
                                         reply.contains("GEMINI_API_KEY", ignoreCase = true) ||
                                         reply.contains("OPENROUTER_API_KEY", ignoreCase = true) ||
