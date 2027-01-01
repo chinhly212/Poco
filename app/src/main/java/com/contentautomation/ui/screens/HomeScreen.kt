@@ -76,6 +76,7 @@ fun HomeScreen(
      }
     }
    }
+   Spacer(Modifier.height(48.dp)) // Hạ cụm 4 khung xuống khoảng 3 cm
    BoxWithConstraints(Modifier.fillMaxWidth()) {
     val gap=10.dp
     val tileWidth=(maxWidth-gap)/2
