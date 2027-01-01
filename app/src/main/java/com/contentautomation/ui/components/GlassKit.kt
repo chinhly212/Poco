@@ -11,6 +11,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import com.contentautomation.ui.LunoText as LocalizedText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -113,7 +114,7 @@ fun GText(
     color: Color = GlassColors.Ink,
     align: TextAlign? = null
 ) {
-    Text(
+    LocalizedText(
         text = text,
         modifier = modifier,
         fontSize = size,
