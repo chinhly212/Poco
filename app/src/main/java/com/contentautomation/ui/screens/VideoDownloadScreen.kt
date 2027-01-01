@@ -47,6 +47,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.contentautomation.video.AiVideoResolvedResult
+import com.contentautomation.video.AiVideoFormat
 import com.contentautomation.video.AiVideoServerClient
 import com.contentautomation.video.MediaStoreSaver
 import kotlinx.coroutines.delay
@@ -66,6 +67,11 @@ fun VideoDownloadScreen() {
 
     var link by remember { mutableStateOf("") }
     var resolved by remember { mutableStateOf<AiVideoResolvedResult?>(null) }
+    var selectedFormat by remember { mutableStateOf<AiVideoFormat?>(null) }
+
+    LaunchedEffect(resolved) {
+        selectedFormat = resolved?.formats?.firstOrNull()
+    }
     var isAnalyzing by remember { mutableStateOf(false) }
     var isDownloading by remember { mutableStateOf(false) }
     var analysisRequest by remember { mutableStateOf(0) }
@@ -323,6 +329,33 @@ fun VideoDownloadScreen() {
                         style = MaterialTheme.typography.bodySmall,
                         color = DownloadMuted
                     )
+                    Text(
+                        "CHỌN CHẤT LƯỢNG",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = DownloadInk,
+                        fontWeight = FontWeight.Bold
+                    )
+                    result.formats.forEach { format ->
+                        val isSelected = selectedFormat?.url == format.url
+                        TextButton(
+                            onClick = { selectedFormat = format },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !isDownloading
+                        ) {
+                            Text(
+                                text = buildString {
+                                    append(if (isSelected) "✓ " else "○ ")
+                                    append(format.label)
+                                    if (format.extension.isNotBlank()) append(" · ${format.extension.uppercase()}")
+                                    format.fileSize?.let { size ->
+                                        append(" · ")
+                                        append(String.format(java.util.Locale.getDefault(), "%.1f MB", size / 1048576.0))
+                                    }
+                                },
+                                color = if (isSelected) DownloadBlue else DownloadInk
+                            )
+                        }
+                    }
                     Button(
                         onClick = {
                             isDownloading = true
@@ -334,7 +367,7 @@ fun VideoDownloadScreen() {
                                         .replace(Regex("""[\\/:*?"<>|]"""), "_")
                                         .take(90)
                                     val saved = client.downloadResolvedVideoToGallery(
-                                        videoUrl = result.videoUrl,
+                                        videoUrl = selectedFormat?.url ?: result.videoUrl,
                                         saver = saver,
                                         displayName = displayName,
                                         provider = result.provider,
