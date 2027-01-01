@@ -268,11 +268,12 @@ class AiVideoServerClient(
                 for (index in 0 until formatsJson.length()) {
                     val item = formatsJson.optJSONObject(index) ?: continue
                     val url = item.optString("url")
-                    if (!url.startsWith("https://")) continue
+                    val type = item.optString("type", "video")
+                    if (type != "video" || !url.startsWith("https://")) continue
                     add(
                         AiVideoFormat(
                             label = item.optString("label").ifBlank { "Chất lượng ${index + 1}" },
-                            type = item.optString("type", "video"),
+                            type = type,
                             extension = item.optString("ext", "mp4"),
                             fileSize = item.optLong("filesize").takeIf { it > 0L },
                             url = url
