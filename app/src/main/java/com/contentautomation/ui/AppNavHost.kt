@@ -539,7 +539,7 @@ private fun AddAccountDialog(
 ) {
 
     var platform by remember {
-        mutableStateOf("")
+        mutableStateOf("Douyin")
     }
     var platformMenuExpanded by remember { mutableStateOf(false) }
 
