@@ -1,4 +1,4 @@
-name: Build MuChi Direct APK
+name: Build LUNO Direct APK
 
 on:
   workflow_dispatch:
@@ -60,10 +60,10 @@ jobs:
           for APK in "${APK_FILES[@]}"; do
             BASE="$(basename "$APK")"
             case "$BASE" in
-              *arm64-v8a*) TARGET="$APK_DIR/MuChi-arm64-v8a.apk" ;;
-              *armeabi-v7a*) TARGET="$APK_DIR/MuChi-armeabi-v7a.apk" ;;
-              *universal*) TARGET="$APK_DIR/MuChi-universal.apk" ;;
-              *) TARGET="$APK_DIR/MuChi-debug.apk" ;;
+              *arm64-v8a*) TARGET="$APK_DIR/LUNO-arm64-v8a.apk" ;;
+              *armeabi-v7a*) TARGET="$APK_DIR/LUNO-armeabi-v7a.apk" ;;
+              *universal*) TARGET="$APK_DIR/LUNO-universal.apk" ;;
+              *) TARGET="$APK_DIR/LUNO-debug.apk" ;;
             esac
             if [ "$APK" != "$TARGET" ]; then
               mv "$APK" "$TARGET"
@@ -76,8 +76,8 @@ jobs:
         run: |
           set -euo pipefail
           APK_DIR="app/build/outputs/apk/debug"
-          ARM64_APK="$APK_DIR/MuChi-arm64-v8a.apk"
-          ARM32_APK="$APK_DIR/MuChi-armeabi-v7a.apk"
+          ARM64_APK="$APK_DIR/LUNO-arm64-v8a.apk"
+          ARM32_APK="$APK_DIR/LUNO-armeabi-v7a.apk"
           test -s "$ARM64_APK"
           test -s "$ARM32_APK"
           export ARM64_SHA="$(sha256sum "$ARM64_APK" | awk '{print $1}')"
@@ -91,11 +91,11 @@ jobs:
               "releaseNotes": "Sửa lỗi và cải thiện độ ổn định của ứng dụng.",
               "assets": {
                   "arm64-v8a": {
-                      "apkUrl": "https://github.com/chinhly212/Poco/releases/download/latest-build/MuChi-arm64-v8a.apk",
+                      "apkUrl": "https://github.com/chinhly212/Poco/releases/download/latest-build/LUNO-arm64-v8a.apk",
                       "apkSha256": os.environ["ARM64_SHA"]
                   },
                   "armeabi-v7a": {
-                      "apkUrl": "https://github.com/chinhly212/Poco/releases/download/latest-build/MuChi-armeabi-v7a.apk",
+                      "apkUrl": "https://github.com/chinhly212/Poco/releases/download/latest-build/LUNO-armeabi-v7a.apk",
                       "apkSha256": os.environ["ARM32_SHA"]
                   }
               }
@@ -108,8 +108,8 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest-build
-          name: "Bản build mới nhất (MuChi APK)"
+          name: "Bản build mới nhất (LUNO APK)"
           files: |
-            app/build/outputs/apk/debug/MuChi-*.apk
+            app/build/outputs/apk/debug/LUNO-*.apk
             update.json
           overwrite: true
