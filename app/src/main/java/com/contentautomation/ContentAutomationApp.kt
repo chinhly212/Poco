@@ -87,14 +87,14 @@ class ContentAutomationApp : Application(), Configuration.Provider {
                 isEngineInitialized = true
                 engineInitializationError = null
                 mediaEnginesReady.complete(true)
-                Log.d("MuChiEngine", "YoutubeDL and FFmpeg initialized; local downloads are ready")
+                Log.d("LunoEngine", "YoutubeDL and FFmpeg initialized; local downloads are ready")
             } catch (e: Exception) {
                 isEngineInitialized = false
                 engineInitializationError = e.message
                 if (!mediaEnginesReady.isCompleted) {
                     mediaEnginesReady.complete(false)
                 }
-                Log.e("MuChiEngine", "Media engine initialization failed", e)
+                Log.e("LunoEngine", "Media engine initialization failed", e)
             }
         }
     }
