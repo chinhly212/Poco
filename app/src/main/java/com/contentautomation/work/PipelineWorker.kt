@@ -15,6 +15,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.concurrent.TimeUnit
 
 class PipelineWorker(
     ctx: Context,
@@ -54,7 +55,7 @@ class PipelineWorker(
             val jobs = app.database.pipelineJobDao().findRecoverable()
 
             for (job in jobs) {
-                val infos = workManager.getWorkInfosForUniqueWork(uniqueWorkName(job.id)).get()
+                val infos = workManager.getWorkInfosForUniqueWork(uniqueWorkName(job.id)).get(10, TimeUnit.SECONDS)
                 val hasActiveWork = infos.any { info ->
                     info.state == WorkInfo.State.ENQUEUED ||
                         info.state == WorkInfo.State.BLOCKED ||
