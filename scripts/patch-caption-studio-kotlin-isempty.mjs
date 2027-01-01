@@ -10,8 +10,8 @@ const files = [
 for (const relative of files) {
   const target = path.join(root, relative);
   const source = fs.readFileSync(target, "utf8");
-  const oldToken = "configExtension.publications.isEmpty";
-  const newToken = "configExtension.publications.isEmpty()";
+  const oldToken = "configExtension.publications.isEmpty)";
+  const newToken = "configExtension.publications.isEmpty())";
   const oldCount = source.split(oldToken).length - 1;
   const newCount = source.split(newToken).length - 1;
 
@@ -26,7 +26,7 @@ for (const relative of files) {
   const updated = source.replace(oldToken, newToken);
   fs.writeFileSync(target, updated, "utf8");
   const verified = fs.readFileSync(target, "utf8");
-  if (!verified.includes(newToken) || verified.includes(oldToken + ";")) {
+  if (!verified.includes(newToken) || verified.includes(oldToken)) {
     throw new Error(`Read-after-write verification failed for ${relative}`);
   }
   console.log(`Patched Kotlin isEmpty() call: ${relative}`);
