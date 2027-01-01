@@ -13,6 +13,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileInputStream
@@ -21,6 +23,12 @@ import java.io.IOException
 import java.io.InputStream
 
 class MediaStoreSaver(private val context: Context) {
+
+    companion object {
+        // Shared by saver instances so simultaneous workers in this process cannot
+        // choose the same display name between the existence check and insert.
+        private val mediaStoreNameMutex = Mutex()
+    }
 
     suspend fun saveVideoToGallery(sourceFile: File, displayName: String): Uri {
         if (!sourceFile.isFile) throw IOException("Không tìm thấy video cần lưu.")
@@ -73,14 +81,10 @@ class MediaStoreSaver(private val context: Context) {
             inputStream.close()
             throw IOException("Không tạo được thư mục Movies trên điện thoại.")
         }
-        val outputFile = File(moviesDir, safeName).let { candidate ->
-            if (!candidate.exists()) candidate else File(
-                moviesDir,
-                "${candidate.nameWithoutExtension}_${System.currentTimeMillis()}.mp4"
-            )
-        }
+        val requestedFile = File(moviesDir, safeName)
+        val outputFile = reserveUniqueLegacyFile(moviesDir, requestedFile)
         return try {
-            val copied = FileOutputStream(outputFile).use { output ->
+            val copied = FileOutputStream(outputFile, false).use { output ->
                 inputStream.use { source -> copyStreamCancellable(source, output).also { output.flush() } }
             }
             verifyCopiedBytes(copied, expectedBytes)
@@ -101,6 +105,52 @@ class MediaStoreSaver(private val context: Context) {
         }
     }
 
+    /**
+     * Atomically reserves a free filename. createNewFile() prevents two workers
+     * from both passing an exists() check and then truncating the same file.
+     */
+    private fun reserveUniqueLegacyFile(directory: File, requested: File): File {
+        val base = requested.nameWithoutExtension
+        val extension = requested.extension.ifBlank { "mp4" }
+        for (index in 0 until 10_000) {
+            val suffix = if (index == 0) "" else "_$index"
+            val candidate = File(directory, "$base$suffix.$extension")
+            try {
+                if (candidate.createNewFile()) return candidate
+            } catch (error: IOException) {
+                throw IOException("Không thể tạo tệp video trong Movies.", error)
+            }
+        }
+        throw IOException("Không tìm được tên tệp video chưa được sử dụng.")
+    }
+
+    private suspend fun uniqueMediaStoreDisplayName(requestedName: String): String =
+        mediaStoreNameMutex.withLock {
+            val resolver = context.contentResolver
+            val collection = MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+            val base = requestedName.substringBeforeLast(".mp4", requestedName)
+            val projection = arrayOf(MediaStore.Video.Media.DISPLAY_NAME)
+            val selection = "${MediaStore.Video.Media.RELATIVE_PATH}=? AND ${MediaStore.Video.Media.DISPLAY_NAME}=?"
+            val relativePath = Environment.DIRECTORY_MOVIES + "/"
+
+            fun exists(name: String): Boolean {
+                return resolver.query(
+                    collection,
+                    projection,
+                    selection,
+                    arrayOf(relativePath, name),
+                    null
+                )?.use { it.moveToFirst() } ?: false
+            }
+
+            if (!exists(requestedName)) return@withLock requestedName
+            for (index in 1 until 10_000) {
+                val candidate = "$base_$index.mp4"
+                if (!exists(candidate)) return@withLock candidate
+            }
+            throw IOException("Không tìm được tên video chưa được sử dụng trong Movies.")
+        }
+
     private suspend fun saveMediaStoreStream(
         inputStream: InputStream,
         safeName: String,
@@ -108,8 +158,9 @@ class MediaStoreSaver(private val context: Context) {
         onBytesCopied: (Long) -> Unit
     ): Uri {
         val resolver = context.contentResolver
+        val uniqueName = uniqueMediaStoreDisplayName(safeName)
         val values = ContentValues().apply {
-            put(MediaStore.Video.Media.DISPLAY_NAME, safeName)
+            put(MediaStore.Video.Media.DISPLAY_NAME, uniqueName)
             put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
             put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES)
             put(MediaStore.Video.Media.IS_PENDING, 1)
