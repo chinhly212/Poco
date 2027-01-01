@@ -1,5 +1,6 @@
 package com.contentautomation.video
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -13,6 +14,8 @@ import org.json.JSONObject
 import org.json.JSONArray
 import java.io.File
 import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.concurrent.TimeUnit
 
 data class AiVideoDownloadResult(
@@ -264,117 +267,141 @@ class AiVideoServerClient(
         destination: File,
         onProgress: suspend (downloadedBytes: Long, totalBytes: Long?) -> Unit = { _, _ -> }
     ): AiVideoDownloadResult = withContext(Dispatchers.IO) {
-            destination.parentFile?.mkdirs()
-            val resolveRequest = Request.Builder()
-                .url("${baseUrl.trimEnd('/')}/download")
-                .post(JSONObject().put("url", sourceUrl).toString()
+        val parent = destination.absoluteFile.parentFile
+            ?: throw IOException("Không xác định được thư mục lưu video.")
+        if (!parent.isDirectory && !parent.mkdirs()) {
+            throw IOException("Không thể tạo thư mục lưu video.")
+        }
+        val temporary = File(
+            parent,
+            destination.name + ".part-" + java.util.UUID.randomUUID()
+        )
+        val resolveRequest = Request.Builder()
+            .url("${baseUrl.trimEnd('/')}/download")
+            .post(JSONObject().put("url", sourceUrl).toString()
+                .toRequestBody("application/json; charset=utf-8".toMediaType()))
+            .header("Accept", "application/json")
+            .build()
+
+        try {
+            val payload = client.newCall(resolveRequest).execute().use { response ->
+                val body = response.body?.string().orEmpty()
+                if (!response.isSuccessful) {
+                    val errorPayload = runCatching { JSONObject(body) }.getOrNull()
+                    val message = errorPayload?.optString("message")
+                        ?.takeIf { it.isNotBlank() }
+                        ?: errorPayload?.optString("detail")?.takeIf { it.isNotBlank() }
+                    val providerErrors = (errorPayload?.optJSONArray("provider_errors")
+                        ?: errorPayload?.optJSONArray("errors"))?.let { errors ->
+                        buildList {
+                            for (index in 0 until errors.length()) {
+                                errors.optString(index).takeIf { it.isNotBlank() }?.let(::add)
+                            }
+                        }
+                    }.orEmpty()
+                    val detail = buildList {
+                        message?.let(::add)
+                        addAll(providerErrors)
+                    }.joinToString("\\n").ifBlank { body.take(500) }
+                    throw IOException("Máy chủ không tìm được video: $detail")
+                }
+                JSONObject(body)
+            }
+
+            if (payload.optString("status") != "success") {
+                throw IOException(payload.optString("message", "Máy chủ không tìm được video."))
+            }
+            val videoUrl = payload.optString("video_url")
+            if (!videoUrl.startsWith("https://") && !videoUrl.startsWith("http://")) {
+                throw IOException("Máy chủ không trả về đường dẫn video hợp lệ.")
+            }
+
+            val proxyPayload = JSONObject()
+                .put("video_url", videoUrl)
+                .put("source_url", sourceUrl)
+                .put("provider", payload.optString("provider", ""))
+            val proxyRequest = Request.Builder()
+                .url("${baseUrl.trimEnd('/')}/download/proxy")
+                .post(proxyPayload.toString()
                     .toRequestBody("application/json; charset=utf-8".toMediaType()))
-                .header("Accept", "application/json")
+                .header("Accept", "video/*,application/octet-stream")
                 .build()
 
-            try {
-                val payload = client.newCall(resolveRequest).execute().use { response ->
-                    val body = response.body?.string().orEmpty()
-                    if (!response.isSuccessful) {
-                        val errorPayload = runCatching { JSONObject(body) }.getOrNull()
-                        val message = errorPayload?.optString("message")
-                            ?.takeIf { it.isNotBlank() }
-                            ?: errorPayload?.optString("detail")?.takeIf { it.isNotBlank() }
-                        val providerErrors = (errorPayload?.optJSONArray("provider_errors")
-                            ?: errorPayload?.optJSONArray("errors"))?.let { errors ->
-                            buildList {
-                                for (index in 0 until errors.length()) {
-                                    errors.optString(index).takeIf { it.isNotBlank() }?.let(::add)
-                                }
+            val bytes = client.newCall(proxyRequest).execute().use { response ->
+                if (!response.isSuccessful) {
+                    val bodyText = response.body?.string().orEmpty()
+                    val detail = runCatching { JSONObject(bodyText).optString("detail") }
+                        .getOrNull()?.takeIf { it.isNotBlank() }
+                        ?: bodyText.take(400).ifBlank { "HTTP ${response.code}" }
+                    throw IOException("Không thể nhận video qua máy chủ: $detail")
+                }
+                val body = response.body ?: throw IOException("Máy chủ trả dữ liệu video rỗng.")
+                val contentType = body.contentType()?.toString()?.lowercase().orEmpty()
+                if (contentType.contains("text/html") || contentType.contains("application/json")) {
+                    throw IOException("Máy chủ không trả dữ liệu video ($contentType).")
+                }
+                val expectedBytes = body.contentLength().takeIf { it > 0L }
+                var copied = 0L
+                var lastReported = 0L
+                temporary.outputStream().buffered().use { output ->
+                    body.byteStream().use { input ->
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            output.write(buffer, 0, count)
+                            copied += count
+                            if (copied - lastReported >= 256 * 1024 ||
+                                (expectedBytes != null && copied >= expectedBytes)) {
+                                output.flush()
+                                onProgress(copied, expectedBytes)
+                                lastReported = copied
                             }
-                        }.orEmpty()
-                        val detail = buildList {
-                            message?.let(::add)
-                            addAll(providerErrors)
-                        }.joinToString("\\n").ifBlank { body.take(500) }
-                        throw IOException("Máy chủ không tìm được video: ${detail}")
-                    }
-                    JSONObject(body)
-                }
-
-                if (payload.optString("status") != "success") {
-                    throw IOException(payload.optString("message", "Máy chủ không tìm được video."))
-                }
-
-                val videoUrl = payload.optString("video_url")
-                if (!videoUrl.startsWith("https://") && !videoUrl.startsWith("http://")) {
-                    throw IOException("Máy chủ không trả về đường dẫn video hợp lệ.")
-                }
-
-                // Never fetch the CDN URL directly from Android. The server proxy
-                // handles CDN 409 responses and falls back to its server-side yt-dlp.
-                val proxyPayload = JSONObject()
-                    .put("video_url", videoUrl)
-                    .put("source_url", sourceUrl)
-                    .put("provider", payload.optString("provider", ""))
-                val proxyRequest = Request.Builder()
-                    .url("${baseUrl.trimEnd('/')}/download/proxy")
-                    .post(proxyPayload.toString()
-                        .toRequestBody("application/json; charset=utf-8".toMediaType()))
-                    .header("Accept", "video/*,application/octet-stream")
-                    .build()
-
-                val bytes = client.newCall(proxyRequest).execute().use { response ->
-                    if (!response.isSuccessful) {
-                        val bodyText = response.body?.string().orEmpty()
-                        val detail = runCatching { JSONObject(bodyText).optString("detail") }
-                            .getOrNull()?.takeIf { it.isNotBlank() }
-                            ?: bodyText.take(400).ifBlank { "HTTP ${response.code}" }
-                        throw IOException("Không thể nhận video qua máy chủ: ${detail}")
-                    }
-                    val body = response.body ?: throw IOException("Máy chủ trả dữ liệu video rỗng.")
-                    val contentType = body.contentType()?.toString()?.lowercase().orEmpty()
-                    if (contentType.contains("text/html") || contentType.contains("application/json")) {
-                        throw IOException("Máy chủ không trả dữ liệu video (${contentType}).")
-                    }
-                    val expectedBytes = body.contentLength().takeIf { it > 0L }
-                    var copied = 0L
-                    var lastReported = 0L
-                    destination.outputStream().buffered().use { output ->
-                        body.byteStream().use { input ->
-                            val buffer = ByteArray(64 * 1024)
-                            while (true) {
-                                val count = input.read(buffer)
-                                if (count < 0) break
-                                output.write(buffer, 0, count)
-                                copied += count
-                                if (copied - lastReported >= 256 * 1024 || (expectedBytes != null && copied >= expectedBytes)) {
-                                    output.flush()
-                                    onProgress(copied, expectedBytes)
-                                    lastReported = copied
-                                }
-                            }
-                            output.flush()
                         }
+                        output.flush()
                     }
-                    if (copied > lastReported) onProgress(copied, expectedBytes)
-                    if (copied <= 0L) throw IOException("Video tải về bị rỗng.")
-                    if (expectedBytes != null && copied != expectedBytes) {
-                        throw IOException("Video chưa tải đủ dữ liệu: ${copied}/${expectedBytes} byte.")
-                    }
-                    copied
                 }
-
-                if (!destination.exists() || destination.length() != bytes || bytes <= 0L) {
-                    throw IOException("Không xác minh được file video sau khi tải.")
+                if (copied > lastReported) onProgress(copied, expectedBytes)
+                if (copied <= 0L) throw IOException("Video tải về bị rỗng.")
+                if (expectedBytes != null && copied != expectedBytes) {
+                    throw IOException("Video chưa tải đủ dữ liệu: $copied/$expectedBytes byte.")
                 }
-
-                AiVideoDownloadResult(
-                    provider = payload.optString("provider", "MuChi"),
-                    title = payload.optString("title").takeIf { it.isNotBlank() },
-                    bytesWritten = bytes
-                )
-            } catch (error: Exception) {
-                destination.delete()
-                if (error is IOException) throw error
-                throw IOException("Không thể tải video qua máy chủ: ${error.message ?: error.javaClass.simpleName}", error)
+                copied
             }
+
+            if (!temporary.isFile || temporary.length() != bytes || bytes <= 0L) {
+                throw IOException("Không xác minh được file video sau khi tải.")
+            }
+            try {
+                Files.move(
+                    temporary.toPath(),
+                    destination.canonicalFile.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE
+                )
+            } catch (_: Exception) {
+                Files.move(
+                    temporary.toPath(),
+                    destination.canonicalFile.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING
+                )
+            }
+            AiVideoDownloadResult(
+                provider = payload.optString("provider", "MuChi"),
+                title = payload.optString("title").takeIf { it.isNotBlank() },
+                bytesWritten = bytes
+            )
+        } catch (error: Exception) {
+            temporary.delete()
+            if (error is CancellationException) throw error
+            if (error is IOException) throw error
+            throw IOException(
+                "Không thể tải video qua máy chủ: ${error.message ?: error.javaClass.simpleName}",
+                error
+            )
         }
+    }
 
     companion object {
         const val DEFAULT_BASE_URL = "https://ai-video-server-59tj.onrender.com"
