@@ -139,8 +139,78 @@ class AiVideoServerClient(
         }
     }
 
+    /**
+     * Sends text chat directly to Google's Gemini Interactions API.
+     * This avoids depending on the separate Render server for ordinary AI chat.
+     */
+    suspend fun sendGeminiChat(
+        message: String,
+        apiKey: String,
+        history: List<AiChatTurn> = emptyList()
+    ): String = withContext(Dispatchers.IO) {
+        require(apiKey.isNotBlank()) { "Chưa lưu Gemini API key." }
+        require(message.isNotBlank()) { "Nội dung tin nhắn đang trống." }
+
+        val transcript = buildString {
+            history.takeLast(12).forEach { turn ->
+                if (turn.content.isNotBlank() && turn.role in setOf("user", "assistant")) {
+                    append(if (turn.role == "user") "Người dùng" else "Trợ lý")
+                    append(": ")
+                    append(turn.content.take(2000))
+                    append("\\n")
+                }
+            }
+            append("Người dùng: ")
+            append(message.take(6000))
+        }
+
+        val payload = JSONObject()
+            .put("model", "gemini-helium")
+            .put("input", transcript)
+        val request = Request.Builder()
+            .url("https://generativelanguage.googleapis.com/v1beta/interactions")
+            .header("x-goog-api-key", apiKey)
+            .header("Content-Type", "application/json")
+            .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+            .build()
+
+        executeCancellable(request) { response ->
+            val body = response.body?.string().orEmpty()
+            val json = runCatching { JSONObject(body) }.getOrNull()
+            if (!response.isSuccessful) {
+                val error = json?.optJSONObject("error")
+                val detail = error?.optString("message")?.takeIf { it.isNotBlank() }
+                    ?: json?.optString("message")?.takeIf { it.isNotBlank() }
+                    ?: body.take(300).ifBlank { "HTTP ${response.code}" }
+                throw IOException("Gemini HTTP ${response.code}: ${detail.take(350)}")
+            }
+            val result = json ?: throw IOException("Gemini trả về dữ liệu JSON không hợp lệ.")
+            val directText = result.optString("output_text").takeIf { it.isNotBlank() }
+            val stepText = result.optJSONArray("steps")?.let { steps ->
+                buildList {
+                    for (index in 0 until steps.length()) {
+                        val step = steps.optJSONObject(index) ?: continue
+                        if (step.optString("type") != "model_output") continue
+                        val content = step.optJSONArray("content") ?: continue
+                        for (partIndex in 0 until content.length()) {
+                            val part = content.optJSONObject(partIndex) ?: continue
+                            part.optString("text").takeIf { it.isNotBlank() }?.let(::add)
+                        }
+                    }
+                }.joinToString("\\n")
+            }.orEmpty()
+            (directText ?: stepText).orEmpty().trim().ifBlank {
+                throw IOException("Gemini đã nhận yêu cầu nhưng không trả về nội dung văn bản.")
+            }
+        }
+    }
+
     suspend fun validateProvider(provider: String, apiKey: String): String = withContext(Dispatchers.IO) {
         require(apiKey.isNotBlank()) { "API key không được để trống." }
+        if (provider.equals("gemini", ignoreCase = true)) {
+            sendGeminiChat("Chỉ trả lời OK.", apiKey)
+            return@withContext "Gemini API hoạt động và đã tạo được phản hồi."
+        }
         val request = Request.Builder()
             .url("${baseUrl.trimEnd('/')}/api/validate")
             .post(JSONObject().put("provider", provider.lowercase()).toString()
