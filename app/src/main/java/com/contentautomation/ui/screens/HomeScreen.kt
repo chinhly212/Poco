@@ -58,8 +58,8 @@ fun HomeScreen(
  val features=listOf(
   HomeFeature("Công việc","Theo dõi và quản lý tác vụ tự động",Icons.Outlined.WorkOutline,Color(0xFFE7F0F8),Color(0xFF3986C8),0),
   HomeFeature("Chat","Trò chuyện và trao đổi trực tiếp",Icons.Outlined.ChatBubbleOutline,Color(0xFFE7F0F8),Color(0xFF3986C8),1),
-  HomeFeature("Cộng đồng","Cộng đồng TikTok cập nhật và báo lỗi",Icons.Outlined.MusicNote,Color(0xFFE7F0F8),Color(0xFF3986C8),2)
-  ,HomeFeature("Tải video","Nhận dạng và tải video từ liên kết",Icons.Outlined.Download,Color(0xFFE7F0F8),Color(0xFF3986C8),3)
+  HomeFeature("Cộng đồng","Cộng đồng TikTok cập nhật và báo lỗi",Icons.Outlined.MusicNote,Color(0xFFE7F0F8),Color(0xFF3986C8),2),
+  HomeFeature("Tải video","Nhận dạng và tải video từ liên kết",Icons.Outlined.Download,Color(0xFFE7F0F8),Color(0xFF3986C8),3)
  )
  ScreenColumn {
   Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(16.dp)) {
