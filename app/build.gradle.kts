@@ -25,7 +25,7 @@ android {
         applicationId = "com.contentautomation"
         minSdk = 26
         targetSdk = 34
-        // MuChi 1.0.0 là phiên bản phát hành đầu tiên.
+        // LUNO 1.0.0 là phiên bản phát hành đầu tiên.
         // versionCode vẫn tăng theo CI để Android nhận diện các bản cập nhật tiếp theo.
         val buildNumber = providers.gradleProperty("buildNumber").orNull?.toIntOrNull() ?: 0
         versionCode = 100 + buildNumber
