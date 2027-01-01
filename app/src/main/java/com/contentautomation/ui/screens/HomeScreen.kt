@@ -48,7 +48,7 @@ private data class HomeFeature(val title:String,val description:String,val icon:
 
 @Composable
 fun HomeScreen(
- systemOn:Boolean, errors:List<AppError>, jobs:List<PipelineJob>,
+ systemOn:Boolean, appVersion:String, errors:List<AppError>, jobs:List<PipelineJob>,
  onToggleSystem:()->Unit, onOpenWork:()->Unit, onOpenChat:()->Unit, onOpenDownload:()->Unit,
  onErrorAction:(AppError)->Unit, onDeleteError:(String)->Unit, onClearErrors:()->Unit
 ) {
@@ -66,9 +66,14 @@ fun HomeScreen(
    Box(Modifier.fillMaxWidth().aspectRatio(19f/6f).clip(RoundedCornerShape(20.dp))
     .background(Brush.linearGradient(listOf(Color(0xFFE8EDF2),Color(0xFFF3F4F5),Color(0xFFF3F4F5))))
     .padding(horizontal=18.dp,vertical=12.dp),contentAlignment=Alignment.CenterStart) {
-    Column(verticalArrangement=Arrangement.spacedBy(3.dp)) {
-     Text("MUCHI STUDIO",style=MaterialTheme.typography.labelMedium,color=Color(0xFF3986C8),fontWeight=FontWeight.Bold,letterSpacing=1.2.sp)
-     Text("Không gian sáng tạo của bạn",style=MaterialTheme.typography.titleMedium,color=Color(0xFF20252B),fontWeight=FontWeight.SemiBold)
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
+     Column(verticalArrangement=Arrangement.spacedBy(3.dp)) {
+      Text("MUCHI STUDIO",style=MaterialTheme.typography.labelMedium,color=Color(0xFF3986C8),fontWeight=FontWeight.Bold,letterSpacing=1.2.sp)
+      Text("Không gian sáng tạo của bạn",style=MaterialTheme.typography.titleMedium,color=Color(0xFF20252B),fontWeight=FontWeight.SemiBold)
+     }
+     Box(Modifier.clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha=.76f)).padding(horizontal=10.dp,vertical=7.dp)) {
+      Text(if(appVersion.startsWith("v",true)) appVersion else "v$appVersion",fontSize=11.sp,color=Color(0xFF3986C8),fontWeight=FontWeight.Bold)
+     }
     }
    }
    BoxWithConstraints(Modifier.fillMaxWidth()) {
