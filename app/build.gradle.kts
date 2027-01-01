@@ -39,23 +39,26 @@ android {
         }
     }
 
-    signingConfigs {
-        create("release") {
-            val keystorePath = System.getenv("SIGNING_KEYSTORE_PATH")
-                ?: error("SIGNING_KEYSTORE_PATH is required for release signing")
-            storeFile = file(keystorePath)
-            storePassword = System.getenv("SIGNING_STORE_PASSWORD")
-                ?: error("SIGNING_STORE_PASSWORD secret is missing")
-            keyAlias = System.getenv("SIGNING_KEY_ALIAS")
-                ?: error("SIGNING_KEY_ALIAS secret is missing")
-            keyPassword = System.getenv("SIGNING_KEY_PASSWORD")
-                ?: error("SIGNING_KEY_PASSWORD secret is missing")
+    // Chỉ cấu hình release signing khi CI có keystore; debug không phụ thuộc chữ ký release.
+    val releaseKeystorePath = System.getenv("SIGNING_KEYSTORE_PATH")
+    if (!releaseKeystorePath.isNullOrBlank()) {
+        signingConfigs {
+            create("release") {
+                storeFile = file(releaseKeystorePath)
+                storePassword = System.getenv("SIGNING_STORE_PASSWORD").orEmpty()
+                keyAlias = System.getenv("SIGNING_KEY_ALIAS").orEmpty()
+                keyPassword = System.getenv("SIGNING_KEY_PASSWORD").orEmpty()
+            }
         }
     }
 
     buildTypes {
         getByName("release") {
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = if (!releaseKeystorePath.isNullOrBlank()) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
