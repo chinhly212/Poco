@@ -26,9 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.WorkOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -66,6 +64,7 @@ import com.contentautomation.ui.screens.SystemScreen
 import com.contentautomation.ui.screens.ApiSettingsScreen
 import com.contentautomation.ui.screens.ChatScreen
 import com.contentautomation.ui.screens.VideoEditorScreen
+import com.contentautomation.ui.screens.VideoDownloadScreen
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 
@@ -74,6 +73,7 @@ private object MuChiRoutes {
     const val WORK = "work"
     const val AI = "ai"
     const val CHAT = "chat"
+    const val DOWNLOAD = "download"
     const val SETTINGS = "settings"
     const val API = "api"
     const val EDITOR = "editor"
@@ -256,10 +256,8 @@ fun AppNavHost(vm: MainViewModel) {
 
     val selectedIndex = when (currentRoute) {
         MuChiRoutes.HOME -> 0
-        MuChiRoutes.WORK -> 1
-        MuChiRoutes.AI -> 2
-        MuChiRoutes.CHAT -> 3
-        MuChiRoutes.SETTINGS, MuChiRoutes.API -> 4
+        MuChiRoutes.AI -> 1
+        MuChiRoutes.SETTINGS, MuChiRoutes.API -> 2
         else -> 0
     }
 
@@ -312,13 +310,8 @@ fun AppNavHost(vm: MainViewModel) {
                 if (!isChatDetail) {
                 GlassBottomBar(
                     items = listOf(
-                        BottomItem(
-                            label = "Trang chủ",
-                            icon = Icons.Outlined.Home
-                        ),
-                        BottomItem(label = "Công việc", icon = Icons.Outlined.WorkOutline),
+                        BottomItem(label = "Trang chủ", icon = Icons.Outlined.Home),
                         BottomItem(label = "AI", icon = Icons.Outlined.AutoAwesome),
-                        BottomItem(label = "Chat", icon = Icons.Outlined.ChatBubbleOutline),
                         BottomItem(label = "Cài đặt", icon = Icons.Outlined.Settings)
                     ),
 
@@ -327,10 +320,8 @@ fun AppNavHost(vm: MainViewModel) {
                     onSelect = { index ->
                         when (index) {
                             0 -> navigateTo(MuChiRoutes.HOME)
-                            1 -> navigateTo(MuChiRoutes.WORK)
-                            2 -> navigateTo(MuChiRoutes.AI)
-                            3 -> navigateTo(MuChiRoutes.CHAT)
-                            4 -> navigateTo(MuChiRoutes.SETTINGS)
+                            1 -> navigateTo(MuChiRoutes.AI)
+                            2 -> navigateTo(MuChiRoutes.SETTINGS)
                         }
                     }
                 )
@@ -349,11 +340,12 @@ fun AppNavHost(vm: MainViewModel) {
                 composable(MuChiRoutes.HOME) {
 
                     HomeScreen(
-                        onOpenEditor = { navController.navigate(MuChiRoutes.EDITOR) },
                         systemOn = isSystemRunning,
                         errors = uiErrors,
                         jobs = pipelineJobs,
                         onOpenWork = { navigateTo(MuChiRoutes.WORK) },
+                        onOpenChat = { navigateTo(MuChiRoutes.CHAT) },
+                        onOpenDownload = { navigateTo(MuChiRoutes.DOWNLOAD) },
 
                         onToggleSystem = {
                             vm.setSystemRunning(
@@ -414,6 +406,10 @@ fun AppNavHost(vm: MainViewModel) {
 
                 composable(MuChiRoutes.CHAT) {
                     ChatScreen(auth = auth, onDetailChanged = { isChatDetail = it })
+                }
+
+                composable(MuChiRoutes.DOWNLOAD) {
+                    VideoDownloadScreen()
                 }
 
                 composable(MuChiRoutes.SETTINGS) {
