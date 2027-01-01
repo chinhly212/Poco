@@ -120,9 +120,10 @@ fun AiScreen(vm: MainViewModel) {
         val normalizedMessages = savedMessages.map { message ->
             if (message.fromUser) message else message.copy(message = toPlainAiText(message.message))
         }
-        if (normalizedMessages.zip(savedMessages).any { (clean, original) -> clean.message != original.message }) {
-            chatDao.deleteAll()
-            normalizedMessages.forEach { chatDao.insert(it) }
+        normalizedMessages.zip(savedMessages).forEach { (clean, original) ->
+            if (clean.message != original.message) {
+                chatDao.updateMessageText(original.id, clean.message)
+            }
         }
         lines.addAll(normalizedMessages.map { AiChatLine(it.message, it.fromUser) })
     }
