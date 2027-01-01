@@ -66,7 +66,7 @@ fun SettingsScreen(
     onAddAccount: () -> Unit,
     onSetAccountEnabled: (String, Boolean) -> Unit,
     onDeleteAccount: (String) -> Unit,
-    onOpenApi: () -> Unit,
+    onOpenApi: () -> Unit,\n    onOpenDataPackages: () -> Unit,
     onLogout: () -> Unit,
     douyinSession: Boolean,
     kuaishouSession: Boolean,
@@ -185,7 +185,7 @@ fun SettingsScreen(
             }
         }
 
-        SettingsGroup("Cấu hình API và mô hình AI") {
+        SettingsGroup("Các gói dữ liệu") {\n            Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).clickable(onClick = onOpenDataPackages), verticalAlignment = Alignment.CenterVertically) {\n                Column(Modifier.weight(1f).padding(vertical = 8.dp)) {\n                    Text("Quản lý gói dữ liệu", fontSize = 13.sp, color = SettingsInk, fontWeight = FontWeight.Medium)\n                    Text("Nhận dạng giọng nói · Dịch · Giọng đọc", fontSize = 11.sp, color = SettingsMuted)\n                }\n                Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = SettingsMuted)\n            }\n        }\n\n        SettingsGroup("Cấu hình API và mô hình AI") {
             Row(
                 Modifier.fillMaxWidth().height(54.dp).clickable(onClick = onOpenApi),
                 verticalAlignment = Alignment.CenterVertically
