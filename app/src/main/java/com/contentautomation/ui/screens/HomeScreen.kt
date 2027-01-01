@@ -49,7 +49,7 @@ private data class HomeFeature(val title:String,val description:String,val icon:
 @Composable
 fun HomeScreen(
  systemOn:Boolean, appVersion:String, errors:List<AppError>, jobs:List<PipelineJob>,
- onToggleSystem:()->Unit, onOpenWork:()->Unit, onOpenChat:()->Unit, onOpenDownload:()->Unit,
+ onToggleSystem:()->Unit, onOpenEditor:()->Unit, onOpenWork:()->Unit, onOpenChat:()->Unit, onOpenDownload:()->Unit,
  onErrorAction:(AppError)->Unit, onDeleteError:(String)->Unit, onClearErrors:()->Unit
 ) {
  val context=LocalContext.current
@@ -65,7 +65,8 @@ fun HomeScreen(
   Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(16.dp)) {
    Spacer(Modifier.height(32.dp)) // Hạ khung Không gian sáng tạo xuống khoảng 2 cm
    Box(Modifier.fillMaxWidth().aspectRatio(19f/6f).clip(RoundedCornerShape(20.dp))
-    .background(Brush.linearGradient(listOf(Color(0xFFE8EDF2),Color(0xFFF3F4F5),Color(0xFFF3F4F5))))
+     .background(Brush.linearGradient(listOf(Color(0xFFE8EDF2),Color(0xFFF3F4F5),Color(0xFFF3F4F5))))
+    .clickable(onClick=onOpenEditor)
     .padding(horizontal=18.dp,vertical=12.dp),contentAlignment=Alignment.CenterStart) {
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
      Column(verticalArrangement=Arrangement.spacedBy(3.dp)) {
