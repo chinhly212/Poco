@@ -168,14 +168,16 @@ class DouyinBulkDownloadWorker(
             app.database.sourceVideoDao().updateStatus(video.id, VideoStatus.SAVED_TO_PHONE.name)
 
             var backupEnqueueFailed = false
-            runCatching {
+            try {
                 DriveBackupWorker.enqueue(
                     applicationContext,
                     savedUri,
                     displayName,
                     "douyin_${video.id}_original"
                 )
-            }.onFailure { backupError ->
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (backupError: Exception) {
                 backupEnqueueFailed = true
                 setProgress(workDataOf(
                     "message" to "Đã lưu video vào Movies · sao lưu Drive chưa được xếp hàng: ${backupError.message ?: "lỗi không xác định"}",
