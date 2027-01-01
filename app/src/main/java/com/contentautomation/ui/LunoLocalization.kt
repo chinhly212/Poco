@@ -168,7 +168,17 @@ fun translateLunoText(source: String, language: LunoLanguage): String {
         Triple("Đã tải: ", "Downloaded: ", "已下载："),
         Triple("Thử lại: ", "Retries: ", "重试次数："),
         Triple("Đang hiển thị tối đa ", "Showing up to ", "最多显示 "),
-        Triple("Số lượng: ", "Count: ", "数量：")
+        Triple("Số lượng: ", "Count: ", "数量："),
+        Triple("ID MuChi: ", "LUNO ID: ", "LUNO ID："),
+        Triple("Đăng nhập ", "Sign in ", "登录 "),
+        Triple("Đã lưu phiên ", "Session saved for ", "已保存会话："),
+        Triple("Phiên bản ", "Version ", "版本 "),
+        Triple("Video · ", "Video · ", "视频 · "),
+        Triple("Ảnh đại diện ", "Profile picture ", "头像 "),
+        Triple("Video ", "Video ", "视频 "),
+        Triple("Chọn tất cả (", "Select all (", "全选（"),
+        Triple("Đã chọn ", "Selected ", "已选择 "),
+        Triple("Xác nhận tải (", "Confirm download (", "确认下载（")
     )
     prefixes.forEach { (vi, en, zh) ->
         if (source.startsWith(vi)) return (if (language == LunoLanguage.ENGLISH) en else if (language == LunoLanguage.CHINESE) zh else vi) + source.removePrefix(vi)
