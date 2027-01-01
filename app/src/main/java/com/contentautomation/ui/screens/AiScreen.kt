@@ -1,5 +1,8 @@
 package com.contentautomation.ui.screens
 
+import android.animation.ValueAnimator
+import android.os.Build
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -373,15 +376,18 @@ fun AiScreen(vm: MainViewModel) {
 // Lucian UX/UI Prompt #086 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#086
 @Composable
 private fun AnimatedAiAnswer(text: String, onFinished: () -> Unit) {
-    var visibleText by remember(text) { mutableStateOf("") }
-    LaunchedEffect(text) {
-        val wordEnds = Regex("""\S+""").findAll(text).map { it.range.last + 1 }.toList()
-        if (wordEnds.isEmpty()) visibleText = text
-        else for (end in wordEnds) { visibleText = text.substring(0, end); delay(24) }
+    val motionEnabled = remember { Build.VERSION.SDK_INT < Build.VERSION_CODES.O || ValueAnimator.areAnimatorsEnabled() }
+    var visibleText by remember(text, motionEnabled) { mutableStateOf(if (motionEnabled) "" else text) }
+    LaunchedEffect(text, motionEnabled) {
+        if (motionEnabled) {
+            val wordEnds = Regex("""\S+""").findAll(text).map { it.range.last + 1 }.toList()
+            if (wordEnds.isEmpty()) visibleText = text
+            else for (end in wordEnds) { visibleText = text.substring(0, end); delay(24) }
+        }
         onFinished()
     }
     Text(
-        text = if (visibleText.isEmpty()) "▍" else visibleText + if (visibleText.length < text.length) " ▍" else "",
+        text = if (visibleText.isEmpty()) "▍" else visibleText + if (motionEnabled && visibleText.length < text.length) " ▍" else "",
         color = AiInk, fontSize = 14.sp, lineHeight = 20.sp
     )
 }
