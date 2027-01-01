@@ -551,7 +551,7 @@ private fun AddAccountDialog(
         onDismissRequest = onDismiss,
 
         title = {
-            Text("Thêm tài khoản nguồn")
+            Text("Thêm tài khoản và nguồn")
         },
 
         text = {
