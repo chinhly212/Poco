@@ -335,6 +335,7 @@ fun VideoDownloadScreen() {
                 }
             }
         }
+        }
 
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -359,6 +360,7 @@ fun VideoDownloadScreen() {
                     }
                 }
             }
+        }
         }
         Spacer(Modifier.height(8.dp))
     }
