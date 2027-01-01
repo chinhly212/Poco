@@ -321,6 +321,22 @@ private val translations = mapOf(
     "Không thể khôi phục trạng thái hệ thống" to listOf("Không thể khôi phục trạng thái hệ thống", "Unable to restore system state", "无法恢复系统状态"),
     "Không thể lưu trạng thái hệ thống" to listOf("Không thể lưu trạng thái hệ thống", "Unable to save system state", "无法保存系统状态"),
     "Không thể thay đổi trạng thái hệ thống" to listOf("Không thể thay đổi trạng thái hệ thống", "Unable to change system state", "无法更改系统状态"),
+
+    "Đã hiểu" to listOf("Đã hiểu", "Got it", "知道了"),
+    "Kiểm tra đăng nhập" to listOf("Kiểm tra đăng nhập", "Check sign-in", "检查登录"),
+    "Không xác định được nguyên nhân." to listOf("Không xác định được nguyên nhân.", "The cause could not be determined.", "无法确定原因。"),
+    "Không tìm thấy tài khoản nguồn." to listOf("Không tìm thấy tài khoản nguồn.", "Source account not found.", "未找到来源账号。"),
+    "Không thể quét kênh Douyin." to listOf("Không thể quét kênh Douyin.", "Unable to scan the Douyin channel.", "无法扫描抖音频道。"),
+    "Không thể kết nối tài khoản" to listOf("Không thể kết nối tài khoản", "Unable to connect account", "无法连接账号"),
+    "Không thể cập nhật tài khoản" to listOf("Không thể cập nhật tài khoản", "Unable to update account", "无法更新账号"),
+    "Không thể xóa tài khoản" to listOf("Không thể xóa tài khoản", "Unable to delete account", "无法删除账号"),
+    "Không thể bắt đầu quét" to listOf("Không thể bắt đầu quét", "Unable to start scan", "无法开始扫描"),
+    "Không thể tiếp tục công đoạn này" to listOf("Không thể tiếp tục công đoạn này", "Unable to resume this stage", "无法继续此阶段"),
+    "Không thể tiếp tục công việc" to listOf("Không thể tiếp tục công việc", "Unable to resume task", "无法继续任务"),
+    "Không thể tạm dừng" to listOf("Không thể tạm dừng", "Unable to pause", "无法暂停"),
+    "Thử tải lại thất bại" to listOf("Thử tải lại thất bại", "Retry download failed", "重试下载失败"),
+    "Lỗi khởi chạy tải video" to listOf("Lỗi khởi chạy tải video", "Video download could not start", "视频下载启动失败"),
+    "Không thể tải video" to listOf("Không thể tải video", "Unable to download video", "无法下载视频"),
     "Chọn lại" to listOf("Chọn lại", "Choose again", "重新选择")
 
 )
@@ -432,6 +448,22 @@ fun translateLunoText(source: String, language: LunoLanguage): String {
         return when (language) {
             LunoLanguage.ENGLISH -> "Successfully connected: $name"
             LunoLanguage.CHINESE -> "连接成功：$name"
+            LunoLanguage.VIETNAMESE -> source
+        }
+    }
+    if (source.startsWith("Đã ngắt phiên ")) {
+        val platform = source.removePrefix("Đã ngắt phiên ")
+        return when (language) {
+            LunoLanguage.ENGLISH -> "Session disconnected · $platform"
+            LunoLanguage.CHINESE -> "已断开会话 · $platform"
+            LunoLanguage.VIETNAMESE -> source
+        }
+    }
+    if (source.startsWith("Đã kết nối tài khoản ")) {
+        val account = source.removePrefix("Đã kết nối tài khoản ")
+        return when (language) {
+            LunoLanguage.ENGLISH -> "Account connected · $account"
+            LunoLanguage.CHINESE -> "账号已连接 · $account"
             LunoLanguage.VIETNAMESE -> source
         }
     }
