@@ -301,7 +301,7 @@ fun translateLunoText(source: String, language: LunoLanguage): String {
             LunoLanguage.VIETNAMESE -> source
         }
     }
-    val availableFormats = Regex("""(\\d+) định dạng khả dụng""").matchEntire(source)?.groupValues?.get(1)
+    val availableFormats = Regex("""(\d+) định dạng khả dụng""").matchEntire(source)?.groupValues?.get(1)
     if (availableFormats != null) {
         return when (language) {
             LunoLanguage.ENGLISH -> "$availableFormats available formats"
