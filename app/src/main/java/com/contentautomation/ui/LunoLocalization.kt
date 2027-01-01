@@ -261,6 +261,14 @@ private val translations = mapOf(
     "Chưa lấy được UIFID từ phiên Douyin. Hãy tải lại trang, chờ đăng nhập hoàn tất rồi bấm lưu phiên lại. Không thể quét kênh nếu thiếu cookie này." to listOf("Chưa lấy được UIFID từ phiên Douyin. Hãy tải lại trang, chờ đăng nhập hoàn tất rồi bấm lưu phiên lại. Không thể quét kênh nếu thiếu cookie này.", "Could not retrieve UIFID from the Douyin session. Reload the page, wait for sign-in to finish, then save the session again. Channel scanning requires this cookie.", "无法从抖音会话获取 UIFID。请重新加载页面，等待登录完成后再次保存会话。缺少此 Cookie 将无法扫描频道。"),
     "Không đọc được cookie. Hãy đăng nhập lại rồi thử lưu phiên." to listOf("Không đọc được cookie. Hãy đăng nhập lại rồi thử lưu phiên.", "Unable to read cookies. Sign in again and try saving the session.", "无法读取 Cookie。请重新登录后再尝试保存会话。"),
     "Đang tải…" to listOf("Đang tải…", "Loading…", "正在加载…"),
+
+    "Đang nhận dạng liên kết…" to listOf("Đang nhận dạng liên kết…", "Analyzing link…", "正在解析链接…"),
+    "Đã nhận dạng video. Bạn có thể tải xuống." to listOf("Đã nhận dạng video. Bạn có thể tải xuống.", "Video analyzed. You can download it now.", "视频解析完成。现在可以下载。"),
+    "Không thể nhận dạng liên kết." to listOf("Không thể nhận dạng liên kết.", "Unable to analyze the link.", "无法解析链接。"),
+    "Không có định dạng video để tải." to listOf("Không có định dạng video để tải.", "No downloadable video formats found.", "没有可下载的视频格式。"),
+    "Đang tải video về thư viện…" to listOf("Đang tải video về thư viện…", "Downloading video to your library…", "正在将视频下载到媒体库…"),
+    "Đã lưu video vào thư viện Movies." to listOf("Đã lưu video vào thư viện Movies.", "Video saved to the Movies library.", "视频已保存到 Movies 媒体库。"),
+    "Tải video thất bại." to listOf("Tải video thất bại.", "Video download failed.", "视频下载失败。"),
     "Chọn lại" to listOf("Chọn lại", "Choose again", "重新选择")
 
 )
@@ -336,7 +344,8 @@ fun translateLunoText(source: String, language: LunoLanguage): String {
         Triple("Tạo nhóm (", "Create group (", "创建群组（"),
         Triple("Bản dịch: ", "Translation: ", "译文："),
         Triple("Định dạng khả dụng: ", "Available formats: ", "可用格式："),
-        Triple("Gemini chưa thể phản hồi. Chi tiết: ", "Gemini could not respond. Details: ", "Gemini 暂时无法回复。详情：")
+        Triple("Gemini chưa thể phản hồi. Chi tiết: ", "Gemini could not respond. Details: ", "Gemini 暂时无法回复。详情："),
+        Triple("Đã lưu video: ", "Video saved: ", "视频已保存：")
     )
     prefixes.forEach { (vi, en, zh) ->
         if (source.startsWith(vi)) return (if (language == LunoLanguage.ENGLISH) en else if (language == LunoLanguage.CHINESE) zh else vi) + source.removePrefix(vi)
