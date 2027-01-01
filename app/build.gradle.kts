@@ -41,10 +41,15 @@ android {
 
     signingConfigs {
         create("release") {
-            storeFile = file("nichi-release.jks")
-            storePassword = System.getenv("SIGNING_STORE_PASSWORD") ?: ""
-            keyAlias = System.getenv("SIGNING_KEY_ALIAS") ?: ""
-            keyPassword = System.getenv("SIGNING_KEY_PASSWORD") ?: ""
+            val keystorePath = System.getenv("SIGNING_KEYSTORE_PATH")
+                ?: error("SIGNING_KEYSTORE_PATH is required for release signing")
+            storeFile = file(keystorePath)
+            storePassword = System.getenv("SIGNING_STORE_PASSWORD")
+                ?: error("SIGNING_STORE_PASSWORD secret is missing")
+            keyAlias = System.getenv("SIGNING_KEY_ALIAS")
+                ?: error("SIGNING_KEY_ALIAS secret is missing")
+            keyPassword = System.getenv("SIGNING_KEY_PASSWORD")
+                ?: error("SIGNING_KEY_PASSWORD secret is missing")
         }
     }
 
