@@ -52,10 +52,15 @@ jobs:
         working-directory: vendor/caption-studio
         run: npx expo-brownfield build:android --release --verbose
 
+      - name: Collect Caption Studio Maven artifact
+        run: |
+          mkdir -p artifacts/caption-studio-maven
+          cp -R "$HOME/.m2/repository/com/contentautomation/captionstudio" artifacts/caption-studio-maven/
+
       - name: Upload Caption Studio Maven artifact
         uses: actions/upload-artifact@v4
         with:
           name: caption-studio-android-aar
-          path: ~/.m2/repository/com/contentautomation/captionstudio/1.0.0/
+          path: artifacts/caption-studio-maven/
           if-no-files-found: error
           retention-days: 14
