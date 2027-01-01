@@ -10,10 +10,12 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.WorkOutline
@@ -57,7 +59,7 @@ fun HomeScreen(
   HomeFeature("Công việc","Theo dõi và quản lý tác vụ tự động",Icons.Outlined.WorkOutline,Color(0xFFEEEBFF),Color(0xFF6A57F2),0),
   HomeFeature("Chat","Trò chuyện và trao đổi trực tiếp",Icons.Outlined.ChatBubbleOutline,Color(0xFFFFF1DE),Color(0xFFD6731E),1),
   HomeFeature("Cộng đồng","Cộng đồng TikTok cập nhật và báo lỗi",Icons.Outlined.MusicNote,Color(0xFFE3F1FF),Color(0xFF2F7FD8),2),
-  HomeFeature("Tải video","Tải video từ Douyin, Kuaishou, TikTok...",Icons.Outlined.Bolt,Color(0xFFDFF7EE),Color(0xFF119C72),3)
+  HomeFeature("Tải video","Tải video từ Douyin, Kuaishou, TikTok...",Icons.Outlined.Download,Color(0xFFDFF7EE),Color(0xFF119C72),3)
  )
  ScreenColumn {
   Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(16.dp)) {
@@ -96,12 +98,15 @@ fun HomeScreen(
 private fun FeatureTile(feature:HomeFeature,reduceMotion:Boolean,modifier:Modifier=Modifier,onClick:()->Unit) {
  val interaction=remember{MutableInteractionSource()}
  val hovered by interaction.collectIsHoveredAsState()
- val lift by animateFloatAsState(if(hovered)-4f else 0f,tween(if(reduceMotion)0 else 500,easing=FastOutSlowInEasing),label="tileLift")
- val motion by animateFloatAsState(if(hovered)1f else 0f,tween(if(reduceMotion)0 else 600,easing=FastOutSlowInEasing),label="iconMotion")
+ val focused by interaction.collectIsFocusedAsState()
+ val pressed by interaction.collectIsPressedAsState()
+ val active = hovered || focused || pressed
+ val lift by animateFloatAsState(if(active)-4f else 0f,tween(if(reduceMotion)0 else 500,easing=FastOutSlowInEasing),label="tileLift")
+ val motion by animateFloatAsState(if(active)1f else 0f,tween(if(reduceMotion)0 else when(feature.motion) { 1 -> 700; 2 -> 550; 3 -> 800; else -> 600 },easing=FastOutSlowInEasing),label="iconMotion")
  val shape=RoundedCornerShape(18.dp)
  Card(modifier=modifier.heightIn(min=132.dp).graphicsLayer{translationY=lift}.hoverable(interaction)
   .focusable(interactionSource=interaction).clickable(interactionSource=interaction,indication=null,role=Role.Button,onClick=onClick)
-  .shadow(if(hovered&&!reduceMotion)12.dp else 1.dp,shape),shape=shape,
+  .shadow(if(active&&!reduceMotion)12.dp else 1.dp,shape),shape=shape,
   colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface),elevation=CardDefaults.cardElevation(0.dp)) {
   Column(Modifier.fillMaxSize().padding(13.dp),verticalArrangement=Arrangement.SpaceBetween) {
    Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(if (isSystemInDarkTheme()) feature.iconColor.copy(alpha=.18f) else feature.tileColor),contentAlignment=Alignment.Center) {
