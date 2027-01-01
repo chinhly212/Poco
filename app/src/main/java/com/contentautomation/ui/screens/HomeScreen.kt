@@ -56,19 +56,19 @@ fun HomeScreen(
  val uriHandler=LocalUriHandler.current
  val reduceMotion=remember(context){runCatching{Settings.Global.getFloat(context.contentResolver,Settings.Global.ANIMATOR_DURATION_SCALE,1f)==0f}.getOrDefault(false)}
  val features=listOf(
-  HomeFeature("Công việc","Theo dõi và quản lý tác vụ tự động",Icons.Outlined.WorkOutline,Color(0xFFEEEBFF),Color(0xFF6A57F2),0),
-  HomeFeature("Chat","Trò chuyện và trao đổi trực tiếp",Icons.Outlined.ChatBubbleOutline,Color(0xFFFFF1DE),Color(0xFFD6731E),1),
-  HomeFeature("Cộng đồng","Cộng đồng TikTok cập nhật và báo lỗi",Icons.Outlined.MusicNote,Color(0xFFE3F1FF),Color(0xFF2F7FD8),2),
-  HomeFeature("Tải video","Tải video từ Douyin, Kuaishou, TikTok...",Icons.Outlined.Download,Color(0xFFDFF7EE),Color(0xFF119C72),3)
+  HomeFeature("Công việc","Theo dõi và quản lý tác vụ tự động",Icons.Outlined.WorkOutline,Color(0xFF263D50),Color(0xFF54A9EB),0),
+  HomeFeature("Chat","Trò chuyện và trao đổi trực tiếp",Icons.Outlined.ChatBubbleOutline,Color(0xFF263D50),Color(0xFF54A9EB),1),
+  HomeFeature("Cộng đồng","Cộng đồng TikTok cập nhật và báo lỗi",Icons.Outlined.MusicNote,Color(0xFF263D50),Color(0xFF54A9EB),2),
+  HomeFeature("Tải video","Tải video từ Douyin, Kuaishou, TikTok...",Icons.Outlined.Download,Color(0xFF263D50),Color(0xFF54A9EB),3)
  )
  ScreenColumn {
   Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(16.dp)) {
    Box(Modifier.fillMaxWidth().aspectRatio(19f/6f).clip(RoundedCornerShape(20.dp))
-    .background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary.copy(alpha=.16f),MaterialTheme.colorScheme.secondary.copy(alpha=.12f),MaterialTheme.colorScheme.surface)))
+    .background(Brush.linearGradient(listOf(Color(0xFF203548),Color(0xFF1B2C3B),Color(0xFF17212B))))
     .padding(horizontal=18.dp,vertical=12.dp),contentAlignment=Alignment.CenterStart) {
     Column(verticalArrangement=Arrangement.spacedBy(3.dp)) {
-     Text("MUCHI STUDIO",style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold,letterSpacing=1.2.sp)
-     Text("Không gian sáng tạo của bạn",style=MaterialTheme.typography.titleMedium,color=MaterialTheme.colorScheme.onSurface,fontWeight=FontWeight.SemiBold)
+     Text("MUCHI STUDIO",style=MaterialTheme.typography.labelMedium,color=Color(0xFF54A9EB),fontWeight=FontWeight.Bold,letterSpacing=1.2.sp)
+     Text("Không gian sáng tạo của bạn",style=MaterialTheme.typography.titleMedium,color=Color(0xFFF4F7FA),fontWeight=FontWeight.SemiBold)
     }
    }
    BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -107,7 +107,7 @@ private fun FeatureTile(feature:HomeFeature,reduceMotion:Boolean,modifier:Modifi
  Card(modifier=modifier.heightIn(min=132.dp).graphicsLayer{translationY=lift}.hoverable(interaction)
   .focusable(interactionSource=interaction).clickable(interactionSource=interaction,indication=null,role=Role.Button,onClick=onClick)
   .shadow(if(active&&!reduceMotion)12.dp else 1.dp,shape),shape=shape,
-  colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface),elevation=CardDefaults.cardElevation(0.dp)) {
+  colors=CardDefaults.cardColors(containerColor=Color(0xFF1F2C39)),elevation=CardDefaults.cardElevation(0.dp)) {
   Column(Modifier.fillMaxSize().padding(13.dp),verticalArrangement=Arrangement.SpaceBetween) {
    Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(if (isSystemInDarkTheme()) feature.iconColor.copy(alpha=.18f) else feature.tileColor),contentAlignment=Alignment.Center) {
     val iconModifier=when(feature.motion) {
@@ -119,8 +119,8 @@ private fun FeatureTile(feature:HomeFeature,reduceMotion:Boolean,modifier:Modifi
     Icon(feature.icon,contentDescription=null,tint=feature.iconColor,modifier=iconModifier.size(22.dp))
    }
    Column(verticalArrangement=Arrangement.spacedBy(3.dp)) {
-    Text(feature.title,style=MaterialTheme.typography.titleSmall,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.onSurface)
-    Text(feature.description,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant,lineHeight=15.sp)
+    Text(feature.title,style=MaterialTheme.typography.titleSmall,fontWeight=FontWeight.Bold,color=Color(0xFFF4F7FA))
+    Text(feature.description,style=MaterialTheme.typography.bodySmall,color=Color(0xFF9EACBA),lineHeight=15.sp)
    }
   }
  }
