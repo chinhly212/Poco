@@ -64,6 +64,10 @@ jobs:
         working-directory: vendor/caption-studio
         run: node ../../scripts/patch-caption-studio-kotlin-compiler-options.mjs .
 
+      - name: Patch Brownfield Kotlin isEmpty calls
+        working-directory: vendor/caption-studio
+        run: node ../../scripts/patch-caption-studio-kotlin-isempty.mjs .
+
       - name: Apply Caption Studio Android runtime compatibility patches
         working-directory: vendor/caption-studio
         run: node scripts/prepare-android-runtime.cjs --after-prebuild .
