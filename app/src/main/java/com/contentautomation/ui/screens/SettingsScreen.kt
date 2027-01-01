@@ -49,14 +49,14 @@ import com.contentautomation.ui.models.StorageInfo
 import java.util.Locale
 import kotlinx.coroutines.launch
 
-private val SettingsBg = Color(0xFF17212B)
-private val SettingsWhite = Color(0xFF1F2C39)
-private val SettingsBorder = Color(0xFF344454)
-private val SettingsInk = Color(0xFFF4F7FA)
-private val SettingsMuted = Color(0xFF9EACBA)
-private val SettingsGreen = Color(0xFF55C99A)
-private val SettingsAmber = Color(0xFFF0B35A)
-private val SettingsRed = Color(0xFFFF7777)
+private val SettingsBg = Color(0xFFF3F4F5)
+private val SettingsWhite = Color(0xFFFFFFFF)
+private val SettingsBorder = Color(0xFFE0E3E6)
+private val SettingsInk = Color(0xFF20252B)
+private val SettingsMuted = Color(0xFF626B75)
+private val SettingsGreen = Color(0xFF23845A)
+private val SettingsAmber = Color(0xFFB7791F)
+private val SettingsRed = Color(0xFFC24141)
 
 @Composable
 fun SettingsScreen(
