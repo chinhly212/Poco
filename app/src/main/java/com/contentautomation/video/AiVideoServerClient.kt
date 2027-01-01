@@ -1,7 +1,9 @@
 package com.contentautomation.video
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.ensureActive
@@ -51,28 +53,30 @@ class AiVideoServerClient(
     private val baseUrl: String = DEFAULT_BASE_URL
 ) {
     /**
-     * Executes an OkHttp request in the IO context and binds coroutine cancellation
-     * to Call.cancel(), so cancelled transcription/chat work stops waiting on the socket.
+     * Executes an OkHttp request on IO and keeps cancellation connected to both
+     * the socket and the worker. The suspend parser allows streamed downloads to
+     * report progress without blocking cancellation.
      */
     private suspend fun <T> executeCancellable(
         request: Request,
-        parse: (okhttp3.Response) -> T
-    ): T = kotlinx.coroutines.suspendCancellableCoroutine { continuation ->
+        parse: suspend (okhttp3.Response) -> T
+    ): T = suspendCancellableCoroutine { continuation ->
         val call = client.newCall(request)
-        continuation.invokeOnCancellation { call.cancel() }
-        if (!continuation.isActive) {
-            call.cancel()
-            return@suspendCancellableCoroutine
+        val worker = CoroutineScope(continuation.context).launch(Dispatchers.IO) {
+            try {
+                val result = call.execute().use { response -> parse(response) }
+                if (continuation.isActive) {
+                    continuation.resumeWith(Result.success(result))
+                }
+            } catch (error: Exception) {
+                if (continuation.isActive) {
+                    continuation.resumeWith(Result.failure(error))
+                }
+            }
         }
-        try {
-            val result = call.execute().use(parse)
-            if (continuation.isActive) {
-                continuation.resumeWith(Result.success(result))
-            }
-        } catch (error: Exception) {
-            if (continuation.isActive) {
-                continuation.resumeWith(Result.failure(error))
-            }
+        continuation.invokeOnCancellation {
+            call.cancel()
+            worker.cancel()
         }
     }
 
@@ -285,7 +289,7 @@ class AiVideoServerClient(
             .build()
 
         try {
-            val payload = client.newCall(resolveRequest).execute().use { response ->
+            val payload = executeCancellable(resolveRequest) { response ->
                 val body = response.body?.string().orEmpty()
                 if (!response.isSuccessful) {
                     val errorPayload = runCatching { JSONObject(body) }.getOrNull()
@@ -328,7 +332,7 @@ class AiVideoServerClient(
                 .header("Accept", "video/*,application/octet-stream")
                 .build()
 
-            val bytes = client.newCall(proxyRequest).execute().use { response ->
+            val bytes = executeCancellable(proxyRequest) { response ->
                 if (!response.isSuccessful) {
                     val bodyText = response.body?.string().orEmpty()
                     val detail = runCatching { JSONObject(bodyText).optString("detail") }
