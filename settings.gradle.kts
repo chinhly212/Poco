@@ -18,6 +18,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Poco"
+rootProject.name = "LUNO"
 
 include(":app")
