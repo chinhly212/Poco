@@ -22,6 +22,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -103,7 +104,7 @@ private fun FeatureTile(feature:HomeFeature,reduceMotion:Boolean,modifier:Modifi
   .shadow(if(hovered&&!reduceMotion)12.dp else 1.dp,shape),shape=shape,
   colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface),elevation=CardDefaults.cardElevation(0.dp)) {
   Column(Modifier.fillMaxSize().padding(13.dp),verticalArrangement=Arrangement.SpaceBetween) {
-   Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(feature.tileColor),contentAlignment=Alignment.Center) {
+   Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(if (isSystemInDarkTheme()) feature.iconColor.copy(alpha=.18f) else feature.tileColor),contentAlignment=Alignment.Center) {
     val iconModifier=when(feature.motion) {
      0->Modifier.graphicsLayer{translationX=3f*motion;translationY=3f*motion}
      1->Modifier.graphicsLayer{rotationZ=90f*motion;scaleX=1f+.12f*motion;scaleY=1f+.12f*motion}
