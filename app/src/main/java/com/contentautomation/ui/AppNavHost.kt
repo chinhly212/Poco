@@ -351,6 +351,7 @@ fun AppNavHost(vm: MainViewModel) {
 
                     HomeScreen(
                         systemOn = isSystemRunning,
+                        appVersion = appVersion,
                         errors = uiErrors,
                         jobs = pipelineJobs,
                         onOpenWork = { navigateTo(MuChiRoutes.WORK) },
