@@ -4,12 +4,15 @@ import path from "node:path";
 const root = path.resolve(process.argv[2] || "vendor/caption-studio");
 const target = path.join(root, "scripts/configure-react-native-source.js");
 const source = fs.readFileSync(target, "utf8");
-const alreadyPatched = /brownfieldPluginsPath/.test(source.slice(source.indexOf("const allowed ="), source.indexOf(";", source.indexOf("const allowed ="))));
+const allowedStart = source.indexOf("const allowed =");
+const allowedEnd = source.indexOf(";", allowedStart);
+if (allowedStart < 0 || allowedEnd < 0) throw new Error("Validator declaration not found.");
 
-if (alreadyPatched) {
+const allowed = source.slice(allowedStart, allowedEnd);
+if (allowed.includes("brownfieldPluginsPath")) {
   console.log("Brownfield includeBuild validator patch already applied.");
 } else {
-  const pattern = /expoAutolinking[^|\\r\\n]*reactNativeGradlePlugin\\|/;
+  const pattern = /expoAutolinking[^\r\n|]*reactNativeGradlePlugin\|/;
   const matches = source.match(pattern);
   if (!matches || matches.length !== 1) {
     throw new Error("Could not uniquely locate Expo autolinking validator alternative. No file changed.");
