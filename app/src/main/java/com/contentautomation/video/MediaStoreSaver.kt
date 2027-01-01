@@ -145,7 +145,7 @@ class MediaStoreSaver(private val context: Context) {
 
             if (!exists(requestedName)) return@withLock requestedName
             for (index in 1 until 10_000) {
-                val candidate = "$base_$index.mp4"
+                val candidate = "${base}_$index.mp4"
                 if (!exists(candidate)) return@withLock candidate
             }
             throw IOException("Không tìm được tên video chưa được sử dụng trong Movies.")
