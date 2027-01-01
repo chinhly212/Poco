@@ -26,15 +26,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import com.contentautomation.video.AiVideoResolvedResult
 import com.contentautomation.video.AiVideoServerClient
 import com.contentautomation.video.MediaStoreSaver
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.io.IOException
 
 @Composable
 fun VideoDownloadScreen() {
@@ -203,7 +199,7 @@ fun VideoDownloadScreen() {
 }
 
 private fun cleanVideoSourceLink(raw: String): String {
-    val candidate = Regex("""https?://[^\\s<>"']+""")
+    val candidate = Regex("""https?://[^\s<>"']+""")
         .find(raw.trim())
         ?.value
         .orEmpty()
