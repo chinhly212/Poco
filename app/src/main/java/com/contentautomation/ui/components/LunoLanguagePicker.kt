@@ -101,7 +101,7 @@ fun LunoLanguagePicker(
             expanded = expanded,
             onDismissRequest = { expanded = false }
         ) {
-            LunoLanguage.entries.forEach { language ->
+            LunoLanguage.values().forEach { language ->
                 DropdownMenuItem(
                     text = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
