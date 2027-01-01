@@ -162,7 +162,13 @@ fun translateLunoText(source: String, language: LunoLanguage): String {
         Triple("Phiên đăng nhập ", "Login session ", "登录会话 "),
         Triple("Video: ", "Videos: ", "视频："),
         Triple("Follower: ", "Followers: ", "粉丝："),
-        Triple("Following: ", "Following: ", "关注：")
+        Triple("Following: ", "Following: ", "关注："),
+        Triple("Nguồn: ", "Source: ", "来源："),
+        Triple("Đã lưu video: ", "Video saved: ", "视频已保存："),
+        Triple("Đã tải: ", "Downloaded: ", "已下载："),
+        Triple("Thử lại: ", "Retries: ", "重试次数："),
+        Triple("Đang hiển thị tối đa ", "Showing up to ", "最多显示 "),
+        Triple("Số lượng: ", "Count: ", "数量：")
     )
     prefixes.forEach { (vi, en, zh) ->
         if (source.startsWith(vi)) return (if (language == LunoLanguage.ENGLISH) en else if (language == LunoLanguage.CHINESE) zh else vi) + source.removePrefix(vi)
