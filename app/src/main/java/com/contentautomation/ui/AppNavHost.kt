@@ -51,8 +51,6 @@ import com.contentautomation.ui.components.BottomItem
 import com.contentautomation.ui.components.GlassBackground
 import com.contentautomation.ui.components.GlassBottomBar
 import com.contentautomation.ui.LunoLanguage
-import com.contentautomation.ui.LocalLunoLanguage
-import androidx.compose.runtime.CompositionLocalProvider
 import com.contentautomation.ui.models.ErrorKind
 import com.contentautomation.ui.screens.HomeScreen
 import com.contentautomation.ui.screens.AiScreen
@@ -76,16 +74,10 @@ private object MuChiRoutes {
 }
 
 @Composable
-fun AppNavHost(vm: MainViewModel) {
+fun AppNavHost(vm: MainViewModel, appLanguage: LunoLanguage, onLanguageChange: (LunoLanguage) -> Unit) {
 
     val context = LocalContext.current
     val auth = remember(context) { SupabaseAuth(context.applicationContext) }
-    val languagePrefs = remember(context) {
-        context.getSharedPreferences("luno_language", Context.MODE_PRIVATE)
-    }
-    var appLanguage by remember {
-        mutableStateOf(LunoLanguage.fromCode(languagePrefs.getString("code", "vi")))
-    }
     val authScope = rememberCoroutineScope()
     var authenticated by remember { mutableStateOf(!auth.currentAccessToken().isNullOrBlank()) }
     val accountStatusPrefs = remember(context) {
@@ -132,12 +124,10 @@ fun AppNavHost(vm: MainViewModel) {
     }
 
     if (!authenticated) {
-        CompositionLocalProvider(LocalLunoLanguage provides appLanguage) {
-            SupabaseLoginScreen(
-                auth = auth,
-                onSignedIn = { authenticated = true }
-            )
-        }
+        SupabaseLoginScreen(
+            auth = auth,
+            onSignedIn = { authenticated = true }
+        )
         return
     }
 
@@ -226,7 +216,6 @@ fun AppNavHost(vm: MainViewModel) {
         }
     }
 
-    CompositionLocalProvider(LocalLunoLanguage provides appLanguage) {
     Box(
         modifier = Modifier.fillMaxSize()
     ) {
@@ -384,10 +373,7 @@ fun AppNavHost(vm: MainViewModel) {
                         onDownloadSelectedDouyinVideos = { vm.downloadSelectedDouyinVideos(it) },
                         onClearDouyinLibrary = { vm.clearDouyinLibrary() },
                         language = appLanguage,
-                        onLanguageChange = { selected ->
-                            appLanguage = selected
-                            languagePrefs.edit().putString("code", selected.code).apply()
-                        }
+                        onLanguageChange = onLanguageChange
                     )
                 }
 
@@ -454,7 +440,6 @@ fun AppNavHost(vm: MainViewModel) {
                 }
             }
         )
-    }
     }
     }
 }
