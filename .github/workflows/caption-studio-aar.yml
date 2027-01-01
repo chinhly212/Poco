@@ -52,6 +52,10 @@ jobs:
           echo '--- includeBuild declarations ---'
           grep -n -C 3 'includeBuild' android/settings.gradle || true
 
+      - name: Patch Brownfield includeBuild validation
+        working-directory: vendor/caption-studio
+        run: node ../../scripts/patch-caption-studio-brownfield-validator.mjs .
+
       - name: Apply Caption Studio Android runtime compatibility patches
         working-directory: vendor/caption-studio
         run: node scripts/prepare-android-runtime.cjs --after-prebuild .
