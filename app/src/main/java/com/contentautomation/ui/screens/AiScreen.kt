@@ -64,7 +64,6 @@ fun AiScreen(vm: MainViewModel) {
         val savedMessages = runCatching { chatDao.getAll() }.getOrElse { emptyList() }
         lines.clear()
         lines.addAll(savedMessages.map { AiChatLine(it.message, it.fromUser) })
-        runCatching { server.getHealth() }
     }
 
     fun submitPrompt() {
