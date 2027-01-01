@@ -357,7 +357,7 @@ fun AppNavHost(vm: MainViewModel, appLanguage: LunoLanguage, onLanguageChange: (
                                 auth.signOut()
                                     .onSuccess { authenticated = false }
                                     .onFailure { error ->
-                                        Toast.makeText(context, error.message ?: "Không thể đăng xuất. Hãy thử lại.", Toast.LENGTH_LONG).show()
+                                        Toast.makeText(context, translateLunoText(error.message ?: "Không thể đăng xuất. Hãy thử lại.", appLanguage), Toast.LENGTH_LONG).show()
                                     }
                             }
                         },
@@ -405,16 +405,16 @@ fun AppNavHost(vm: MainViewModel, appLanguage: LunoLanguage, onLanguageChange: (
             onDismiss = { platformLogin = null },
             onSaveSession = { cookies ->
                 if (cookies.isBlank()) {
-                    Toast.makeText(context, "Không tìm thấy cookie đăng nhập. Hãy hoàn tất đăng nhập trên trang web rồi thử lại.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, translateLunoText("Không tìm thấy cookie đăng nhập. Hãy hoàn tất đăng nhập trên trang web rồi thử lại.", appLanguage), Toast.LENGTH_LONG).show()
                 } else {
                     runCatching { vm.savePlatformSession(platform, cookies) }
                         .onSuccess {
                             sessionRefresh++
                             platformLogin = null
-                            Toast.makeText(context, "Đã lưu phiên $platform trên điện thoại.", Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, translateLunoText("Đã lưu phiên $platform trên điện thoại.", appLanguage), Toast.LENGTH_LONG).show()
                         }
                         .onFailure {
-                            Toast.makeText(context, it.message ?: "Không thể lưu phiên đăng nhập.", Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, translateLunoText(it.message ?: "Không thể lưu phiên đăng nhập.", appLanguage), Toast.LENGTH_LONG).show()
                         }
                 }
             }
@@ -435,7 +435,7 @@ fun AppNavHost(vm: MainViewModel, appLanguage: LunoLanguage, onLanguageChange: (
                     name = name,
                     identifier = identifier
                 ) { success, message ->
-                    Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, translateLunoText(message, appLanguage), Toast.LENGTH_LONG).show()
                     if (success) showAddAccountDialog = false
                 }
             }
