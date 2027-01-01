@@ -59,7 +59,8 @@ import com.contentautomation.ui.screens.SystemScreen
 import com.contentautomation.ui.screens.ApiSettingsScreen
 import com.contentautomation.ui.screens.ChatScreen
 import com.contentautomation.ui.screens.VideoEditorScreen
-import com.contentautomation.ui.screens.VideoDownloadScreen\nimport com.contentautomation.ui.screens.DataPackagesScreen
+import com.contentautomation.ui.screens.VideoDownloadScreen
+import com.contentautomation.ui.screens.DataPackagesScreen
 import kotlinx.coroutines.launch
 
 private object MuChiRoutes {
@@ -69,7 +70,8 @@ private object MuChiRoutes {
     const val CHAT = "chat"
     const val DOWNLOAD = "download"
     const val SETTINGS = "settings"
-    const val API = "api"\n    const val DATA_PACKAGES = "data_packages"
+    const val API = "api"
+    const val DATA_PACKAGES = "data_packages"
     const val EDITOR = "editor"
 }
 
@@ -268,7 +270,8 @@ fun AppNavHost(vm: MainViewModel, appLanguage: LunoLanguage, onLanguageChange: (
                         appVersion = appVersion,
                         errors = uiErrors,
                         jobs = pipelineJobs,
-                        onOpenEditor = { navigateTo(MuChiRoutes.EDITOR) },\n                        onOpenWork = { navigateTo(MuChiRoutes.WORK) },
+                        onOpenEditor = { navigateTo(MuChiRoutes.EDITOR) },
+                        onOpenWork = { navigateTo(MuChiRoutes.WORK) },
                         onOpenChat = { navigateTo(MuChiRoutes.CHAT) },
                         onOpenDownload = { navigateTo(MuChiRoutes.DOWNLOAD) },
 
@@ -351,7 +354,8 @@ fun AppNavHost(vm: MainViewModel, appLanguage: LunoLanguage, onLanguageChange: (
                         onAddAccount = { showAddAccountDialog = true },
                         onSetAccountEnabled = { id, enabled -> vm.setAccountEnabled(id, enabled) },
                         onDeleteAccount = { id -> vm.deleteAccount(id) },
-                        onOpenApi = { navigateTo(MuChiRoutes.API) },\n                        onOpenDataPackages = { navigateTo(MuChiRoutes.DATA_PACKAGES) },
+                        onOpenApi = { navigateTo(MuChiRoutes.API) },
+                        onOpenDataPackages = { navigateTo(MuChiRoutes.DATA_PACKAGES) },
                         onLogout = {
                             authScope.launch {
                                 auth.signOut()
@@ -377,7 +381,11 @@ fun AppNavHost(vm: MainViewModel, appLanguage: LunoLanguage, onLanguageChange: (
                     )
                 }
 
-                composable(MuChiRoutes.DATA_PACKAGES) {\n                    DataPackagesScreen(onBack = { navController.popBackStack() })\n                }\n\n                composable(MuChiRoutes.API) {
+                composable(MuChiRoutes.DATA_PACKAGES) {
+                    DataPackagesScreen(onBack = { navController.popBackStack() })
+                }
+
+                composable(MuChiRoutes.API) {
                     ApiSettingsScreen(vm = vm, onBack = { navController.popBackStack() })
                 }
             }
