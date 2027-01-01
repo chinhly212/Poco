@@ -1,4 +1,4 @@
-# QUY TẮC BẮT BUỘC CHO AI KHI SỬA CODE MUCHI
+# QUY TẮC BẮT BUỘC CHO AI KHI SỬA CODE LUNO
 
 ## 1. Cấm "viết cho có" & Cấm xóa code cũ
 - **Bắt buộc kết nối UI:** Mọi màn hình hoặc nút bấm mới tạo BẮT BUỘC phải được gắn vào luồng điều hướng chính (`MainActivity` hoặc `NavGraph`) để người dùng mở app lên là thấy và bấm được ngay. Không được tạo file lẻ rồi để không.
