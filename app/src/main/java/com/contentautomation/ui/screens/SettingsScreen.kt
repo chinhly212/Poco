@@ -394,9 +394,9 @@ private fun SessionRow(
     onLogin: () -> Unit,
     onDelete: () -> Unit
 ) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 58.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).clickable(onClick = onLogin), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text("Phiên $platform", fontSize = 13.sp, color = SettingsInk, fontWeight = FontWeight.Medium)
+            Text("Phiên đăng nhập $platform", fontSize = 13.sp, color = SettingsInk, fontWeight = FontWeight.Medium)
             Text(if (saved) "Đã lưu phiên" else "Chưa đăng nhập", fontSize = 11.sp,
                 color = if (saved) SettingsGreen else SettingsMuted)
         }
