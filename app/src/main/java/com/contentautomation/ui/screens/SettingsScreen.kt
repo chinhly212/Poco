@@ -49,7 +49,7 @@ import com.contentautomation.ui.models.StorageInfo
 import java.util.Locale
 import kotlinx.coroutines.launch
 
-private val SettingsBg = Color(0xFFF4F4F5)
+private val SettingsBg = Color.White
 private val SettingsWhite = Color(0xFFFFFFFF)
 private val SettingsBorder = Color(0xFFE4E4E7)
 private val SettingsInk = Color(0xFF18181B)
