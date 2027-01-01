@@ -39,6 +39,8 @@ import com.contentautomation.data.remote.PocoChatRepository
 import com.contentautomation.data.remote.SupabaseAuth
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material.icons.outlined.Person
+import com.contentautomation.ui.LunoLanguage
+import com.contentautomation.ui.components.LunoLanguagePicker
 import com.contentautomation.ui.DouyinChannelLibraryUiState
 import com.contentautomation.ui.DouyinDownloadProgressUiState
 import androidx.work.WorkInfo
@@ -76,7 +78,9 @@ fun SettingsScreen(
     douyinDownloadProgress: List<DouyinDownloadProgressUiState>,
     onScanDouyinChannel: (String) -> Unit,
     onDownloadSelectedDouyinVideos: (Set<String>) -> Unit,
-    onClearDouyinLibrary: () -> Unit
+    onClearDouyinLibrary: () -> Unit,
+    language: LunoLanguage,
+    onLanguageChange: (LunoLanguage) -> Unit
 ) {
     val context = LocalContext.current
     val profileRepo = remember(context, auth) { PocoChatRepository(context.applicationContext, auth) }
@@ -135,7 +139,10 @@ fun SettingsScreen(
                 Text("Biệt danh: ${profile?.nickname?.takeIf { it.isNotBlank() } ?: "Chưa đặt"}", fontSize = 11.sp, color = SettingsMuted, maxLines = 1)
                 Text("ID: ${profile?.accountId ?: deviceId}", fontSize = 11.sp, color = SettingsMuted, maxLines = 1)
             }
-            Icon(Icons.Outlined.ChevronRight, contentDescription = "Chỉnh sửa hồ sơ", tint = SettingsMuted)
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("Chỉnh sửa hồ sơ", fontSize = 10.sp, color = SettingsMuted, maxLines = 1)
+                LunoLanguagePicker(selected = language, onSelected = onLanguageChange)
+            }
         }
 
         SettingsGroup("Tài khoản & Nguồn dữ liệu") {
