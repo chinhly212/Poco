@@ -441,7 +441,6 @@ fun AppNavHost(vm: MainViewModel, appLanguage: LunoLanguage, onLanguageChange: (
             }
         )
     }
-    }
 }
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
