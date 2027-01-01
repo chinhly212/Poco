@@ -15,8 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.Download
@@ -41,6 +41,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -51,6 +52,10 @@ import com.contentautomation.video.AiVideoServerClient
 import com.contentautomation.video.MediaStoreSaver
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+private val DownloadBlue = Color(0xFF287FC1)
+private val DownloadInk = Color(0xFF18232D)
+private val DownloadMuted = Color(0xFF65727E)
 
 @Composable
 fun VideoDownloadScreen() {
@@ -73,7 +78,6 @@ fun VideoDownloadScreen() {
         if (copied.startsWith("https://") || copied.startsWith("http://")) link = copied
     }
 
-    // Debounce input, remove surrounding junk, then resolve automatically.
     LaunchedEffect(link, analysisRequest) {
         val cleaned = cleanVideoSourceLink(link)
         if (cleaned != link) {
@@ -98,69 +102,138 @@ fun VideoDownloadScreen() {
     }
 
     Column(
-        modifier = Modifier.fillMaxSize()
+        modifier = Modifier
+            .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .imePadding()
             .verticalScroll(rememberScrollState())
-            .padding(18.dp),
+            .padding(horizontal = 18.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text("Tải video", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        // Page heading
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                "Dán liên kết video. MuChi sẽ tự làm sạch và nhận dạng liên kết.",
+                "Trình tải video",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            Text(
+                "Dán liên kết để nhận dạng và lưu video về thiết bị.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
 
+        // Main download panel
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(22.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(15.dp)
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Outlined.Link, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Text("LIÊN KẾT VIDEO", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                Box(
+                    modifier = Modifier.fillMaxWidth()
+                        .background(
+                            Brush.linearGradient(
+                                listOf(Color(0xFFE8F4FC), Color(0xFFF2F7FB), Color(0xFFEAF1F8))
+                            ),
+                            RoundedCornerShape(18.dp)
+                        )
+                        .padding(16.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = Color.White,
+                            modifier = Modifier.size(48.dp),
+                            shadowElevation = 1.dp
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    Icons.Outlined.Download,
+                                    contentDescription = null,
+                                    tint = DownloadBlue,
+                                    modifier = Modifier.size(25.dp)
+                                )
+                            }
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(
+                                "TẢI VIDEO",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = DownloadBlue
+                            )
+                            Text(
+                                "Dán link video vào khung bên dưới",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = DownloadInk
+                            )
+                        }
+                    }
                 }
 
-                OutlinedTextField(
-                    value = link,
-                    onValueChange = {
-                        link = it
-                        resolved = null
-                        message = null
-                        messageIsError = false
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("Dán link TikTok, Douyin, Kuaishou…") },
-                    minLines = 3,
-                    maxLines = 5,
-                    enabled = !isDownloading,
-                    shape = RoundedCornerShape(14.dp)
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text(
+                        "LIÊN KẾT VIDEO",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = DownloadInk
+                    )
+                    OutlinedTextField(
+                        value = link,
+                        onValueChange = {
+                            link = it
+                            resolved = null
+                            message = null
+                            messageIsError = false
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text("https://…") },
+                        minLines = 3,
+                        maxLines = 5,
+                        enabled = !isDownloading,
+                        shape = RoundedCornerShape(15.dp)
+                    )
+                    Text(
+                        "Hỗ trợ liên kết video TikTok, Douyin, Kuaishou và các nguồn máy chủ nhận dạng được.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = DownloadMuted
+                    )
+                }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TextButton(
+                    Button(
                         onClick = {
-                            link = cleanVideoSourceLink(clipboard.getText()?.text.orEmpty())
-                            resolved = null
-                            message = null
+                            val pasted = cleanVideoSourceLink(clipboard.getText()?.text.orEmpty())
+                            if (pasted.isNotBlank()) {
+                                link = pasted
+                                resolved = null
+                                message = null
+                                messageIsError = false
+                            } else {
+                                Toast.makeText(context, "Bộ nhớ tạm không có liên kết hợp lệ.", Toast.LENGTH_SHORT).show()
+                            }
                         },
-                        enabled = !isDownloading
+                        enabled = !isDownloading,
+                        shape = RoundedCornerShape(12.dp)
                     ) {
-                        Icon(Icons.Outlined.ContentPaste, contentDescription = null)
-                        Spacer(Modifier.size(6.dp))
-                        Text("Dán")
+                        Icon(Icons.Outlined.ContentPaste, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.size(7.dp))
+                        Text("Dán liên kết")
                     }
                     TextButton(
                         onClick = {
@@ -171,53 +244,86 @@ fun VideoDownloadScreen() {
                         },
                         enabled = link.isNotBlank() && !isDownloading && !isAnalyzing
                     ) {
-                        Icon(Icons.Outlined.Refresh, contentDescription = null)
-                        Spacer(Modifier.size(6.dp))
-                        Text("Nhận dạng lại")
+                        Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(17.dp))
+                        Spacer(Modifier.size(5.dp))
+                        Text("Làm mới")
                     }
                 }
 
-                if (isAnalyzing) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                        Text("Đang phân tích liên kết…", style = MaterialTheme.typography.bodyMedium)
-                    }
-                } else {
-                    Button(
-                        onClick = { analysisRequest++ },
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = link.isNotBlank() && !isDownloading,
-                        shape = RoundedCornerShape(14.dp)
-                    ) {
+                Button(
+                    onClick = { analysisRequest++ },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = link.isNotBlank() && !isDownloading && !isAnalyzing,
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    if (isAnalyzing) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.onPrimary
+                        )
+                    } else {
                         Icon(Icons.Outlined.Link, contentDescription = null)
-                        Spacer(Modifier.size(8.dp))
-                        Text("Phân tích liên kết")
                     }
+                    Spacer(Modifier.size(8.dp))
+                    Text(if (isAnalyzing) "Đang phân tích…" else "Phân tích liên kết")
                 }
             }
         }
 
-        message?.let {
-            Text(
-                it,
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (messageIsError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-            )
+        // Analysis state
+        message?.let { status ->
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                color = if (messageIsError) MaterialTheme.colorScheme.errorContainer else Color(0xFFEAF4FB)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(9.dp)
+                ) {
+                    if (isAnalyzing) {
+                        CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp)
+                    }
+                    Text(
+                        status,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (messageIsError) MaterialTheme.colorScheme.onErrorContainer else DownloadInk
+                    )
+                }
+            }
         }
 
+        // Resolved video result
         resolved?.let { result ->
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(9.dp)
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text("VIDEO ĐÃ TÌM THẤY", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                    Text(result.title ?: "Video không có tiêu đề", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text("Nguồn: ${result.provider}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        "KẾT QUẢ NHẬN DẠNG",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = DownloadBlue,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        result.title ?: "Video không có tiêu đề",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = DownloadInk
+                    )
+                    Text(
+                        "Nguồn: ${result.provider}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = DownloadMuted
+                    )
                     Button(
                         onClick = {
                             isDownloading = true
@@ -252,26 +358,29 @@ fun VideoDownloadScreen() {
                     ) {
                         if (isDownloading) {
                             CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                            Spacer(Modifier.size(8.dp))
                         } else {
                             Icon(Icons.Outlined.Download, contentDescription = null)
-                            Spacer(Modifier.size(8.dp))
                         }
-                        Text(if (isDownloading) "Đang tải…" else "Tải video về máy")
+                        Spacer(Modifier.size(8.dp))
+                        Text(if (isDownloading) "Đang tải video…" else "Tải video về máy")
                     }
                 }
             }
         }
 
         if (isDownloading) {
-            Text("Không đóng ứng dụng trong khi video đang được lưu.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                "Không đóng ứng dụng trong khi video đang được lưu.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(6.dp))
     }
 }
 
 private fun cleanVideoSourceLink(raw: String): String {
-    val candidate = Regex("""https?://[^\s<>"']+""")
+    val candidate = Regex("""https?://[^\\s<>"']+""")
         .find(raw.trim())
         ?.value
         .orEmpty()
