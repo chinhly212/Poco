@@ -89,7 +89,7 @@ fun AccountProfileDialog(
                         }
                         TextButton(onClick = { imagePicker.launch(arrayOf("image/*")) }, enabled = !saving) {
                             Icon(Icons.Outlined.CameraAlt, contentDescription = null)
-                            Text(" Đổi ảnh")
+                            Text("Đổi ảnh")
                         }
                     }
                 }
@@ -107,7 +107,7 @@ fun AccountProfileDialog(
                 error?.let { Text(it, color = Color(0xFFB91C1C), fontSize = 12.sp) }
                 if (saving) Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                    Text(" Đang lưu và đồng bộ…", fontSize = 12.sp)
+                    Text("Đang lưu và đồng bộ…", fontSize = 12.sp)
                 }
             }
         },
