@@ -89,20 +89,22 @@ class ContentAutomationApp : Application(), Configuration.Provider {
                     .getWorkInfosByTag("muchi-douyin-archive-download")
                     .get(10, TimeUnit.SECONDS)
 
-                val activeVideoIds = workInfos
+                val activeExternalVideoIds = workInfos
                     .asSequence()
                     .filter { info: WorkInfo ->
                         info.state == WorkInfo.State.ENQUEUED ||
                             info.state == WorkInfo.State.BLOCKED ||
                             info.state == WorkInfo.State.RUNNING
                     }
-                    .mapNotNull { info: WorkInfo -> info.inputData.getString("video_id") }
+                    .flatMap { info: WorkInfo -> info.tags.asSequence() }
+                    .filter { tag: String -> tag.startsWith("muchi-douyin-video:") }
+                    .map { tag: String -> tag.removePrefix("muchi-douyin-video:") }
                     .toSet()
 
                 val interrupted = database.sourceVideoDao()
                     .findByStatuses(listOf(VideoStatus.DOWNLOADING.name))
                 interrupted.forEach { video ->
-                    if (video.id !in activeVideoIds) {
+                    if (video.externalVideoId !in activeExternalVideoIds) {
                         database.sourceVideoDao().updateStatus(
                             video.id,
                             VideoStatus.RETRY_PENDING.name
