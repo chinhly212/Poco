@@ -361,7 +361,6 @@ fun VideoDownloadScreen() {
                 }
             }
         }
-        }
         Spacer(Modifier.height(8.dp))
     }
 }
