@@ -121,6 +121,26 @@ class PipelineMediaProcessor(private val context: Context) {
             return "%02d:%02d:%02d,%03d".format(hours, minutes, secs, millis)
         }
 
+        fun wrapSubtitleLines(text: String, maxChars: Int = 42): String {
+            return text.replace("\r\n", "\n").replace("\r", "\n")
+                .split("\n")
+                .joinToString("\n") { paragraph ->
+                    val words = paragraph.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+                    val lines = mutableListOf<String>()
+                    var line = StringBuilder()
+                    for (word in words) {
+                        if (line.isNotEmpty() && line.length + 1 + word.length > maxChars) {
+                            lines += line.toString()
+                            line = StringBuilder()
+                        }
+                        if (line.isNotEmpty()) line.append(' ')
+                        line.append(word)
+                    }
+                    if (line.isNotEmpty()) lines += line.toString()
+                    lines.joinToString("\n")
+                }
+        }
+
         val cues = mutableListOf<String>()
         for (index in 0 until chunkCount) {
             val startSeconds = index * chunkDurationSeconds
@@ -159,7 +179,7 @@ class PipelineMediaProcessor(private val context: Context) {
                             append(" --> ")
                             append(srtTime(endSeconds))
                             append('\n')
-                            append(translated.replace("\r\n", "\n").trim())
+                            append(wrapSubtitleLines(translated.trim()))
                         }
                     }
                 }
