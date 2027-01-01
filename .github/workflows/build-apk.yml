@@ -1,8 +1,7 @@
 name: Build MuChi Direct APK
 
 on:
-  push:
-    branches: [ main, master ]
+  workflow_dispatch:
 
 permissions:
   contents: write
