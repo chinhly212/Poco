@@ -29,6 +29,23 @@ class PipelineMediaProcessor(private val context: Context) {
     private val api = AiVideoServerClient()
 
     /**
+     * Checks the actual media container and required streams, not just file size.
+     * This lets pipeline retries reuse completed artifacts while rejecting partial files.
+     */
+    suspend fun hasRequiredStreams(file: File, requiredTypes: Set<String>): Boolean =
+        withContext(Dispatchers.IO) {
+            if (!file.isFile || file.length() <= 0L || requiredTypes.isEmpty()) {
+                return@withContext false
+            }
+            runCatching {
+                val info = FFprobeKit.getMediaInformation(file.absolutePath).mediaInformation
+                    ?: return@runCatching false
+                val presentTypes = info.streams.orEmpty().mapNotNull { it.type }.toSet()
+                requiredTypes.all { it in presentTypes }
+            }.getOrDefault(false)
+        }
+
+    /**
      * Runs FFmpeg asynchronously and cancels the native session when its coroutine is cancelled.
      * The post-registration active check closes the race where cancellation happens just
      * before the FFmpeg session reference is stored.
