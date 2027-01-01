@@ -93,41 +93,46 @@ fun AppNavHost(vm: MainViewModel) {
     val auth = remember(context) { SupabaseAuth(context.applicationContext) }
     val authScope = rememberCoroutineScope()
     var authenticated by remember { mutableStateOf(!auth.currentAccessToken().isNullOrBlank()) }
-    var accountStatus by remember { mutableStateOf<MuChiAccountStatus?>(null) }
-    var accountStatusLoading by remember { mutableStateOf(!auth.currentAccessToken().isNullOrBlank()) }
+    val accountStatusPrefs = remember(context) {
+        context.getSharedPreferences("muchi_account_status_cache", Context.MODE_PRIVATE)
+    }
+    var accountStatus by remember {
+        mutableStateOf(
+            accountStatusPrefs.getString("plan", null)?.let { plan ->
+                MuChiAccountStatus(
+                    plan = plan,
+                    proExpiresAt = accountStatusPrefs.getString("pro_expires_at", null),
+                    proPermanent = accountStatusPrefs.getBoolean("pro_permanent", false),
+                    status = accountStatusPrefs.getString("status", "active") ?: "active",
+                    banReason = accountStatusPrefs.getString("ban_reason", null),
+                    dailyUsed = accountStatusPrefs.getInt("daily_used", 0)
+                )
+            }
+        )
+    }
 
     LaunchedEffect(authenticated) {
         if (authenticated) {
-            accountStatusLoading = true
             val support = UserSupportRepository(context.applicationContext, auth)
             val status = runCatching { support.accountStatus() }
                 .recoverCatching {
                     auth.refreshSession().getOrThrow()
                     support.accountStatus()
                 }
-            accountStatus = status.getOrNull()
-            accountStatusLoading = false
+            status.getOrNull()?.let { latest ->
+                accountStatus = latest
+                accountStatusPrefs.edit()
+                    .putString("plan", latest.plan)
+                    .putString("pro_expires_at", latest.proExpiresAt)
+                    .putBoolean("pro_permanent", latest.proPermanent)
+                    .putString("status", latest.status)
+                    .putString("ban_reason", latest.banReason)
+                    .putInt("daily_used", latest.dailyUsed)
+                    .apply()
+            }
         } else {
             accountStatus = null
-            accountStatusLoading = false
-        }
-    }
-
-    // Recheck account access periodically while the app is open. A failed request
-    // does not overwrite the last known status, avoiding accidental access changes
-    // during temporary network outages.
-    LaunchedEffect(authenticated) {
-        if (authenticated) {
-            val support = UserSupportRepository(context.applicationContext, auth)
-            while (true) {
-                delay(60_000)
-                val status = runCatching { support.accountStatus() }
-                    .recoverCatching {
-                        auth.refreshSession().getOrThrow()
-                        support.accountStatus()
-                    }
-                status.getOrNull()?.let { accountStatus = it }
-            }
+            accountStatusPrefs.edit().clear().apply()
         }
     }
 
@@ -207,12 +212,6 @@ fun AppNavHost(vm: MainViewModel) {
         return
     }
 
-    if (accountStatusLoading) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            Text("Đang xác minh trạng thái tài khoản MuChi…")
-        }
-        return
-    }
     if (accountStatus?.isBanned == true) {
         AlertDialog(
             onDismissRequest = {},
@@ -429,64 +428,23 @@ fun AppNavHost(vm: MainViewModel) {
                         auth = auth,
                         deviceId = deviceId,
                         accounts = accounts,
-                        appVersion = appVersion,
-                        storage = phoneStorage,
-                        drive = driveState,
-                        onConnectDrive = { connectDrive() },
-                        onRefreshDrive = { vm.refreshDrive() },
-                        onPickUpload = { driveUploadLauncher.launch(arrayOf("*/*")) },
-                        onDeleteDriveFile = { vm.deleteDriveFile(it) },
-                        onDownloadDriveFile = { id, name -> vm.downloadDriveFile(id, name) },
-                        onDisconnectDrive = { vm.disconnectDrive() },
-                        onAutoBackupChanged = { vm.setDriveAutoBackupEnabled(it) },
-
+                        appIsPro = accountStatus?.isPro == true,
                         onCopyId = {
-                            val clipboard =
-                                context.getSystemService(
-                                    Context.CLIPBOARD_SERVICE
-                                ) as ClipboardManager
-
-                            clipboard.setPrimaryClip(
-                                ClipData.newPlainText(
-                                    "MuChi ID",
-                                    deviceId
-                                )
-                            )
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            clipboard.setPrimaryClip(ClipData.newPlainText("MuChi ID", deviceId))
                         },
-
-                        onAddAccount = {
-                            showAddAccountDialog = true
-                        },
-                        onSetAccountEnabled = { id, enabled ->
-                            vm.setAccountEnabled(id, enabled)
-                        },
-                        onDeleteAccount = { id ->
-                            vm.deleteAccount(id)
-                        },
+                        onAddAccount = { showAddAccountDialog = true },
+                        onSetAccountEnabled = { id, enabled -> vm.setAccountEnabled(id, enabled) },
+                        onDeleteAccount = { id -> vm.deleteAccount(id) },
                         onOpenApi = { navigateTo(MuChiRoutes.API) },
                         onLogout = {
                             authScope.launch {
                                 auth.signOut()
                                     .onSuccess { authenticated = false }
                                     .onFailure { error ->
-                                        Toast.makeText(
-                                            context,
-                                            error.message ?: "Không thể đăng xuất. Hãy thử lại.",
-                                            Toast.LENGTH_LONG
-                                        ).show()
+                                        Toast.makeText(context, error.message ?: "Không thể đăng xuất. Hãy thử lại.", Toast.LENGTH_LONG).show()
                                     }
                             }
-                        },
-                        notificationsGranted = Build.VERSION.SDK_INT < 33 ||
-                            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED,
-                        storagePermissionRequired = Build.VERSION.SDK_INT <= 28,
-                        storageGranted = Build.VERSION.SDK_INT > 28 ||
-                            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED,
-                        onRequestNotifications = {
-                            if (Build.VERSION.SDK_INT >= 33) permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        },
-                        onRequestStorage = {
-                            if (Build.VERSION.SDK_INT <= 28) permissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
                         },
                         douyinSession = douyinSession,
                         kuaishouSession = kuaishouSession,
