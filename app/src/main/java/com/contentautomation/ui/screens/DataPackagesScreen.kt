@@ -166,7 +166,7 @@ fun DataPackagesScreen(onBack: () -> Unit) {
                                     progressLabel = "Whisper" +
                                         ": ${(done / 1024)} / ${(total / 1024)} KiB"
                                 }
-                                packageMessage = "Đã tải đủ và xác minh SHA-256 cho cả hai tệp."
+                                packageMessage = "Đã tải và xác minh SHA-256 cho model Whisper."
                             } catch (error: Exception) {
                                 packageMessage = error.message ?: "Tải gói ASR thất bại."
                             } finally {
