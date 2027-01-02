@@ -27,25 +27,45 @@ class PipelineMediaProcessor(private val context: Context) {
      */
     suspend fun transcribeChinese(video: File, geminiApiKey: String): String =
         withContext(Dispatchers.IO) {
-            require(geminiApiKey.isNotBlank()) { "Chưa có Gemini API key để nhận diện lời nói." }
             require(video.exists() && video.length() > 0L) { "Không tìm thấy video để nhận diện lời nói." }
 
-            val audio = File(video.parentFile, "source-audio.m4a")
+            val model = OfflineSpeechModelManager(context).verifiedWhisperModel()
+            val offline = model != null
+            val audio = File(
+                video.parentFile,
+                if (offline) "source-audio-16k-f32le.pcm" else "source-audio.m4a"
+            )
             if (audio.exists()) audio.delete()
             try {
                 val escapedVideo = video.absolutePath.replace("'", "'\\''")
                 val escapedAudio = audio.absolutePath.replace("'", "'\\''")
-                val command = "-y -i '$escapedVideo' -vn -ac 1 -ar 16000 -c:a aac -b:a 32k -f ipod '$escapedAudio'"
+                val command = if (offline) {
+                    "-y -i '$escapedVideo' -vn -ac 1 -ar 16000 -acodec pcm_f32le -f f32le '$escapedAudio'"
+                } else {
+                    "-y -i '$escapedVideo' -vn -ac 1 -ar 16000 -c:a aac -b:a 32k -f ipod '$escapedAudio'"
+                }
                 val extractSession = FFmpegKit.execute(command)
                 if (!ReturnCode.isSuccess(extractSession.returnCode) ||
                     !audio.exists() || audio.length() <= 0L) {
-                    throw IllegalStateException("Không tách được âm thanh để nhận diện: ${(extractSession.failStackTrace ?: "").take(300)}")
-                }
-                if (audio.length() > 18L * 1024L * 1024L) {
-                    throw IllegalStateException("Âm thanh vượt giới hạn gửi trực tiếp Gemini. Hãy dùng video ngắn hơn.")
+                    throw IllegalStateException(
+                        "Không tách được âm thanh để nhận diện: ${(extractSession.failStackTrace ?: "").take(300)}"
+                    )
                 }
 
-                api.transcribeAudio(audio, geminiApiKey)
+                if (offline) {
+                    // The model is checksum-verified immediately before use.
+                    WhisperNative.transcribe(model!!, audio)
+                } else {
+                    require(geminiApiKey.isNotBlank()) {
+                        "Chưa có model Whisper ngoại tuyến và chưa cấu hình Gemini API key."
+                    }
+                    if (audio.length() > 18L * 1024L * 1024L) {
+                        throw IllegalStateException(
+                            "Âm thanh vượt giới hạn gửi trực tiếp Gemini. Hãy tải gói Whisper trong Cài đặt → Các gói dữ liệu."
+                        )
+                    }
+                    api.transcribeAudio(audio, geminiApiKey)
+                }
             } finally {
                 audio.delete()
             }
