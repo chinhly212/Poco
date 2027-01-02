@@ -581,12 +581,12 @@ private fun cleanupAbandonedEditorExports(context: android.content.Context) {
         runCatching {
             val resolver = context.contentResolver
             val projection = arrayOf(MediaStore.Video.Media._ID, MediaStore.Video.Media.DISPLAY_NAME)
-            val selection = "${MediaStore.MediaColumns.IS_PENDING} = 1 AND ${MediaStore.Video.Media.DISPLAY_NAME} LIKE ?"
+            val selection = "${MediaStore.MediaColumns.IS_PENDING} = 1 AND ${MediaStore.Video.Media.DISPLAY_NAME} GLOB ?"
             resolver.query(
                 MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
                 projection,
                 selection,
-                arrayOf("LUNO_Editor_%"),
+                arrayOf("LUNO_Editor_*.mp4"),
                 null
             )?.use { cursor ->
                 val idColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media._ID)
