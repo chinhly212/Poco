@@ -176,7 +176,7 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                     player = null
                     playing = false
                     val file = File(context.filesDir, "luno-editor-source.mp4")
-                    val backupFile = File(context.cacheDir, "luno-editor-source.previous.tmp")
+                    val backupFile = File(context.filesDir, "luno-editor-source.previous.tmp")
                     backupFile.delete()
                     val hadPreviousSource = file.exists()
                     if (hadPreviousSource && !file.renameTo(backupFile)) {
