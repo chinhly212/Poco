@@ -1,5 +1,13 @@
 // Fail before the full Brownfield release build if the unsigned release gate is not active.
 gradle.projectsEvaluated {
+    // Expo Brownfield may invoke Gradle in a temporary dummy-cleanup project.
+    // Only inspect the generated Android host project, never that auxiliary build.
+    def rootDir = gradle.rootProject.projectDir
+    if (rootDir.name != 'android' || !new File(rootDir, 'app').isDirectory()) {
+        println("UNSIGNED_AAR_PREFLIGHT_SKIPPED: auxiliary Gradle project " + rootDir)
+        return
+    }
+
     def app = gradle.rootProject.findProject(':app')
     if (app == null) {
         throw new GradleException("Unsigned AAR preflight: expected Android application project ':app'.")
