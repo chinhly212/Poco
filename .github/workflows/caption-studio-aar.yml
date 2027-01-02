@@ -33,6 +33,9 @@ jobs:
           distribution: temurin
           java-version: "21"
 
+      - name: Cache Gradle dependencies
+        uses: gradle/actions/setup-gradle@v4
+
       - name: Prepare Brownfield configuration in the submodule workspace
         run: node scripts/prepare-caption-studio-brownfield.mjs vendor/caption-studio
 
@@ -75,6 +78,16 @@ jobs:
       - name: Migrate generated Brownfield Kotlin target DSL
         working-directory: vendor/caption-studio
         run: node ../../scripts/patch-caption-studio-generated-kotlin.mjs .
+
+      - name: Configure tested unsigned release mode for library packaging
+        working-directory: vendor/caption-studio
+        run: |
+          set -euo pipefail
+          test -f scripts/unsigned-play-release.gradle
+          mkdir -p "$HOME/.gradle/init.d"
+          install -m 0644 scripts/unsigned-play-release.gradle "$HOME/.gradle/init.d/caption-studio-unsigned-release.gradle"
+          grep -q "signingConfig = null" "$HOME/.gradle/init.d/caption-studio-unsigned-release.gradle"
+          echo "Unsigned release init script installed; no signing key or credential is supplied."
 
       - name: Build release AAR and publish to local Maven
         working-directory: vendor/caption-studio
