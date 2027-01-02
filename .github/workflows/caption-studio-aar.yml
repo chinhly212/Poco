@@ -18,7 +18,7 @@ permissions:
 
 concurrency:
   group: caption-studio-aar
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   build-caption-studio-aar:
