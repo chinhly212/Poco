@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <fstream>
 #include <string>
+#include <stdexcept>
 #include <vector>
 
 #define LUNO_LOG_TAG "LunoWhisper"
