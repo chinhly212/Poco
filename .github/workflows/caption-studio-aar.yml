@@ -50,7 +50,9 @@ jobs:
         run: node scripts/prepare-caption-studio-brownfield.mjs vendor/caption-studio
 
       - name: Patch Caption Studio to import a host-selected video directly into SQLite
-        run: node scripts/patch-caption-studio-host-import.mjs vendor/caption-studio
+        run: |
+          node scripts/patch-caption-studio-host-import.mjs vendor/caption-studio
+          node scripts/patch-caption-studio-host-import.mjs vendor/caption-studio
 
       - name: Install Caption Studio dependencies
         working-directory: vendor/caption-studio
