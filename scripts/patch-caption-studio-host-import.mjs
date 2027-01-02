@@ -183,7 +183,7 @@ if (!verifiedLayout.includes('<Stack.Screen name="import" options={{ headerShown
   throw new Error("Import route registration verification failed.");
 }
 
-const route = \`import { useCallback, useEffect, useRef } from 'react';
+const route = `import { useCallback, useEffect, useRef } from 'react';
 import { ActivityIndicator, Alert, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import * as Brownfield from 'expo-brownfield';
@@ -251,7 +251,7 @@ export default function ImportRoute() {
     </View>
   );
 }
-\`;
+`;
 
 if (!fs.existsSync(routePath)) {
   fs.writeFileSync(routePath, route, "utf8");
