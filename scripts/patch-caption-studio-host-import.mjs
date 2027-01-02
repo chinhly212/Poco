@@ -44,19 +44,19 @@ export async function pickLinkedVideos(
     stage: 'loading',
     completed: 0,
     total: assets.length,
-    detail: `Preparing ${assets.length === 1 ? 'your video' : `${assets.length} videos`}`,
+    detail: 'Preparing ' + (assets.length === 1 ? 'your video' : assets.length + ' videos'),
   });
   const sources: ProjectVideoSource[] = [];
   const persistedUris = assets.map((asset) => asset.uri);
   try {
     for (let index = 0; index < assets.length; index += 1) {
       const asset = assets[index];
-      const sourceId = `source-${Date.now()}-${Math.random().toString(36).slice(2, 10)}-${index}`;
+      const sourceId = 'source-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10) + '-' + index;
       onProgress?.({
         stage: 'loading',
         completed: index,
         total: assets.length,
-        detail: `Loading video ${index + 1} of ${assets.length}`,
+        detail: 'Loading video ' + (index + 1) + ' of ' + assets.length,
       });
       const info = await probeVideoForImport(asset.uri, asset.name);
       if (info.durationMs < MINIMUM_CLIP_TIMELINE_MS) {
@@ -70,7 +70,7 @@ export async function pickLinkedVideos(
           stage: 'loading',
           completed: index,
           total: assets.length,
-          detail: `Optimizing video ${index + 1} of ${assets.length} for smooth editing`,
+          detail: 'Optimizing video ' + (index + 1) + ' of ' + assets.length + ' for smooth editing',
         }),
       });
       sources.push({
@@ -92,7 +92,7 @@ export async function pickLinkedVideos(
         stage: 'loading',
         completed: index + 1,
         total: assets.length,
-        detail: `Loaded video ${index + 1} of ${assets.length}`,
+        detail: 'Loaded video ' + (index + 1) + ' of ' + assets.length,
       });
     }
   } catch (error) {
@@ -135,7 +135,7 @@ const newImportFunction = `export async function importVideoProjectFromAsset(
 ): Promise<CaptionProject> {
   if (!asset.uri.trim()) throw new Error('The selected video URI is empty.');
   const importedAt = Date.now();
-  const projectId = `project-${importedAt}-${nextProjectSequence++}`;
+  const projectId = 'project-' + importedAt + '-' + nextProjectSequence++;
   const sources = await pickLinkedVideos(projectId, onProgress, [asset]);
   if (!sources || sources.length === 0) throw new Error('The selected video could not be imported.');
   const project = createCaptionProject({
