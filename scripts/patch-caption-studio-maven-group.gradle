@@ -1,6 +1,15 @@
 // Normalize Maven coordinates for every generated Brownfield publication.
 // Expo's generated project name is "Caption Studio", which is not a valid Maven groupId.
 gradle.projectsEvaluated {
+    // Expo Brownfield runs auxiliary Gradle builds (for example dummy-cleanup)
+    // before configuring the generated Android host. Do not require Maven
+    // publications in those unrelated builds.
+    def rootDir = gradle.rootProject.projectDir
+    if (rootDir.name != 'android' || !new File(rootDir, 'app').isDirectory()) {
+        println("CAPTION_STUDIO_MAVEN_GROUP_SKIPPED: auxiliary Gradle project " + rootDir)
+        return
+    }
+
     def normalizedGroup = 'com.contentautomation'
     def updated = []
     gradle.rootProject.allprojects.each { project ->
