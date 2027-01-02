@@ -55,6 +55,7 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
     var player by remember { mutableStateOf<VideoView?>(null) }
     var musicFile by remember { mutableStateOf<File?>(null) }
     var logoFile by remember { mutableStateOf<File?>(null) }
+    var voiceoverFile by remember { mutableStateOf<File?>(null) }
     var blurEnabled by remember { mutableStateOf(false) }
     var restoringSession by remember { mutableStateOf(true) }
 
@@ -63,7 +64,7 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
         duration: Int = durationMs,
         sourceText: String = transcript,
         translated: String = translatedText,
-        voiceUri: String? = null
+        voiceUri: String? = voiceoverFile?.absolutePath
     ) {
         editorSessionDao.save(
             EditorProjectSession(
@@ -95,6 +96,7 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                         durationMs = saved.durationMs.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
                         transcript = saved.transcript
                         translatedText = saved.translatedText
+                        voiceoverFile = saved.voiceoverUri?.let(::File)?.takeIf { it.exists() && it.length() > 0L }
                         status = "Đã khôi phục phiên chỉnh sửa trước."
                     }.onFailure {
                         status = it.message ?: "Không thể khôi phục video cũ. Hãy nhập lại video."
@@ -127,6 +129,7 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                     positionMs = 0
                     transcript = ""
                     translatedText = ""
+                    voiceoverFile = null
                     playing = false
                     persistEditorSession(uri = uri, duration = 0, sourceText = "", translated = "")
                     status = "Đã thay video và tạo phiên chỉnh sửa mới."
@@ -321,6 +324,8 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                                 status = "Đang tạo giọng đọc tiếng Việt…"
                                 val voice = File(context.cacheDir, "muchi-editor-voice.wav")
                                 processor.synthesizeVietnamese(translatedText, voice)
+                                voiceoverFile = voice
+                                persistEditorSession(voiceUri = voice.absolutePath)
                                 val output = File(context.cacheDir, "muchi-editor-dubbed.mp4")
                                 status = "Đang ghép giọng đọc vào video…"
                                 processor.mergeVideoAndVoice(file, voice, output)
