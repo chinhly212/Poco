@@ -14,7 +14,9 @@ internal object EditorRenderProcessor {
         blur: Boolean,
         trimStartMs: Long = 0L,
         trimEndMs: Long? = null,
-        musicVolume: Float = 1f
+        musicVolume: Float = 1f,
+        originalAudioVolume: Float = 1f,
+        sourceHasAudio: Boolean = false
     ) {
         require(source.exists() && source.length() > 0L) { "Không tìm thấy video nguồn." }
         require(music == null || (music.exists() && music.length() > 0L)) { "Tệp nhạc không hợp lệ." }
@@ -26,6 +28,7 @@ internal object EditorRenderProcessor {
         require(trimStartMs >= 0L) { "Điểm bắt đầu không hợp lệ." }
         require(trimEndMs == null || trimEndMs > trimStartMs) { "Điểm kết thúc phải sau điểm bắt đầu." }
         require(musicVolume.isFinite() && musicVolume in 0f..2f) { "Âm lượng nhạc phải từ 0% đến 200%." }
+        require(originalAudioVolume.isFinite() && originalAudioVolume in 0f..2f) { "Âm lượng âm thanh gốc phải từ 0% đến 200%." }
         val command = StringBuilder("-y")
         if (trimStartMs > 0L) command.append(" -ss ").append(String.format(java.util.Locale.US, "%.3f", trimStartMs / 1000.0))
         command.append(" -i ${quote(source)}")
@@ -49,20 +52,28 @@ internal object EditorRenderProcessor {
             filters += "[$videoLabel][$logoIndex:v]overlay=W-w-24:H-h-24:format=auto[withlogo]"
             videoLabel = "withlogo"
         }
+        val musicGain = String.format(java.util.Locale.US, "%.2f", musicVolume)
+        val sourceGain = String.format(java.util.Locale.US, "%.2f", originalAudioVolume)
+        val shouldMixAudio = music != null && sourceHasAudio
+        if (shouldMixAudio) {
+            // Pad source audio so a short audio stream cannot end the mix before the video.
+            filters += "[0:a]apad,volume=$sourceGain[original_audio]"
+            filters += "[1:a]volume=$musicGain[music_audio]"
+            filters += "[original_audio][music_audio]amix=inputs=2:duration=longest:dropout_transition=2[mixed_audio]"
+        }
         if (filters.isNotEmpty()) {
             command.append(" -filter_complex ").append("'").append(filters.joinToString(";")).append("'")
             command.append(" -map ").append("'[$videoLabel]'")
         } else {
             command.append(" -map 0:v:0")
         }
-        if (music != null) {
-            // Music is used as the exported audio track; this also works when the source has no audio.
-            val volume = String.format(java.util.Locale.US, "%.2f", musicVolume)
-            command.append(" -map 1:a:0 -af volume=$volume -c:a aac -b:a 192k")
-        } else {
-            // Preserve source audio when present. apad prevents a short source-audio
-            // stream from making -shortest truncate the video prematurely.
-            command.append(" -map 0:a? -af apad")
+        when {
+            shouldMixAudio -> command.append(" -map '[mixed_audio]' -c:a aac -b:a 192k")
+            music != null -> command.append(" -map 1:a:0 -af volume=$musicGain -c:a aac -b:a 192k")
+            else -> {
+                // Preserve source audio when present; apad pairs with -shortest.
+                command.append(" -map 0:a? -af apad")
+            }
         }
         command.append(" -c:v libx264 -preset ultrafast -crf 23 -movflags +faststart -shortest ")
             .append(quote(output))
