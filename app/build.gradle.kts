@@ -8,7 +8,7 @@ plugins {
 
 android {
     namespace = "com.contentautomation"
-    compileSdk = 34
+    compileSdk = 36
     ndkVersion = "29.0.14206865"
 
     // Tạo APK riêng cho từng kiến trúc ARM để tránh gói universal quá lớn.
