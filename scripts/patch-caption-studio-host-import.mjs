@@ -172,7 +172,7 @@ if (!layout.includes('<Stack.Screen name="import"')) {
   layout = replaceExactly(
     layout,
     screenAnchor,
-    screenAnchor + "\\n      <Stack.Screen name=\\"import\\" options={{ headerShown: false }} />",
+    screenAnchor + "\n      <Stack.Screen name=\"import\" options={{ headerShown: false }} />",
     "Expo Router import route registration",
   );
 }
