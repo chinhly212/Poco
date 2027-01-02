@@ -8,7 +8,7 @@
 #   apk_patch_jni.c  JNI 桥接层（jstring 转换 + 调用 bspatch）
 #   bzip2/           第三方 bzip2 源码（bsdiff 格式依赖其解压）
 cmake_minimum_required(VERSION 3.18.1)
-project(apk_patch_library C)
+project(apk_patch_library C CXX)
 
 # bzip2 源码清单。注意必须排除带 main() 的程序入口文件：
 #   bzip2.c          —— bzip2 命令行工具的 main()
@@ -45,3 +45,40 @@ target_link_libraries(ApkPatchLibrary ${log_lib} z)
 
 # Android 15+ 要求 16KB 页对齐（arm64-v8a / x86_64 必须，32 位 ABI 加上无害）
 target_link_options(ApkPatchLibrary PRIVATE "-Wl,-z,max-page-size=16384")
+
+
+# whisper.cpp CPU runtime. Source is pinned to an immutable upstream commit.
+# FetchContent downloads source at CMake configure time; no model is bundled in the APK.
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+include(FetchContent)
+
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+set(WHISPER_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(WHISPER_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(WHISPER_BUILD_SERVER OFF CACHE BOOL "" FORCE)
+set(WHISPER_CURL OFF CACHE BOOL "" FORCE)
+set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
+set(GGML_OPENMP OFF CACHE BOOL "" FORCE)
+set(GGML_VULKAN OFF CACHE BOOL "" FORCE)
+set(GGML_CUDA OFF CACHE BOOL "" FORCE)
+set(GGML_METAL OFF CACHE BOOL "" FORCE)
+set(GGML_SYCL OFF CACHE BOOL "" FORCE)
+set(GGML_RPC OFF CACHE BOOL "" FORCE)
+set(GGML_BACKEND_DL OFF CACHE BOOL "" FORCE)
+
+FetchContent_Declare(
+    whisper_cpp
+    URL https://github.com/ggml-org/whisper.cpp/archive/96ec4d9823e9d0211944172da35f9f29134af990.tar.gz
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+)
+FetchContent_MakeAvailable(whisper_cpp)
+
+add_library(LunoWhisper SHARED luno_whisper_jni.cpp)
+target_include_directories(LunoWhisper PRIVATE
+    ${whisper_cpp_SOURCE_DIR}/include
+    ${whisper_cpp_SOURCE_DIR}/ggml/include
+)
+target_compile_options(LunoWhisper PRIVATE -O3 -fvisibility=hidden)
+target_link_libraries(LunoWhisper PRIVATE whisper ${log_lib})
+target_link_options(LunoWhisper PRIVATE "-Wl,-z,max-page-size=16384")
