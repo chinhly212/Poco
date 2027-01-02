@@ -107,6 +107,7 @@ dependencies {
 
     // Original Caption Studio editor, packaged as an Expo Brownfield Android library.
     implementation("com.contentautomation:captionstudio:1.0.0")
+    implementation("androidx.appcompat:appcompat:1.7.1")
 
     // ==============================
     // Jetpack Compose
