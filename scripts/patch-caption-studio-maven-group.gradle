@@ -1,0 +1,36 @@
+// Normalize Maven coordinates for every generated Brownfield publication.
+// Expo's generated project name is "Caption Studio", which is not a valid Maven groupId.
+gradle.projectsEvaluated {
+    def normalizedGroup = 'com.contentautomation'
+    def updated = []
+    gradle.rootProject.allprojects.each { project ->
+        project.group = normalizedGroup
+        def publishing = project.extensions.findByName('publishing')
+        if (publishing != null) {
+            publishing.publications.each { publication ->
+                if (publication.hasProperty('groupId')) {
+                    publication.groupId = normalizedGroup
+                    updated << (project.path + ':' + publication.name)
+                }
+            }
+        }
+    }
+    if (updated.isEmpty()) {
+        throw new GradleException('Maven group normalization found no Brownfield publications.')
+    }
+    def invalid = []
+    gradle.rootProject.allprojects.each { project ->
+        def publishing = project.extensions.findByName('publishing')
+        if (publishing != null) {
+            publishing.publications.each { publication ->
+                if (publication.hasProperty('groupId') && publication.groupId != normalizedGroup) {
+                    invalid << (project.path + ':' + publication.name + '=' + publication.groupId)
+                }
+            }
+        }
+    }
+    if (!invalid.isEmpty()) {
+        throw new GradleException('Invalid Maven publication groupIds remain: ' + invalid.join(', '))
+    }
+    println('CAPTION_STUDIO_MAVEN_GROUP_OK: ' + normalizedGroup + ' applied to ' + updated.size() + ' publications.')
+}
