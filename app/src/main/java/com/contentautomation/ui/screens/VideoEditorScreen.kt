@@ -330,7 +330,7 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                             busy = true
                             runCatching {
                                 val gemini = keys["gemini"] ?: error("Chưa lưu Gemini API key. Vào Cài đặt → API.")
-                                status = "Đang nhận diện lời nói bằng Gemini…"
+                                status = "Đang nhận diện lời nói bằng Whisper ngoại tuyến hoặc Gemini trực tuyến…"
                                 transcript = processor.transcribeChinese(file, gemini)
                                 status = "Đang dịch sang tiếng Việt bằng Gemini…"
                                 translatedText = processor.translateToVietnamese(transcript, keys)
