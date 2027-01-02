@@ -142,9 +142,13 @@ jobs:
           set +e
           output="$RUNNER_TEMP/caption-studio-gradle-diagnostics"
           mkdir -p "$output"
-          find android -type f \\( -path '*/build/reports/*' -o -name 'hs_err_pid*.log' \\) -print -exec cp --parents {} "$output" \\;
-          find "$HOME/.gradle/daemon" -type f -name 'daemon-*.out.log' -print -exec cp --parents {} "$output" \\;
-          find android -type f \\( -name 'build.gradle' -o -name 'build.gradle.kts' -o -name 'settings.gradle' -o -name 'gradle.properties' \\) -print -exec cp --parents {} "$output" \\;
+          find android -type f -path '*/build/reports/*' -print -exec cp --parents {} "$output" \;
+          find android -type f -name 'hs_err_pid*.log' -print -exec cp --parents {} "$output" \;
+          find "$HOME/.gradle/daemon" -type f -name 'daemon-*.out.log' -print -exec cp --parents {} "$output" \;
+          find android -type f -name 'build.gradle' -print -exec cp --parents {} "$output" \;
+          find android -type f -name 'build.gradle.kts' -print -exec cp --parents {} "$output" \;
+          find android -type f -name 'settings.gradle' -print -exec cp --parents {} "$output" \;
+          find android -type f -name 'gradle.properties' -print -exec cp --parents {} "$output" \;
           echo "Gradle diagnostic files captured: $(find "$output" -type f | wc -l)"
       - name: Upload Gradle failure diagnostics
         if: failure()
