@@ -62,6 +62,7 @@ fun EditorScreen(onBack: () -> Unit) {
     var durationMs by remember { mutableLongStateOf(0L) }
     var trimStartMs by remember { mutableLongStateOf(0L) }
     var trimEndMs by remember { mutableLongStateOf(0L) }
+    var playheadMs by remember { mutableLongStateOf(0L) }
 
     val mediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -84,6 +85,7 @@ fun EditorScreen(onBack: () -> Unit) {
                 sourceHasAudio = metadata.second
                 trimStartMs = 0L
                 trimEndMs = metadata.first
+                playheadMs = 0L
             }
         }
     }
@@ -190,14 +192,20 @@ fun EditorScreen(onBack: () -> Unit) {
                     Text("Thêm video", color = Color(0xFF9CC7FF))
                 }
             }
-            Box(Modifier.fillMaxWidth().height(58.dp).background(Color(0xFF242831), RoundedCornerShape(9.dp))
-                .clickable { mediaPicker.launch(arrayOf("video/*")) }, contentAlignment = Alignment.Center) {
-                if (selectedMedia == null) Text("+ Chọn video để thêm vào timeline", color = Color(0xFFADB2BB), fontSize = 12.sp)
-                else Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.width(5.dp).height(36.dp).background(Color(0xFF72A7F8), RoundedCornerShape(3.dp)))
-                    Spacer(Modifier.width(8.dp))
-                    Text(selectedMedia!!, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (selectedUri == null) {
+                Box(Modifier.fillMaxWidth().height(72.dp).background(Color(0xFF242831), RoundedCornerShape(9.dp))
+                    .clickable { mediaPicker.launch(arrayOf("video/*")) }, contentAlignment = Alignment.Center) {
+                    Text("+ Chọn video để thêm vào timeline", color = Color(0xFFADB2BB), fontSize = 12.sp)
                 }
+            } else {
+                FilmCraftTimelineView(
+                    durationMs = durationMs,
+                    trimStartMs = trimStartMs,
+                    trimEndMs = trimEndMs,
+                    playheadMs = playheadMs,
+                    onPlayheadChange = { playheadMs = it },
+                    modifier = Modifier.fillMaxWidth().height(92.dp)
+                )
             }
             Spacer(Modifier.height(7.dp))
             Box(Modifier.fillMaxWidth().height(34.dp).background(Color(0xFF20232A), RoundedCornerShape(7.dp)),
