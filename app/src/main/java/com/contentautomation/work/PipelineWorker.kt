@@ -212,9 +212,10 @@ class PipelineWorker(
                     if (!translatedFile.exists() || translatedFile.readText().isBlank()) {
                         throw IllegalStateException("Không tìm thấy bản dịch tiếng Việt để tạo giọng đọc.")
                     }
-                    processor.synthesizeVietnamese(
+                    processor.synthesize(
                         translatedFile.readText(Charsets.UTF_8),
-                        File(workDir, "voice-vi.wav")
+                        File(workDir, "voice-vi.wav"),
+                        com.contentautomation.video.EditorSpeechLanguage.VIETNAMESE
                     )
                     next(PipelineStage.MERGE, "Đã tạo giọng đọc tiếng Việt.")
                 }
