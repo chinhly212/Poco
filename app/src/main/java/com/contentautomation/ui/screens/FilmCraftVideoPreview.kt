@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,10 +24,12 @@ import androidx.media3.ui.PlayerView
 internal fun FilmCraftVideoPreview(uri: Uri) {
     val context = LocalContext.current
     val player = remember(context) { ExoPlayer.Builder(context).build() }
-    DisposableEffect(player, uri) {
+    LaunchedEffect(player, uri) {
         player.setMediaItem(MediaItem.fromUri(uri))
         player.prepare()
         player.playWhenReady = false
+    }
+    DisposableEffect(player) {
         onDispose { player.release() }
     }
     Box(
