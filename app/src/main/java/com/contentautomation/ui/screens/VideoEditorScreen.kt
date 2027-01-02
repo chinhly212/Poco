@@ -81,6 +81,7 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
     }
 
     LaunchedEffect(Unit) {
+        cleanupAbandonedEditorExports(context)
         runCatching { editorSessionDao.getActive() }
             .onSuccess { saved ->
                 if (saved?.videoUri != null) {
@@ -539,11 +540,20 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                         scope.launch {
                             busy = true
                             runCatching {
-                            val output = File(context.cacheDir, "muchi-editor-export.mp4")
+                            val output = File(
+                                context.cacheDir,
+                                "luno-editor-export-${java.util.UUID.randomUUID()}.mp4"
+                            )
                             status = "Đang kết xuất video…"
-                            EditorRenderProcessor.render(file, output, musicFile, logoFile, blurEnabled)
-                            saveVideoToGallery(context, output)
-                            status = "Đã xuất video vào Movies/MuChi."
+                            try {
+                                EditorRenderProcessor.render(file, output, musicFile, logoFile, blurEnabled)
+                                saveVideoToGallery(context, output)
+                                status = "Đã xuất video vào Movies/MuChi."
+                            } finally {
+                                // The gallery owns the completed export. The
+                                // intermediate render is disposable in all cases.
+                                output.delete()
+                            }
                         }
                                 .onFailure { status = it.message ?: "Xuất video thất bại." }
                             busy = false
@@ -558,10 +568,42 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
     }
 }
 
+private fun cleanupAbandonedEditorExports(context: android.content.Context) {
+    // A force-stop can leave a partial render in cache. It is never a final
+    // gallery export, so remove only our uniquely named intermediate files.
+    context.cacheDir.listFiles()
+        ?.filter { it.name.startsWith("luno-editor-export-") && it.extension == "mp4" }
+        ?.forEach { it.delete() }
+
+    // Android 10+ keeps interrupted MediaStore writes pending and invisible.
+    // Remove only pending rows created with this editor's unique filename prefix.
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        runCatching {
+            val resolver = context.contentResolver
+            val projection = arrayOf(MediaStore.Video.Media._ID, MediaStore.Video.Media.DISPLAY_NAME)
+            val selection = "${MediaStore.MediaColumns.IS_PENDING} = 1 AND ${MediaStore.Video.Media.DISPLAY_NAME} LIKE ?"
+            resolver.query(
+                MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                projection,
+                selection,
+                arrayOf("LUNO_Editor_%"),
+                null
+            )?.use { cursor ->
+                val idColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media._ID)
+                while (cursor.moveToNext()) {
+                    val id = cursor.getLong(idColumn)
+                    val item = Uri.withAppendedPath(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id.toString())
+                    resolver.delete(item, null, null)
+                }
+            }
+        }
+    }
+}
+
 private fun saveVideoToGallery(context: android.content.Context, source: File) {
     require(source.exists() && source.length() > 0L) { "Không có tệp video để xuất." }
     val values = ContentValues().apply {
-        put(MediaStore.Video.Media.DISPLAY_NAME, "MuChi_" + System.currentTimeMillis() + ".mp4")
+        put(MediaStore.Video.Media.DISPLAY_NAME, "LUNO_Editor_" + System.currentTimeMillis() + ".mp4")
         put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/MuChi")
