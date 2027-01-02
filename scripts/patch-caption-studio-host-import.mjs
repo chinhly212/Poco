@@ -18,9 +18,13 @@ function replaceExactly(source, before, after, label) {
 }
 
 let media = fs.readFileSync(mediaPath, "utf8");
-const start = media.indexOf("export async function pickLinkedVideos(");
-const end = media.indexOf("\nexport async function pickAndStoreImage(", start);
-if (start < 0 || end < 0) throw new Error("Could not locate the complete pickLinkedVideos function.");
+const existingTypeStart = media.indexOf("export type LinkedVideoAssetInput = {");
+const functionStart = media.indexOf("export async function pickLinkedVideos(");
+const start = existingTypeStart >= 0 ? existingTypeStart : functionStart;
+const end = media.indexOf("\nexport async function pickAndStoreImage(", functionStart);
+if (start < 0 || functionStart < 0 || end < 0 || start > functionStart) {
+  throw new Error("Could not locate the complete linked-video import block.");
+}
 const oldFunction = media.slice(start, end);
 const newFunction = `export type LinkedVideoAssetInput = {
   uri: string;
