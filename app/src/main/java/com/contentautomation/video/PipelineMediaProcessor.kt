@@ -19,6 +19,11 @@ import kotlin.coroutines.resume
  * Gemini as the online transcription fallback, Gemini-only translation, Android TTS,
  * and FFmpeg video/audio muxing.
  */
+enum class EditorSpeechLanguage(val locale: Locale, val displayName: String) {
+    VIETNAMESE(Locale("vi", "VN"), "tiếng Việt"),
+    CHINESE_SIMPLIFIED(Locale.SIMPLIFIED_CHINESE, "tiếng Trung giản thể")
+}
+
 class PipelineMediaProcessor(private val context: Context) {
     private val api = AiVideoServerClient()
     /**
@@ -92,7 +97,11 @@ class PipelineMediaProcessor(private val context: Context) {
         result.trim()
     }
 
-    suspend fun synthesizeVietnamese(text: String, output: File) {
+    suspend fun synthesize(
+        text: String,
+        output: File,
+        language: EditorSpeechLanguage
+    ) {
         require(text.isNotBlank()) { "Nội dung giọng đọc đang trống." }
         output.parentFile?.mkdirs()
         if (output.exists()) output.delete()
@@ -112,39 +121,51 @@ class PipelineMediaProcessor(private val context: Context) {
                     }
                 }
 
-                engine = TextToSpeech(context) { status ->
+                engine = TextToSpeech(context.applicationContext) { status ->
                     val tts = engine
                     if (status != TextToSpeech.SUCCESS || tts == null) {
-                        finish(IllegalStateException("Không khởi tạo được bộ đọc văn bản Android."))
+                        finish(IllegalStateException("Không khởi tạo được bộ máy đọc văn bản Android."))
                         return@TextToSpeech
                     }
 
-                    val languageStatus = tts.setLanguage(Locale("vi", "VN"))
+                    val languageStatus = tts.setLanguage(language.locale)
                     if (languageStatus == TextToSpeech.LANG_MISSING_DATA ||
                         languageStatus == TextToSpeech.LANG_NOT_SUPPORTED) {
-                        finish(IllegalStateException("Điện thoại chưa có giọng đọc tiếng Việt. Hãy cài dữ liệu Text-to-Speech tiếng Việt trong cài đặt Android."))
+                        finish(
+                            IllegalStateException(
+                                "Điện thoại chưa có giọng đọc ${language.displayName}. " +
+                                    "Hãy cài dữ liệu Text-to-Speech tương ứng trong cài đặt Android."
+                            )
+                        )
                         return@TextToSpeech
                     }
 
-                    val utteranceId = "muchi-${UUID.randomUUID()}"
+                    val utteranceId = "luno-${language.name}-${UUID.randomUUID()}"
                     tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                         override fun onStart(id: String?) = Unit
                         override fun onDone(id: String?) {
                             if (id == utteranceId) {
                                 if (output.exists() && output.length() > 0L) finish(null)
-                                else finish(IllegalStateException("Android TTS kết thúc nhưng không tạo được tệp âm thanh."))
+                                else finish(
+                                    IllegalStateException(
+                                        "Android TTS kết thúc nhưng không tạo được tệp âm thanh."
+                                    )
+                                )
                             }
                         }
                         override fun onError(id: String?) {
-                            if (id == utteranceId) finish(IllegalStateException("Không tạo được giọng đọc tiếng Việt."))
+                            if (id == utteranceId) {
+                                finish(IllegalStateException("Không tạo được giọng đọc ${language.displayName}."))
+                            }
                         }
                         override fun onError(id: String?, errorCode: Int) {
-                            if (id == utteranceId) finish(IllegalStateException("TTS báo lỗi mã $errorCode."))
+                            if (id == utteranceId) {
+                                finish(IllegalStateException("TTS báo lỗi mã $errorCode khi tạo ${language.displayName}."))
+                            }
                         }
                     })
 
-                    val params = Bundle()
-                    val result = tts.synthesizeToFile(text, params, output, utteranceId)
+                    val result = tts.synthesizeToFile(text, Bundle(), output, utteranceId)
                     if (result != TextToSpeech.SUCCESS) {
                         finish(IllegalStateException("Không thể bắt đầu tạo tệp giọng đọc (mã $result)."))
                     }
