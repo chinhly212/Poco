@@ -223,7 +223,7 @@ fun EditorScreen(onBack: () -> Unit) {
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 TextButton(
-                    enabled = selectedClipId != null && playheadMs > 0L && !isExporting,
+                    enabled = clipSegments.any { it.id == selectedClipId && playheadMs > it.sourceStartMs && playheadMs < it.sourceEndMs } && !isExporting,
                     onClick = {
                         val before = clipSegments.toList()
                         val updated = EditorClipSegments.split(before, selectedClipId, playheadMs)
