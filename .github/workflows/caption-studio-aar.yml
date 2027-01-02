@@ -86,8 +86,14 @@ jobs:
           test -f scripts/unsigned-play-release.gradle
           mkdir -p "$HOME/.gradle/init.d"
           install -m 0644 scripts/unsigned-play-release.gradle "$HOME/.gradle/init.d/caption-studio-unsigned-release.gradle"
+          install -m 0644 ../../scripts/verify-caption-studio-unsigned.gradle "$HOME/.gradle/init.d/verify-caption-studio-unsigned.gradle"
           grep -q "signingConfig = null" "$HOME/.gradle/init.d/caption-studio-unsigned-release.gradle"
-          echo "Unsigned release init script installed; no signing key or credential is supplied."
+          grep -q "UNSIGNED_AAR_PREFLIGHT_OK" "$HOME/.gradle/init.d/verify-caption-studio-unsigned.gradle"
+          echo "Unsigned release init scripts installed; no signing key or credential is supplied."
+
+      - name: Preflight Gradle release configuration before the long build
+        working-directory: vendor/caption-studio
+        run: ./android/gradlew -p android help --no-daemon --stacktrace
 
       - name: Build release AAR and publish to local Maven
         working-directory: vendor/caption-studio
