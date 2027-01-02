@@ -18,6 +18,7 @@ class CaptionStudioActivity : BrownfieldActivity() {
         val routeUri = Uri.Builder()
             .scheme("captionstudio")
             .authority("import")
+            .appendQueryParameter("host", "1")
             .appendQueryParameter("uri", sourceUri)
             .appendQueryParameter(
                 "name",
