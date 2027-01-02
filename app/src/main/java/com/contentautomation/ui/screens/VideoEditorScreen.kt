@@ -30,6 +30,7 @@ import com.contentautomation.data.db.AppDatabase
 import com.contentautomation.data.db.entity.EditorProjectSession
 import com.contentautomation.ui.MainViewModel
 import com.contentautomation.video.PipelineMediaProcessor
+import com.contentautomation.video.EditorSpeechLanguage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
@@ -56,6 +57,7 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
     var musicFile by remember { mutableStateOf<File?>(null) }
     var logoFile by remember { mutableStateOf<File?>(null) }
     var voiceoverFile by remember { mutableStateOf<File?>(null) }
+    var voiceLanguage by remember { mutableStateOf(EditorSpeechLanguage.VIETNAMESE) }
     var blurEnabled by remember { mutableStateOf(false) }
     var restoringSession by remember { mutableStateOf(true) }
 
@@ -287,11 +289,35 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (busy) CircularProgressIndicator()
                     Text(when (tool) {
-                        "Phụ đề" -> "Nhận diện lời nói bằng Gemini và dịch sang tiếng Việt bằng DeepSeek, dùng API key đã lưu trong MuChi."
-                        "Thuyết minh" -> "Tạo giọng đọc tiếng Việt từ bản dịch rồi ghép vào video bằng FFmpeg của MuChi."
+                        "Phụ đề" -> "Nhận diện lời nói bằng Whisper ngoại tuyến (nếu đã tải model) hoặc Gemini trực tuyến; bản dịch sang tiếng Việt dùng Gemini."
+                        "Thuyết minh" -> "Chọn giọng tiếng Việt để đọc bản dịch hoặc tiếng Trung giản thể để đọc lời thoại gốc, sau đó ghép vào video."
                         "Xuất video" -> "Xuất video cùng các tuỳ chọn nhạc nền, logo và làm mờ đã chọn."
                         else -> "Chọn tệp nhạc hoặc logo từ điện thoại. Các tuỳ chọn đã chọn sẽ được áp dụng khi xuất video."
                     })
+                    if (tool == "Thuyết minh") {
+                        Text("Ngôn ngữ giọng đọc", style = MaterialTheme.typography.labelMedium)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(
+                                selected = voiceLanguage == EditorSpeechLanguage.VIETNAMESE,
+                                onClick = { voiceLanguage = EditorSpeechLanguage.VIETNAMESE },
+                                label = { Text("Tiếng Việt") }
+                            )
+                            FilterChip(
+                                selected = voiceLanguage == EditorSpeechLanguage.CHINESE_SIMPLIFIED,
+                                onClick = { voiceLanguage = EditorSpeechLanguage.CHINESE_SIMPLIFIED },
+                                label = { Text("中文") }
+                            )
+                        }
+                        Text(
+                            if (voiceLanguage == EditorSpeechLanguage.VIETNAMESE) {
+                                if (translatedText.isBlank()) "Cần tạo bản dịch tiếng Việt trước." else translatedText
+                            } else {
+                                if (transcript.isBlank()) "Cần nhận diện lời thoại gốc trước." else transcript
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 5
+                        )
+                    }
                     if (tool == "Phụ đề" && translatedText.isNotBlank()) Text("Bản dịch: " + translatedText)
                 }
             },
@@ -304,10 +330,9 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                             busy = true
                             runCatching {
                                 val gemini = keys["gemini"] ?: error("Chưa lưu Gemini API key. Vào Cài đặt → API.")
-                                keys["deepseek"] ?: error("Chưa lưu DeepSeek API key. Vào Cài đặt → API.")
                                 status = "Đang nhận diện lời nói bằng Gemini…"
                                 transcript = processor.transcribeChinese(file, gemini)
-                                status = "Đang dịch sang tiếng Việt bằng DeepSeek…"
+                                status = "Đang dịch sang tiếng Việt bằng Gemini…"
                                 translatedText = processor.translateToVietnamese(transcript, keys)
                                 persistEditorSession(sourceText = transcript, translated = translatedText)
                                 status = "Đã nhận diện và dịch nội dung."
@@ -316,21 +341,27 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                             selectedTool = null
                         }
                     }) { Text("Nhận diện & dịch") }
-                    "Thuyết minh" -> TextButton(enabled = !busy && translatedText.isNotBlank(), onClick = {
+                    "Thuyết minh" -> TextButton(enabled = !busy && (if (voiceLanguage == EditorSpeechLanguage.VIETNAMESE) translatedText.isNotBlank() else transcript.isNotBlank()), onClick = {
                         val file = sourceFile ?: return@TextButton
+                        val narrationText = if (voiceLanguage == EditorSpeechLanguage.VIETNAMESE) {
+                            translatedText
+                        } else {
+                            transcript
+                        }
+                        val selectedLanguage = voiceLanguage
                         scope.launch {
                             busy = true
                             runCatching {
-                                status = "Đang tạo giọng đọc tiếng Việt…"
+                                status = "Đang tạo giọng đọc ${selectedLanguage.displayName}…"
                                 val voice = File(context.cacheDir, "muchi-editor-voice.wav")
-                                processor.synthesizeVietnamese(translatedText, voice)
+                                processor.synthesize(narrationText, voice, selectedLanguage)
                                 voiceoverFile = voice
                                 persistEditorSession(voiceUri = voice.absolutePath)
                                 val output = File(context.cacheDir, "muchi-editor-dubbed.mp4")
                                 status = "Đang ghép giọng đọc vào video…"
                                 processor.mergeVideoAndVoice(file, voice, output)
                                 saveVideoToGallery(context, output)
-                                status = "Đã lưu video thuyết minh vào Movies/MuChi."
+                                status = "Đã lưu video thuyết minh ${selectedLanguage.displayName} vào Movies/LUNO."
                             }.onFailure { status = it.message ?: "Tạo thuyết minh thất bại." }
                             busy = false
                             selectedTool = null
