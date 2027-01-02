@@ -6,7 +6,7 @@ const relative = "android/captionstudio/build.gradle.kts";
 const target = path.join(root, relative);
 const source = fs.readFileSync(target, "utf8");
 const oldConfig = 'kotlinOptions { jvmTarget = "17" }';
-const newConfig = 'tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask<*>>().configureEach { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }';
+const newConfig = 'tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile>().configureEach { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }';
 const oldCount = source.split(oldConfig).length - 1;
 const newCount = source.split(newConfig).length - 1;
 
