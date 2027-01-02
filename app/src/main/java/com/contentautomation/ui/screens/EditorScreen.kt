@@ -63,6 +63,8 @@ fun EditorScreen(onBack: () -> Unit) {
     var trimStartMs by remember { mutableLongStateOf(0L) }
     var trimEndMs by remember { mutableLongStateOf(0L) }
     var playheadMs by remember { mutableLongStateOf(0L) }
+    val clipSegments = remember { mutableStateListOf<EditorClipSegment>() }
+    var selectedClipId by remember { mutableStateOf<Long?>(null) }
 
     val mediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -86,6 +88,9 @@ fun EditorScreen(onBack: () -> Unit) {
                 trimStartMs = 0L
                 trimEndMs = metadata.first
                 playheadMs = 0L
+                clipSegments.clear()
+                clipSegments.addAll(EditorClipSegments.single(metadata.first))
+                selectedClipId = clipSegments.firstOrNull()?.id
             }
         }
     }
@@ -119,7 +124,7 @@ fun EditorScreen(onBack: () -> Unit) {
                     Text("Phiên biên tập tạm thời", color = Color(0xFF9EA3AD), fontSize = 11.sp)
                 }
             }
-            TextButton(enabled = selectedUri != null && !isExporting, onClick = {
+            TextButton(enabled = selectedUri != null && clipSegments.isNotEmpty() && !isExporting, onClick = {
                 val uri = selectedUri ?: return@TextButton
                 isExporting = true
                 scope.launch {
@@ -141,7 +146,16 @@ fun EditorScreen(onBack: () -> Unit) {
                                     } ?: error("Không mở được tệp âm thanh đã chọn.")
                                     check(music.length() > 0L) { "Tệp âm thanh không có dữ liệu." }
                                 }
-                                EditorRenderProcessor.render(input, output, music, null, blurOnExport, trimStartMs, trimEndMs.takeIf { it > 0L }, musicVolume, originalAudioVolume, sourceHasAudio)
+                                EditorSegmentRenderProcessor.render(
+                                    source = input,
+                                    output = output,
+                                    segments = clipSegments.toList(),
+                                    music = music,
+                                    blur = blurOnExport,
+                                    musicVolume = musicVolume,
+                                    originalAudioVolume = originalAudioVolume,
+                                    sourceHasAudio = sourceHasAudio
+                                )
                                 output
                             } catch (error: Exception) {
                                 input.delete()
@@ -200,12 +214,52 @@ fun EditorScreen(onBack: () -> Unit) {
             } else {
                 FilmCraftTimelineView(
                     durationMs = durationMs,
-                    trimStartMs = trimStartMs,
-                    trimEndMs = trimEndMs,
+                    trimStartMs = clipSegments.firstOrNull()?.sourceStartMs ?: 0L,
+                    trimEndMs = clipSegments.lastOrNull()?.sourceEndMs ?: 0L,
                     playheadMs = playheadMs,
                     onPlayheadChange = { playheadMs = it },
                     modifier = Modifier.fillMaxWidth().height(92.dp)
                 )
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                TextButton(
+                    enabled = selectedClipId != null && playheadMs > 0L && !isExporting,
+                    onClick = {
+                        val before = clipSegments.toList()
+                        val updated = EditorClipSegments.split(before, selectedClipId, playheadMs)
+                        if (updated != before) {
+                            clipSegments.clear()
+                            clipSegments.addAll(updated)
+                            selectedClipId = updated.firstOrNull { it.sourceEndMs == playheadMs }?.id
+                        }
+                    }
+                ) { Text("Chia tại playhead", color = Color(0xFF9CC7FF), fontSize = 11.sp) }
+                TextButton(
+                    enabled = selectedClipId != null && !isExporting,
+                    onClick = {
+                        val updated = EditorClipSegments.delete(clipSegments.toList(), selectedClipId)
+                        clipSegments.clear()
+                        clipSegments.addAll(updated)
+                        selectedClipId = updated.firstOrNull()?.id
+                    }
+                ) { Text("Xóa đoạn", color = Color(0xFFFF9A9A), fontSize = 11.sp) }
+                Spacer(Modifier.weight(1f))
+                Text("${clipSegments.size} đoạn", color = Color(0xFFADB2BB), fontSize = 10.sp)
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                clipSegments.forEachIndexed { index, clip ->
+                    Surface(
+                        color = if (clip.id == selectedClipId) Color(0xFF315D91) else Color(0xFF292E38),
+                        shape = RoundedCornerShape(7.dp),
+                        modifier = Modifier.clickable {
+                            selectedClipId = clip.id
+                            playheadMs = clip.sourceStartMs
+                        }
+                    ) {
+                        Text("Đoạn ${index + 1} · ${FilmCraftTimelineMath.clock(clip.sourceStartMs * (TPS / 1000L))}",
+                            color = Color.White, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
+                    }
+                }
             }
             Spacer(Modifier.height(7.dp))
             Box(Modifier.fillMaxWidth().height(34.dp).background(Color(0xFF20232A), RoundedCornerShape(7.dp)),
@@ -237,7 +291,7 @@ fun EditorScreen(onBack: () -> Unit) {
                 "Âm thanh" -> if (selectedAudioName == null) "Chọn nhạc nền để phối cùng âm thanh video." else "Nhạc nền: $selectedAudioName"
                 "Văn bản" -> "Lớp văn bản chưa được render vào video."
                 "Phụ đề" -> "Phụ đề chưa được đồng bộ với engine dựng."
-                "Cắt" -> "Cắt/chia clip chưa hoạt động vì chưa có timeline engine."
+                "Cắt" -> "Chọn một đoạn, đặt playhead bên trong đoạn rồi chia; có thể xóa đoạn đã chọn."
                 else -> "Hiệu ứng áp dụng trực tiếp khi xuất video."
             }, color = Color(0xFF9EA3AD), fontSize = 11.sp)
             if (selectedTool == "Âm thanh") {
@@ -271,11 +325,14 @@ fun EditorScreen(onBack: () -> Unit) {
                 )
             }
             if (selectedTool == "Cắt" && durationMs > 0L) {
-                Text("Bắt đầu: ${FilmCraftTimelineMath.clock(trimStartMs.coerceAtLeast(0L) * (TPS / 1000L))}", color = Color.White, fontSize = 11.sp)
-                Slider(value = trimStartMs.toFloat().coerceIn(0f, durationMs.toFloat()), onValueChange = { trimStartMs = it.toLong().coerceAtMost(trimEndMs - 100L) }, valueRange = 0f..durationMs.toFloat())
-                Text("Kết thúc: ${FilmCraftTimelineMath.clock(trimEndMs.coerceAtLeast(0L) * (TPS / 1000L))}", color = Color.White, fontSize = 11.sp)
-                Slider(value = trimEndMs.toFloat().coerceIn(0f, durationMs.toFloat()), onValueChange = { trimEndMs = it.toLong().coerceAtLeast(trimStartMs + 100L) }, valueRange = 0f..durationMs.toFloat())
-                Text("Khoảng thời gian đã chọn sẽ được cắt khi xuất.", color = Color(0xFF9CC7FF), fontSize = 10.sp)
+                val activeClip = clipSegments.firstOrNull { it.id == selectedClipId }
+                Text(
+                    if (activeClip == null) "Không còn đoạn video. Hãy thêm lại video để tiếp tục."
+                    else "Đoạn đang chọn: ${FilmCraftTimelineMath.clock(activeClip.sourceStartMs * (TPS / 1000L))} – ${FilmCraftTimelineMath.clock(activeClip.sourceEndMs * (TPS / 1000L))}",
+                    color = Color.White, fontSize = 11.sp
+                )
+                Text("Kéo playhead đến vị trí cần chia, sau đó nhấn Chia tại playhead. Đoạn bị xóa sẽ không xuất hiện trong video cuối.",
+                    color = Color(0xFF9CC7FF), fontSize = 10.sp)
             }
             if (selectedTool == "Điều chỉnh") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
