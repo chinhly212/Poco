@@ -50,15 +50,7 @@ class OfflineSpeechModelManager(context: Context) {
             expectedBytes = 32_152_673L,
             sha256 = "818710568da3ca15689e31a743197b520007872ff9576237bda97bd1b469c3d7"
         )
-        val VAD = Artifact(
-            id = "silero-vad",
-            label = "Silero VAD",
-            fileName = "ggml-silero-v6.2.0.bin",
-            url = "https://huggingface.co/ggml-org/whisper-vad/resolve/9ffd54a1e1ee413ddf265af9913beaf518d1639b/ggml-silero-v6.2.0.bin",
-            expectedBytes = 885_098L,
-            sha256 = "2aa269b785eeb53a82983a20501ddf7c1d9c48e33ab63a41391ac6c9f7fb6987"
-        )
-        val REQUIRED = listOf(WHISPER, VAD)
+        val REQUIRED = listOf(WHISPER)
     }
 
     fun states(): List<ArtifactState> = REQUIRED.map { artifact ->
