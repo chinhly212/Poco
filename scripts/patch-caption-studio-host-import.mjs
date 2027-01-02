@@ -156,7 +156,9 @@ const newImportFunction = `export async function importVideoProjectFromAsset(
 }
 
 ${importAnchor}`;
-workflows = replaceExactly(workflows, importAnchor, newImportFunction, "project import workflow");
+if (!workflows.includes("export async function importVideoProjectFromAsset(")) {
+  workflows = replaceExactly(workflows, importAnchor, newImportFunction, "project import workflow");
+}
 fs.writeFileSync(workflowsPath, workflows, "utf8");
 const verifiedWorkflows = fs.readFileSync(workflowsPath, "utf8");
 if (!verifiedWorkflows.includes("export async function importVideoProjectFromAsset(") ||
@@ -166,12 +168,14 @@ if (!verifiedWorkflows.includes("export async function importVideoProjectFromAss
 
 let layout = fs.readFileSync(layoutPath, "utf8");
 const screenAnchor = "      <Stack.Screen name=\"index\" options={{ title: 'Caption Studio' }} />";
-layout = replaceExactly(
-  layout,
-  screenAnchor,
-  screenAnchor + "\n      <Stack.Screen name=\"import\" options={{ headerShown: false }} />",
-  "Expo Router import route registration",
-);
+if (!layout.includes('<Stack.Screen name="import"')) {
+  layout = replaceExactly(
+    layout,
+    screenAnchor,
+    screenAnchor + "\\n      <Stack.Screen name=\\"import\\" options={{ headerShown: false }} />",
+    "Expo Router import route registration",
+  );
+}
 fs.writeFileSync(layoutPath, layout, "utf8");
 const verifiedLayout = fs.readFileSync(layoutPath, "utf8");
 if (!verifiedLayout.includes('<Stack.Screen name="import" options={{ headerShown: false }} />')) {
