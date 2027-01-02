@@ -22,6 +22,7 @@ import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -39,6 +40,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import android.media.MediaMetadataRetriever
 
 private data class EditorTool(val title: String, val icon: androidx.compose.ui.graphics.vector.ImageVector)
 
@@ -52,6 +54,9 @@ fun EditorScreen(onBack: () -> Unit) {
     var selectedUri by remember { mutableStateOf<Uri?>(null) }
     var isExporting by remember { mutableStateOf(false) }
     var blurOnExport by remember { mutableStateOf(false) }
+    var durationMs by remember { mutableLongStateOf(0L) }
+    var trimStartMs by remember { mutableLongStateOf(0L) }
+    var trimEndMs by remember { mutableLongStateOf(0L) }
 
     val mediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -60,6 +65,18 @@ fun EditorScreen(onBack: () -> Unit) {
             }
             selectedUri = uri
             selectedMedia = uri.lastPathSegment?.substringAfterLast('/') ?: "Video đã chọn"
+            scope.launch {
+                val duration = withContext(Dispatchers.IO) {
+                    val retriever = MediaMetadataRetriever()
+                    try {
+                        retriever.setDataSource(context, uri)
+                        retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+                    } finally { retriever.release() }
+                }
+                durationMs = duration
+                trimStartMs = 0L
+                trimEndMs = duration
+            }
         }
     }
     val tools = listOf(
@@ -98,7 +115,7 @@ fun EditorScreen(onBack: () -> Unit) {
                                     input.outputStream().use { destination -> source.copyTo(destination) }
                                 } ?: error("Không mở được video đã chọn.")
                                 check(input.length() > 0L) { "Video nguồn không có dữ liệu." }
-                                EditorRenderProcessor.render(input, output, null, null, blurOnExport)
+                                EditorRenderProcessor.render(input, output, null, null, blurOnExport, trimStartMs, trimEndMs.takeIf { it > 0L })
                                 output
                             } catch (error: Exception) {
                                 input.delete()
@@ -189,6 +206,13 @@ fun EditorScreen(onBack: () -> Unit) {
                 "Cắt" -> "Cắt/chia clip chưa hoạt động vì chưa có timeline engine."
                 else -> "Hiệu ứng áp dụng trực tiếp khi xuất video."
             }, color = Color(0xFF9EA3AD), fontSize = 11.sp)
+            if (selectedTool == "Cắt" && durationMs > 0L) {
+                Text("Bắt đầu: ${trimStartMs / 1000}s", color = Color.White, fontSize = 11.sp)
+                Slider(value = trimStartMs.toFloat().coerceIn(0f, durationMs.toFloat()), onValueChange = { trimStartMs = it.toLong().coerceAtMost(trimEndMs - 100L) }, valueRange = 0f..durationMs.toFloat())
+                Text("Kết thúc: ${trimEndMs / 1000}s", color = Color.White, fontSize = 11.sp)
+                Slider(value = trimEndMs.toFloat().coerceIn(0f, durationMs.toFloat()), onValueChange = { trimEndMs = it.toLong().coerceAtLeast(trimStartMs + 100L) }, valueRange = 0f..durationMs.toFloat())
+                Text("Khoảng thời gian đã chọn sẽ được cắt khi xuất.", color = Color(0xFF9CC7FF), fontSize = 10.sp)
+            }
             if (selectedTool == "Điều chỉnh") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Switch(checked = blurOnExport, onCheckedChange = { blurOnExport = it })
