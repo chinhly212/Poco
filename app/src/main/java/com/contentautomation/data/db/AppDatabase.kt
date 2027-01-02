@@ -17,9 +17,10 @@ import com.contentautomation.data.db.entity.*
         ProcessedVideo::class,
         PipelineJob::class,
         StoredNotification::class,
-        AiChatMessage::class
+        AiChatMessage::class,
+        EditorProjectSession::class
     ],
-    version = 8,
+    version = 9,
     exportSchema = false
 )
 @TypeConverters(
@@ -40,6 +41,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun notificationDao(): NotificationDao
 
     abstract fun aiChatDao(): AiChatDao
+
+    abstract fun editorProjectSessionDao(): EditorProjectSessionDao
 
     companion object {
 
@@ -134,6 +137,22 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS editor_project_session (
+                        id INTEGER NOT NULL PRIMARY KEY,
+                        videoUri TEXT,
+                        durationMs INTEGER NOT NULL,
+                        transcript TEXT NOT NULL,
+                        translatedText TEXT NOT NULL,
+                        voiceoverUri TEXT,
+                        updatedAt INTEGER NOT NULL
+                    )
+                """.trimIndent())
+            }
+        }
+
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
@@ -146,7 +165,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "content_automation.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
                     .build()
                     .also {
                         INSTANCE = it
