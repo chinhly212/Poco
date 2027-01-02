@@ -361,7 +361,7 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                                 status = "Đang ghép giọng đọc vào video…"
                                 processor.mergeVideoAndVoice(file, voice, output)
                                 saveVideoToGallery(context, output)
-                                status = "Đã lưu video thuyết minh ${selectedLanguage.displayName} vào Movies/LUNO."
+                                status = "Đã lưu video thuyết minh ${selectedLanguage.displayName} vào Movies/MuChi."
                             }.onFailure { status = it.message ?: "Tạo thuyết minh thất bại." }
                             busy = false
                             selectedTool = null
