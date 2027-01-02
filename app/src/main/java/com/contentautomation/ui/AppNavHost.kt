@@ -53,6 +53,7 @@ import com.contentautomation.ui.components.GlassBottomBar
 import com.contentautomation.ui.LunoLanguage
 import com.contentautomation.ui.models.ErrorKind
 import com.contentautomation.ui.screens.HomeScreen
+import com.contentautomation.ui.screens.EditorScreen
 import com.contentautomation.ui.screens.AiScreen
 import com.contentautomation.ui.screens.SettingsScreen
 import com.contentautomation.ui.screens.SystemScreen
@@ -65,6 +66,7 @@ import kotlinx.coroutines.launch
 private object MuChiRoutes {
     const val HOME = "home"
     const val WORK = "work"
+    const val EDITOR = "editor"
     const val AI = "ai"
     const val CHAT = "chat"
     const val DOWNLOAD = "download"
@@ -217,7 +219,7 @@ fun AppNavHost(vm: MainViewModel, appLanguage: LunoLanguage, onLanguageChange: (
             containerColor = Color.Transparent,
 
             bottomBar = {
-                if (!isChatDetail) {
+                if (!isChatDetail && currentRoute != MuChiRoutes.EDITOR) {
                 GlassBottomBar(
                     items = listOf(
                         BottomItem(label = "Trang chủ", icon = Icons.Outlined.Home),
@@ -258,6 +260,7 @@ fun AppNavHost(vm: MainViewModel, appLanguage: LunoLanguage, onLanguageChange: (
                         errors = uiErrors,
                         jobs = pipelineJobs,
                         onOpenWork = { navigateTo(MuChiRoutes.WORK) },
+                        onOpenEditor = { navigateTo(MuChiRoutes.EDITOR) },
                         onOpenChat = { navigateTo(MuChiRoutes.CHAT) },
                         onOpenDownload = { navigateTo(MuChiRoutes.DOWNLOAD) },
 
@@ -298,6 +301,10 @@ fun AppNavHost(vm: MainViewModel, appLanguage: LunoLanguage, onLanguageChange: (
                             vm.clearErrors()
                         }
                     )
+                }
+
+                composable(MuChiRoutes.EDITOR) {
+                    EditorScreen(onBack = { navigateTo(MuChiRoutes.HOME) })
                 }
 
                 composable(MuChiRoutes.WORK) {
