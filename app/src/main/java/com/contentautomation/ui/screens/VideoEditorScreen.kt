@@ -135,17 +135,36 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                         transcript = saved.transcript
                         translatedText = saved.translatedText
                         voiceoverFile = saved.voiceoverUri?.let { File(it) }?.takeIf { it.exists() && it.length() > 0L }
-                        if (localUri.toString() != saved.videoUri) {
-                            persistEditorSession(uri = localUri)
+                        val activeVoiceFile = voiceoverFile
+                        val sessionSaved = if (localUri.toString() != saved.videoUri) {
+                            runCatching {
+                                persistEditorSession(
+                                    uri = localUri,
+                                    duration = saved.durationMs.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+                                    sourceText = saved.transcript,
+                                    translated = saved.translatedText,
+                                    voiceUri = activeVoiceFile?.absolutePath
+                                )
+                            }.isSuccess
+                        } else true
+                        if (!sessionSaved) {
+                            status = "Đã khôi phục video nhưng không thể cập nhật bản ghi phiên. Giữ nguyên các tệp dự phòng."
+                            return@onSuccess
                         }
-                        // The current Room record now points at the durable
-                        // restored copy. Remove abandoned imports left by a crash
-                        // before their Room commit, but never remove the active file.
+                        // Room now points to the restored durable source. Only
+                        // after that commit may abandoned source/voice files go.
                         context.filesDir.listFiles()
                             ?.filter {
                                 it.name.startsWith("luno-editor-source-") &&
                                     it.extension == "mp4" &&
                                     it.canonicalFile != restoredFile.canonicalFile
+                            }
+                            ?.forEach { it.delete() }
+                        context.filesDir.listFiles()
+                            ?.filter {
+                                it.name.startsWith("luno-editor-voice-") &&
+                                    it.extension == "wav" &&
+                                    it.canonicalFile != activeVoiceFile?.canonicalFile
                             }
                             ?.forEach { it.delete() }
                         status = if (restoredFromUri) {
@@ -215,6 +234,7 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                     player = null
                     playing = false
                     val previousSource = sourceFile
+                    val previousVoiceover = voiceoverFile
                     sourceFile = file
                     videoUri = localSourceUri
                     durationMs = 0
@@ -228,7 +248,13 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
 
                     // Delete prior-session files only after the new database
                     // record is durable. Shared models and gallery exports remain.
-                    previousSource?.takeIf { it.parentFile == context.filesDir && it != file }?.delete()
+                    previousSource?.takeIf {
+                        it.parentFile?.canonicalFile == context.filesDir.canonicalFile && it != file
+                    }?.delete()
+                    previousVoiceover?.takeIf {
+                        it.parentFile?.canonicalFile == context.filesDir.canonicalFile ||
+                            it.parentFile?.canonicalFile == context.cacheDir.canonicalFile
+                    }?.delete()
                     listOf(
                         "muchi-editor-voice.wav",
                         "muchi-editor-dubbed.mp4",
@@ -433,10 +459,32 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                             runCatching {
                                 val gemini = keys["gemini"] ?: error("Chưa lưu Gemini API key. Vào Cài đặt → API.")
                                 status = "Đang nhận diện lời nói bằng Whisper ngoại tuyến hoặc Gemini trực tuyến…"
-                                transcript = processor.transcribeChinese(file, gemini)
+                                val recognizedText = processor.transcribeChinese(file, gemini)
+                                val previousVoiceover = voiceoverFile
+                                // Commit recognition immediately. A failed or
+                                // interrupted translation must not leave the old
+                                // translation/voiceover attached to new subtitles.
+                                persistEditorSession(
+                                    sourceText = recognizedText,
+                                    translated = "",
+                                    voiceUri = null
+                                )
+                                transcript = recognizedText
+                                translatedText = ""
+                                voiceoverFile = null
+                                previousVoiceover?.takeIf {
+                                    it.parentFile?.canonicalFile == context.filesDir.canonicalFile ||
+                                        it.parentFile?.canonicalFile == context.cacheDir.canonicalFile
+                                }?.delete()
+
                                 status = "Đang dịch sang tiếng Việt bằng Gemini…"
-                                translatedText = processor.translateToVietnamese(transcript, keys)
-                                persistEditorSession(sourceText = transcript, translated = translatedText)
+                                val translated = processor.translateToVietnamese(recognizedText, keys)
+                                persistEditorSession(
+                                    sourceText = recognizedText,
+                                    translated = translated,
+                                    voiceUri = null
+                                )
+                                translatedText = translated
                                 status = "Đã nhận diện và dịch nội dung."
                             }.onFailure { status = it.message ?: "Xử lý phụ đề thất bại." }
                             busy = false
@@ -455,10 +503,25 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                             busy = true
                             runCatching {
                                 status = "Đang tạo giọng đọc ${selectedLanguage.displayName}…"
-                                val voice = File(context.cacheDir, "muchi-editor-voice.wav")
+                                // Generate to a unique durable file so a failed
+                                // TTS run cannot overwrite the previous session audio.
+                                val voice = File(
+                                    context.filesDir,
+                                    "luno-editor-voice-${java.util.UUID.randomUUID()}.wav"
+                                )
                                 processor.synthesize(narrationText, voice, selectedLanguage)
+                                val previousVoiceover = voiceoverFile
+                                try {
+                                    persistEditorSession(voiceUri = voice.absolutePath)
+                                } catch (error: Exception) {
+                                    voice.delete()
+                                    throw error
+                                }
                                 voiceoverFile = voice
-                                persistEditorSession(voiceUri = voice.absolutePath)
+                                previousVoiceover?.takeIf {
+                                    it.parentFile?.canonicalFile == context.filesDir.canonicalFile ||
+                                        it.parentFile?.canonicalFile == context.cacheDir.canonicalFile
+                                }?.delete()
                                 val output = File(context.cacheDir, "muchi-editor-dubbed.mp4")
                                 status = "Đang ghép giọng đọc vào video…"
                                 processor.mergeVideoAndVoice(file, voice, output)
