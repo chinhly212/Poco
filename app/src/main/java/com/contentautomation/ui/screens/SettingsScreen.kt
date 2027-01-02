@@ -187,12 +187,19 @@ fun SettingsScreen(
         }
 
         SettingsGroup("Các gói dữ liệu") {
-            Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).clickable(onClick = onOpenDataPackages), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
-                    Text("Quản lý gói dữ liệu", fontSize = 13.sp, color = SettingsInk, fontWeight = FontWeight.Medium)
-                    Text("Nhận dạng giọng nói · Dịch · Giọng đọc", fontSize = 11.sp, color = SettingsMuted)
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xFFF8FAFC))
+                    .border(1.dp, SettingsBorder, RoundedCornerShape(12.dp))
+                    .clickable(onClick = onOpenDataPackages)
+                    .padding(horizontal = 13.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("Các gói dữ liệu", fontSize = 14.sp, color = SettingsInk, fontWeight = FontWeight.SemiBold)
+                    Text("Xem gói nhận dạng, dịch và giọng đọc; quản lý dữ liệu dùng trong Editor.", fontSize = 11.sp, color = SettingsMuted)
                 }
-                Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = SettingsMuted)
+                Icon(Icons.Outlined.ChevronRight, contentDescription = "Mở các gói dữ liệu", tint = SettingsMuted)
             }
         }
 
