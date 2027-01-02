@@ -263,9 +263,9 @@ fun EditorScreen(onBack: () -> Unit) {
                 )
             }
             if (selectedTool == "Cắt" && durationMs > 0L) {
-                Text("Bắt đầu: ${trimStartMs / 1000}s", color = Color.White, fontSize = 11.sp)
+                Text("Bắt đầu: ${FilmCraftTimelineMath.clock(trimStartMs.coerceAtLeast(0L) * (TPS / 1000L))}", color = Color.White, fontSize = 11.sp)
                 Slider(value = trimStartMs.toFloat().coerceIn(0f, durationMs.toFloat()), onValueChange = { trimStartMs = it.toLong().coerceAtMost(trimEndMs - 100L) }, valueRange = 0f..durationMs.toFloat())
-                Text("Kết thúc: ${trimEndMs / 1000}s", color = Color.White, fontSize = 11.sp)
+                Text("Kết thúc: ${FilmCraftTimelineMath.clock(trimEndMs.coerceAtLeast(0L) * (TPS / 1000L))}", color = Color.White, fontSize = 11.sp)
                 Slider(value = trimEndMs.toFloat().coerceIn(0f, durationMs.toFloat()), onValueChange = { trimEndMs = it.toLong().coerceAtLeast(trimStartMs + 100L) }, valueRange = 0f..durationMs.toFloat())
                 Text("Khoảng thời gian đã chọn sẽ được cắt khi xuất.", color = Color(0xFF9CC7FF), fontSize = 10.sp)
             }
