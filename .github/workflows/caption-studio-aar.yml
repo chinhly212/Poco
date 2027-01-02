@@ -10,6 +10,7 @@ on:
       - "scripts/patch-caption-studio-maven-group.gradle"
       - "scripts/verify-caption-studio-unsigned.gradle"
       - "scripts/prepare-caption-studio-brownfield.mjs"
+      - "scripts/patch-caption-studio-host-import.mjs"
       - "vendor/caption-studio"
 
 permissions:
@@ -47,6 +48,9 @@ jobs:
 
       - name: Prepare Brownfield configuration in the submodule workspace
         run: node scripts/prepare-caption-studio-brownfield.mjs vendor/caption-studio
+
+      - name: Patch Caption Studio to import a host-selected video directly into SQLite
+        run: node scripts/patch-caption-studio-host-import.mjs vendor/caption-studio
 
       - name: Install Caption Studio dependencies
         working-directory: vendor/caption-studio
