@@ -1,22 +1,13 @@
 package com.contentautomation.ui.screens
 
 import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -28,36 +19,48 @@ import androidx.compose.material.icons.outlined.Subtitles
 import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.VideoLibrary
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.contentautomation.video.MediaStoreSaver
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 
 private data class EditorTool(val title: String, val icon: androidx.compose.ui.graphics.vector.ImageVector)
 
 @Composable
 fun EditorScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val saver = remember(context) { MediaStoreSaver(context.applicationContext) }
     var selectedTool by remember { mutableStateOf("Video") }
     var selectedMedia by remember { mutableStateOf<String?>(null) }
     var selectedUri by remember { mutableStateOf<Uri?>(null) }
-    var showMediaHint by remember { mutableStateOf(false) }
-    val mediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        selectedUri = uri
-        selectedMedia = uri?.lastPathSegment ?: uri?.toString()
-        showMediaHint = uri != null
+    var isExporting by remember { mutableStateOf(false) }
+    var blurOnExport by remember { mutableStateOf(false) }
+
+    val mediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            selectedUri = uri
+            selectedMedia = uri.lastPathSegment?.substringAfterLast('/') ?: "Video đã chọn"
+        }
     }
     val tools = listOf(
         EditorTool("Video", Icons.Outlined.VideoLibrary),
@@ -69,99 +72,105 @@ fun EditorScreen(onBack: () -> Unit) {
     )
 
     Column(Modifier.fillMaxSize().background(Color(0xFF101114))) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Quay lại",
                     tint = Color.White, modifier = Modifier.size(24.dp).clickable(onClick = onBack))
                 Spacer(Modifier.width(12.dp))
                 Column {
                     Text("LUNO Editor", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-                    Text("FilmCraft-inspired workspace", color = Color(0xFF9EA3AD), fontSize = 11.sp)
+                    Text("Phiên biên tập tạm thời", color = Color(0xFF9EA3AD), fontSize = 11.sp)
                 }
             }
-            TextButton(onClick = { }) { Text("Xuất", color = Color(0xFF9CC7FF)) }
-        }
-
-        Box(
-            Modifier.fillMaxWidth().weight(1f).padding(horizontal = 12.dp, vertical = 6.dp)
-                .background(Color(0xFF050506), RoundedCornerShape(14.dp)),
-            contentAlignment = Alignment.Center
-        ) {
-            if (selectedUri != null) {
-                FilmCraftVideoPreview(uri = selectedUri!!)
-            } else {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Icons.Outlined.VideoLibrary, contentDescription = null,
-                        tint = Color(0xFF626873), modifier = Modifier.size(42.dp))
-                    Spacer(Modifier.height(10.dp))
-                    Text("Bản xem trước", color = Color.White, fontWeight = FontWeight.Medium)
-                    Text("Thêm video để bắt đầu biên tập", color = Color(0xFF8D929B), fontSize = 12.sp)
+            TextButton(enabled = selectedUri != null && !isExporting, onClick = {
+                val uri = selectedUri ?: return@TextButton
+                isExporting = true
+                scope.launch {
+                    val result = runCatching {
+                        val rendered = withContext(Dispatchers.IO) {
+                            val input = File(context.cacheDir, "luno_editor_input.mp4")
+                            val output = File(context.cacheDir, "luno_editor_output.mp4")
+                            input.delete()
+                            output.delete()
+                            try {
+                                context.contentResolver.openInputStream(uri)?.use { source ->
+                                    input.outputStream().use { destination -> source.copyTo(destination) }
+                                } ?: error("Không mở được video đã chọn.")
+                                check(input.length() > 0L) { "Video nguồn không có dữ liệu." }
+                                EditorRenderProcessor.render(input, output, null, null, blurOnExport)
+                                output
+                            } catch (error: Exception) {
+                                input.delete()
+                                output.delete()
+                                throw error
+                            } finally {
+                                input.delete()
+                            }
+                        }
+                        try {
+                            saver.saveVideoToGallery(rendered, "LUNO_Edit_" + System.currentTimeMillis() + ".mp4")
+                        } finally {
+                            rendered.delete()
+                        }
+                    }
+                    isExporting = false
+                    result.onSuccess {
+                        Toast.makeText(context, "Đã xuất video vào thư mục Movies.", Toast.LENGTH_LONG).show()
+                    }.onFailure {
+                        Toast.makeText(context, it.message ?: "Xuất video thất bại.", Toast.LENGTH_LONG).show()
+                    }
                 }
+            }) {
+                if (isExporting) CircularProgressIndicator(Modifier.size(16.dp), color = Color(0xFF9CC7FF), strokeWidth = 2.dp)
+                else Text("Xuất", color = Color(0xFF9CC7FF))
             }
         }
 
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text("00:00", color = Color.White, fontSize = 12.sp)
-            Text("00:00 / 00:00", color = Color(0xFFADB2BB), fontSize = 12.sp)
-            Text("30 FPS", color = Color(0xFFADB2BB), fontSize = 12.sp)
+        Box(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 12.dp, vertical = 6.dp)
+            .background(Color(0xFF050506), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+            if (selectedUri != null) FilmCraftVideoPreview(uri = selectedUri!!)
+            else Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(Icons.Outlined.VideoLibrary, contentDescription = null, tint = Color(0xFF626873), modifier = Modifier.size(42.dp))
+                Spacer(Modifier.height(10.dp))
+                Text("Bản xem trước", color = Color.White, fontWeight = FontWeight.Medium)
+                Text("Thêm video để bắt đầu biên tập", color = Color(0xFF8D929B), fontSize = 12.sp)
+                TextButton(onClick = { mediaPicker.launch(arrayOf("video/*")) }) { Text("Chọn video", color = Color(0xFF9CC7FF)) }
+            }
         }
 
         Column(Modifier.fillMaxWidth().background(Color(0xFF191B20)).padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("DÒNG THỜI GIAN", color = Color(0xFFADB2BB), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = { mediaPicker.launch("video/*") }) {
+                TextButton(onClick = { mediaPicker.launch(arrayOf("video/*")) }) {
                     Icon(Icons.Outlined.Add, contentDescription = null, tint = Color(0xFF9CC7FF))
                     Text("Thêm video", color = Color(0xFF9CC7FF))
                 }
             }
-            Box(
-                Modifier.fillMaxWidth().height(58.dp)
-                    .background(Color(0xFF242831), RoundedCornerShape(9.dp))
-                    .clickable { mediaPicker.launch("video/*") },
-                contentAlignment = Alignment.Center
-            ) {
-                if (selectedMedia == null) {
-                    Text("+ Chọn video để thêm vào timeline", color = Color(0xFFADB2BB), fontSize = 12.sp)
-                } else {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.width(5.dp).height(36.dp).background(Color(0xFF72A7F8), RoundedCornerShape(3.dp)))
-                        Spacer(Modifier.width(8.dp))
-                        Text(selectedMedia!!, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
+            Box(Modifier.fillMaxWidth().height(58.dp).background(Color(0xFF242831), RoundedCornerShape(9.dp))
+                .clickable { mediaPicker.launch(arrayOf("video/*")) }, contentAlignment = Alignment.Center) {
+                if (selectedMedia == null) Text("+ Chọn video để thêm vào timeline", color = Color(0xFFADB2BB), fontSize = 12.sp)
+                else Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.width(5.dp).height(36.dp).background(Color(0xFF72A7F8), RoundedCornerShape(3.dp)))
+                    Spacer(Modifier.width(8.dp))
+                    Text(selectedMedia!!, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             Spacer(Modifier.height(7.dp))
             Box(Modifier.fillMaxWidth().height(34.dp).background(Color(0xFF20232A), RoundedCornerShape(7.dp)),
                 contentAlignment = Alignment.CenterStart) {
-                Text("  Âm thanh / Phụ đề", color = Color(0xFF818894), fontSize = 11.sp)
-            }
-            if (showMediaHint) {
-                Text("Media đã được chọn cho phiên biên tập này.", color = Color(0xFF9CC7FF), fontSize = 11.sp,
-                    modifier = Modifier.padding(top = 6.dp))
+                Text("  Track âm thanh / phụ đề — cần engine timeline", color = Color(0xFF818894), fontSize = 11.sp)
             }
         }
 
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
-                .background(Color(0xFF111318)).padding(horizontal = 8.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+            .background(Color(0xFF111318)).padding(horizontal = 8.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             tools.forEach { tool ->
                 val active = selectedTool == tool.title
-                Surface(
-                    color = if (active) Color(0xFF29466C) else Color(0xFF20232A),
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.clickable { selectedTool = tool.title }
-                ) {
+                Surface(color = if (active) Color(0xFF29466C) else Color(0xFF20232A),
+                    shape = RoundedCornerShape(10.dp), modifier = Modifier.clickable { selectedTool = tool.title }) {
                     Column(Modifier.padding(horizontal = 13.dp, vertical = 9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(tool.icon, contentDescription = tool.title,
                             tint = if (active) Color(0xFFBBD7FF) else Color(0xFFB4BAC4), modifier = Modifier.size(21.dp))
@@ -171,17 +180,21 @@ fun EditorScreen(onBack: () -> Unit) {
                 }
             }
         }
-        Text(
-            when (selectedTool) {
-                "Video" -> "Chọn video từ thiết bị để đưa vào phiên biên tập."
-                "Âm thanh" -> "Bảng âm thanh sẽ được nối với engine xử lý ở giai đoạn tiếp theo."
-                "Văn bản" -> "Công cụ chèn và định dạng văn bản."
-                "Phụ đề" -> "Công cụ tạo và chỉnh sửa phụ đề."
-                "Cắt" -> "Công cụ cắt và chia clip."
-                else -> "Điều chỉnh hình ảnh và thông số clip."
-            },
-            color = Color(0xFF9EA3AD), fontSize = 11.sp,
-            modifier = Modifier.fillMaxWidth().background(Color(0xFF111318)).padding(start = 14.dp, end = 14.dp, bottom = 12.dp)
-        )
+        Column(Modifier.fillMaxWidth().background(Color(0xFF111318)).padding(horizontal = 14.dp, vertical = 10.dp)) {
+            Text(when (selectedTool) {
+                "Video" -> "Nguồn video: " + (selectedMedia ?: "chưa chọn")
+                "Âm thanh" -> "Chưa có track âm thanh phụ; engine timeline chưa được tích hợp."
+                "Văn bản" -> "Lớp văn bản chưa được render vào video."
+                "Phụ đề" -> "Phụ đề chưa được đồng bộ với engine dựng."
+                "Cắt" -> "Cắt/chia clip chưa hoạt động vì chưa có timeline engine."
+                else -> "Hiệu ứng áp dụng trực tiếp khi xuất video."
+            }, color = Color(0xFF9EA3AD), fontSize = 11.sp)
+            if (selectedTool == "Điều chỉnh") {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Switch(checked = blurOnExport, onCheckedChange = { blurOnExport = it })
+                    Text("Làm mờ video khi xuất", color = Color.White, fontSize = 12.sp)
+                }
+            }
+        }
     }
 }
