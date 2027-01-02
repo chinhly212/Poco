@@ -49,14 +49,13 @@ private data class HomeFeature(val title:String,val description:String,val icon:
 @Composable
 fun HomeScreen(
  systemOn:Boolean, errors:List<AppError>, jobs:List<PipelineJob>,
- onToggleSystem:()->Unit, onOpenWork:()->Unit, onOpenEditor:()->Unit, onOpenChat:()->Unit, onOpenDownload:()->Unit,
+ onToggleSystem:()->Unit, onOpenWork:()->Unit, onOpenChat:()->Unit, onOpenDownload:()->Unit,
  onErrorAction:(AppError)->Unit, onDeleteError:(String)->Unit, onClearErrors:()->Unit
 ) {
  val context=LocalContext.current
  val uriHandler=LocalUriHandler.current
  val reduceMotion=remember(context){runCatching{Settings.Global.getFloat(context.contentResolver,Settings.Global.ANIMATOR_DURATION_SCALE,1f)==0f}.getOrDefault(false)}
  val features=listOf(
-  HomeFeature("Biên tập video","Chỉnh sửa video với timeline và công cụ sáng tạo",Icons.Outlined.VideoLibrary,Color(0xFFE7F0F8),Color(0xFF3986C8),4),
   HomeFeature("Công việc","Theo dõi và quản lý tác vụ tự động",Icons.Outlined.WorkOutline,Color(0xFFE7F0F8),Color(0xFF3986C8),0),
   HomeFeature("Chat","Trò chuyện và trao đổi trực tiếp",Icons.Outlined.ChatBubbleOutline,Color(0xFFE7F0F8),Color(0xFF3986C8),1),
   HomeFeature("Cộng đồng","Cộng đồng TikTok cập nhật và báo lỗi",Icons.Outlined.MusicNote,Color(0xFFE7F0F8),Color(0xFF3986C8),2),
@@ -73,7 +72,6 @@ fun HomeScreen(
        pair.forEach { feature ->
         val action:()->Unit=when(feature.motion) {
          0->onOpenWork
-         4->onOpenEditor
          1->onOpenChat
          2->({uriHandler.openUri("https://www.tiktok.com/@tyty_99_4")})
          else->onOpenDownload
