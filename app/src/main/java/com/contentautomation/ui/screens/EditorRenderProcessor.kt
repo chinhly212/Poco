@@ -49,7 +49,9 @@ internal object EditorRenderProcessor {
             // Music is used as the exported audio track; this also works when the source has no audio.
             command.append(" -map 1:a:0 -c:a aac -b:a 192k")
         } else {
-            command.append(" -map 0:a?")
+            // Preserve source audio when present. apad prevents a short source-audio
+            // stream from making -shortest truncate the video prematurely.
+            command.append(" -map 0:a? -af apad")
         }
         command.append(" -c:v libx264 -preset ultrafast -crf 23 -movflags +faststart -shortest ")
             .append(quote(output))
