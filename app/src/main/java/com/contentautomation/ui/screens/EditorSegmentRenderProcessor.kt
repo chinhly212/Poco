@@ -24,11 +24,21 @@ internal object EditorSegmentRenderProcessor {
         fun seconds(ms: Long) = String.format(Locale.US, "%.3f", ms / 1000.0)
         fun quote(file: File) = "'" + file.absolutePath.replace("'", "'\\''") + "'"
         val filters = mutableListOf<String>()
+        if (segments.size > 1) {
+            val videoOutputs = segments.indices.joinToString("") { "[vsrc$it]" }
+            filters += "[0:v]split=${segments.size}$videoOutputs"
+            if (sourceHasAudio) {
+                val audioOutputs = segments.indices.joinToString("") { "[asrc$it]" }
+                filters += "[0:a]asplit=${segments.size}$audioOutputs"
+            }
+        }
         segments.forEachIndexed { index, clip ->
             require(clip.sourceStartMs >= 0L && clip.sourceEndMs > clip.sourceStartMs) { "Đoạn clip không hợp lệ." }
-            filters += "[0:v]trim=start=${seconds(clip.sourceStartMs)}:end=${seconds(clip.sourceEndMs)},setpts=PTS-STARTPTS[v$index]"
+            val videoInput = if (segments.size > 1) "[vsrc$index]" else "[0:v]"
+            filters += "$videoInput" + "trim=start=${seconds(clip.sourceStartMs)}:end=${seconds(clip.sourceEndMs)},setpts=PTS-STARTPTS[v$index]"
             if (sourceHasAudio) {
-                filters += "[0:a]atrim=start=${seconds(clip.sourceStartMs)}:end=${seconds(clip.sourceEndMs)},asetpts=PTS-STARTPTS[a$index]"
+                val audioInput = if (segments.size > 1) "[asrc$index]" else "[0:a]"
+                filters += "$audioInput" + "atrim=start=${seconds(clip.sourceStartMs)}:end=${seconds(clip.sourceEndMs)},asetpts=PTS-STARTPTS[a$index]"
             }
         }
         val concatInputs = buildString {
