@@ -103,6 +103,26 @@ jobs:
         working-directory: vendor/caption-studio
         run: npx expo-brownfield build:android --release --verbose
 
+      - name: Capture Gradle diagnostics after a failed AAR build
+        if: failure()
+        working-directory: vendor/caption-studio
+        run: |
+          set +e
+          output="$RUNNER_TEMP/caption-studio-gradle-diagnostics"
+          mkdir -p "$output"
+          find android -type f \\( -path '*/build/reports/*' -o -name 'hs_err_pid*.log' \\) -print -exec cp --parents {} "$output" \\;
+          find "$HOME/.gradle/daemon" -type f -name 'daemon-*.out.log' -print -exec cp --parents {} "$output" \\;
+          find android -type f \\( -name 'build.gradle' -o -name 'build.gradle.kts' -o -name 'settings.gradle' -o -name 'gradle.properties' \\) -print -exec cp --parents {} "$output" \\;
+          echo "Gradle diagnostic files captured: $(find "$output" -type f | wc -l)"
+      - name: Upload Gradle failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: caption-studio-gradle-diagnostics
+          path: ${{ runner.temp }}/caption-studio-gradle-diagnostics/
+          if-no-files-found: warn
+          retention-days: 7
+
       - name: Collect Caption Studio Maven artifact
         run: |
           mkdir -p artifacts/caption-studio-maven
