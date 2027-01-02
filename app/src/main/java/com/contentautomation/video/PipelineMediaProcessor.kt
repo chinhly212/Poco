@@ -57,20 +57,19 @@ class PipelineMediaProcessor(private val context: Context) {
     ): String = withContext(Dispatchers.IO) {
         val input = sourceText.trim().take(7000)
         require(input.isNotBlank()) { "Nội dung nguồn đang trống." }
-        require(apiKeys.values.any { it.isNotBlank() }) {
-            "Chưa có API key. Vào Cài đặt → API để kết nối ít nhất một nhà cung cấp."
-        }
+        val geminiKey = apiKeys["gemini"]?.takeIf { it.isNotBlank() }
+            ?: throw IllegalStateException("Cần cấu hình Gemini API trong Cài đặt để dịch nội dung.")
 
-        // Route translation through MuChi's existing AI server instead of
-        // calling the DeepSeek vendor endpoint directly from the editor.
-        val result = api.sendChat(
+        // Keep translation on the user's explicitly selected Gemini provider.
+        // Do not silently fall back to OpenRouter or DeepSeek.
+        val result = api.sendGeminiChat(
             message = "Hãy dịch nội dung tiếng Trung sau sang tiếng Việt tự nhiên, đúng ngữ cảnh. " +
                 "Chỉ trả về bản dịch, không giải thích, không thêm lời dẫn. Giữ nguyên tên riêng và con số.\n\n" +
                 input,
-            apiKeys = apiKeys
+            apiKey = geminiKey
         )
-        require(result.message.isNotBlank()) { "Máy chủ AI không trả về bản dịch." }
-        result.message.trim()
+        require(result.isNotBlank()) { "Gemini không trả về bản dịch." }
+        result.trim()
     }
 
     suspend fun synthesizeVietnamese(text: String, output: File) {
