@@ -55,6 +55,8 @@ fun EditorScreen(onBack: () -> Unit) {
     var selectedAudioUri by remember { mutableStateOf<Uri?>(null) }
     var selectedAudioName by remember { mutableStateOf<String?>(null) }
     var musicVolume by remember { mutableFloatStateOf(1f) }
+    var originalAudioVolume by remember { mutableFloatStateOf(1f) }
+    var sourceHasAudio by remember { mutableStateOf(false) }
     var isExporting by remember { mutableStateOf(false) }
     var blurOnExport by remember { mutableStateOf(false) }
     var durationMs by remember { mutableLongStateOf(0L) }
@@ -69,16 +71,19 @@ fun EditorScreen(onBack: () -> Unit) {
             selectedUri = uri
             selectedMedia = uri.lastPathSegment?.substringAfterLast('/') ?: "Video đã chọn"
             scope.launch {
-                val duration = withContext(Dispatchers.IO) {
+                val metadata = withContext(Dispatchers.IO) {
                     val retriever = MediaMetadataRetriever()
                     try {
                         retriever.setDataSource(context, uri)
-                        retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+                        val duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+                        val hasAudio = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) == "yes"
+                        duration to hasAudio
                     } finally { retriever.release() }
                 }
-                durationMs = duration
+                durationMs = metadata.first
+                sourceHasAudio = metadata.second
                 trimStartMs = 0L
-                trimEndMs = duration
+                trimEndMs = metadata.first
             }
         }
     }
@@ -134,7 +139,7 @@ fun EditorScreen(onBack: () -> Unit) {
                                     } ?: error("Không mở được tệp âm thanh đã chọn.")
                                     check(music.length() > 0L) { "Tệp âm thanh không có dữ liệu." }
                                 }
-                                EditorRenderProcessor.render(input, output, music, null, blurOnExport, trimStartMs, trimEndMs.takeIf { it > 0L }, musicVolume)
+                                EditorRenderProcessor.render(input, output, music, null, blurOnExport, trimStartMs, trimEndMs.takeIf { it > 0L }, musicVolume, originalAudioVolume, sourceHasAudio)
                                 output
                             } catch (error: Exception) {
                                 input.delete()
@@ -221,7 +226,7 @@ fun EditorScreen(onBack: () -> Unit) {
         Column(Modifier.fillMaxWidth().background(Color(0xFF111318)).padding(horizontal = 14.dp, vertical = 10.dp)) {
             Text(when (selectedTool) {
                 "Video" -> "Nguồn video: " + (selectedMedia ?: "chưa chọn")
-                "Âm thanh" -> if (selectedAudioName == null) "Chọn nhạc nền để thay thế âm thanh gốc khi xuất." else "Nhạc nền: $selectedAudioName"
+                "Âm thanh" -> if (selectedAudioName == null) "Chọn nhạc nền để phối cùng âm thanh video." else "Nhạc nền: $selectedAudioName"
                 "Văn bản" -> "Lớp văn bản chưa được render vào video."
                 "Phụ đề" -> "Phụ đề chưa được đồng bộ với engine dựng."
                 "Cắt" -> "Cắt/chia clip chưa hoạt động vì chưa có timeline engine."
@@ -240,7 +245,7 @@ fun EditorScreen(onBack: () -> Unit) {
                         }) { Text("Gỡ", color = Color(0xFFFF9A9A)) }
                     }
                 }
-                Text("Nhạc nền được lặp đến hết video và thay âm thanh gốc trong bản xuất.",
+                Text("Nhạc nền được lặp và trộn với âm thanh gốc khi xuất.",
                     color = Color(0xFF8D929B), fontSize = 10.sp)
                 Text("Âm lượng nhạc: ${(musicVolume * 100).toInt()}%", color = Color.White, fontSize = 11.sp)
                 Slider(
@@ -248,6 +253,13 @@ fun EditorScreen(onBack: () -> Unit) {
                     onValueChange = { musicVolume = it.coerceIn(0f, 2f) },
                     valueRange = 0f..2f,
                     enabled = selectedAudioUri != null && !isExporting
+                )
+                Text("Âm lượng âm thanh gốc: ${(originalAudioVolume * 100).toInt()}%", color = Color.White, fontSize = 11.sp)
+                Slider(
+                    value = originalAudioVolume,
+                    onValueChange = { originalAudioVolume = it.coerceIn(0f, 2f) },
+                    valueRange = 0f..2f,
+                    enabled = selectedAudioUri != null && sourceHasAudio && !isExporting
                 )
             }
             if (selectedTool == "Cắt" && durationMs > 0L) {
