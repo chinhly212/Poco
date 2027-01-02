@@ -85,24 +85,68 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
             .onSuccess { saved ->
                 if (saved?.videoUri != null) {
                     val savedUri = Uri.parse(saved.videoUri)
-                    runCatching {
-                        val restoredFile = File(context.cacheDir, "luno-editor-source.mp4")
-                        context.contentResolver.openInputStream(savedUri)?.use { input ->
-                            restoredFile.outputStream().use { output -> input.copyTo(output) }
-                        } ?: error("Không còn quyền đọc video đã lưu.")
-                        require(restoredFile.exists() && restoredFile.length() > 0L) {
-                            "Video của phiên trước không còn truy cập được."
+                    val restoredFile = File(context.filesDir, "luno-editor-source.mp4")
+                    val legacyCacheFile = File(context.cacheDir, "luno-editor-source.mp4")
+                    val stagedFile = File(context.filesDir, "luno-editor-source-restore.tmp")
+
+                    val restoredFromUri = runCatching {
+                        if (savedUri.scheme == "file") {
+                            val persistedFile = savedUri.path?.let(::File)
+                            require(persistedFile?.exists() == true && persistedFile.length() > 0L) {
+                                "Tệp video nội bộ của phiên trước không còn tồn tại."
+                            }
+                            if (persistedFile!!.canonicalFile != restoredFile.canonicalFile) {
+                                persistedFile.copyTo(stagedFile, overwrite = true)
+                                stagedFile.renameTo(restoredFile) || run {
+                                    stagedFile.copyTo(restoredFile, overwrite = true)
+                                    stagedFile.delete()
+                                    true
+                                }
+                            }
+                        } else {
+                            stagedFile.delete()
+                            context.contentResolver.openInputStream(savedUri)?.use { input ->
+                                stagedFile.outputStream().use { output -> input.copyTo(output) }
+                            } ?: error("Không còn quyền đọc URI video đã lưu.")
+                            require(stagedFile.exists() && stagedFile.length() > 0L) {
+                                "Video từ URI đã lưu bị rỗng."
+                            }
+                            stagedFile.renameTo(restoredFile) || run {
+                                stagedFile.copyTo(restoredFile, overwrite = true)
+                                stagedFile.delete()
+                                true
+                            }
                         }
-                        videoUri = savedUri
+                        require(restoredFile.exists() && restoredFile.length() > 0L) {
+                            "Không thể khôi phục bản video nội bộ."
+                        }
+                        true
+                    }.getOrDefault(false)
+
+                    if (!restoredFromUri && !restoredFile.exists() && legacyCacheFile.exists() && legacyCacheFile.length() > 0L) {
+                        legacyCacheFile.copyTo(restoredFile, overwrite = true)
+                    }
+
+                    if (restoredFile.exists() && restoredFile.length() > 0L) {
+                        val localUri = Uri.fromFile(restoredFile)
+                        videoUri = localUri
                         sourceFile = restoredFile
                         durationMs = saved.durationMs.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
                         transcript = saved.transcript
                         translatedText = saved.translatedText
                         voiceoverFile = saved.voiceoverUri?.let { File(it) }?.takeIf { it.exists() && it.length() > 0L }
-                        status = "Đã khôi phục phiên chỉnh sửa trước."
-                    }.onFailure {
-                        status = it.message ?: "Không thể khôi phục video cũ. Hãy nhập lại video."
+                        if (localUri.toString() != saved.videoUri) {
+                            persistEditorSession(uri = localUri)
+                        }
+                        status = if (restoredFromUri) {
+                            "Đã khôi phục phiên chỉnh sửa trước."
+                        } else {
+                            "Đã khôi phục video từ bản sao nội bộ của phiên trước."
+                        }
+                    } else {
+                        status = "Không thể khôi phục video cũ. Hãy nhập lại video."
                     }
+                    stagedFile.delete()
                 }
             }
             .onFailure { status = it.message ?: "Không thể đọc phiên chỉnh sửa đã lưu." }
@@ -118,7 +162,7 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                 runCatching {
                     // Stage the import first. A failed read must not truncate the
                     // currently active source file or damage the previous session.
-                    val stagedFile = File(context.cacheDir, "luno-editor-source-import.tmp")
+                    val stagedFile = File(context.filesDir, "luno-editor-source-import.tmp")
                     stagedFile.delete()
                     context.contentResolver.openInputStream(uri)?.use { input ->
                         stagedFile.outputStream().use { output -> input.copyTo(output) }
@@ -131,7 +175,7 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                     player?.stopPlayback()
                     player = null
                     playing = false
-                    val file = File(context.cacheDir, "luno-editor-source.mp4")
+                    val file = File(context.filesDir, "luno-editor-source.mp4")
                     val backupFile = File(context.cacheDir, "luno-editor-source.previous.tmp")
                     backupFile.delete()
                     val hadPreviousSource = file.exists()
@@ -173,8 +217,10 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                     musicFile = null
                     logoFile = null
                     blurEnabled = false
+                    val localSourceUri = Uri.fromFile(file)
+                    videoUri = localSourceUri
                     persistEditorSession(
-                        uri = uri,
+                        uri = localSourceUri,
                         duration = 0,
                         sourceText = "",
                         translated = "",
