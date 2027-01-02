@@ -73,10 +73,14 @@ class OfflineSpeechModelManager(context: Context) {
 
     suspend fun downloadAll(onProgress: (String, Long, Long) -> Unit) = withContext(Dispatchers.IO) {
         modelDir.mkdirs()
-        val totalRequired = REQUIRED.sumOf { it.expectedBytes }
+        val pendingBytes = REQUIRED.filter { artifact ->
+            val existing = File(modelDir, artifact.fileName)
+            !(existing.isFile && existing.length() == artifact.expectedBytes &&
+                runCatching { sha256(existing) == artifact.sha256 }.getOrDefault(false))
+        }.sumOf { it.expectedBytes }
         val available = StatFs(modelDir.absolutePath).availableBytes
-        require(available >= totalRequired + 8L * 1024L * 1024L) {
-            "Không đủ dung lượng trống. Cần khoảng 42 MB trống để tải và xác minh gói."
+        require(available >= pendingBytes + 8L * 1024L * 1024L) {
+            "Không đủ dung lượng trống cho các gói còn thiếu. Cần thêm khoảng ${(pendingBytes + 8L * 1024L * 1024L) / (1024L * 1024L)} MiB."
         }
         REQUIRED.forEach { artifact ->
             coroutineContext.ensureActive()
