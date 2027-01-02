@@ -15,9 +15,9 @@ import java.util.UUID
 import kotlin.coroutines.resume
 
 /**
- * Real translation, Vietnamese speech synthesis and video/audio muxing for MuChi.
- * Audio transcription and text translation are routed through MuChi's existing AI server.
- * The user's saved Gemini key is sent only as a request header for transcription.
+ * Editor media pipeline: offline Whisper transcription when its verified model is installed,
+ * Gemini as the online transcription fallback, Gemini-only translation, Android TTS,
+ * and FFmpeg video/audio muxing.
  */
 class PipelineMediaProcessor(private val context: Context) {
     private val api = AiVideoServerClient()
