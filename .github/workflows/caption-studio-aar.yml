@@ -102,9 +102,22 @@ jobs:
         working-directory: vendor/caption-studio
         run: ./android/gradlew -p android help --no-daemon --stacktrace
 
-      - name: Build release AAR and publish to local Maven
+      - name: Verify the exact Caption Studio Maven publish task
         working-directory: vendor/caption-studio
-        run: npx expo-brownfield build:android --release --verbose
+        run: |
+          set -euo pipefail
+          tasks="$(npx expo-brownfield tasks:android)"
+          printf '%s\\n' "$tasks"
+          expected='publishCaptionstudioReleasePublicationToMavenLocal'
+          if ! printf '%s\\n' "$tasks" | grep -Fq "$expected"; then
+            echo "Expected release publication task was not listed: $expected" >&2
+            exit 1
+          fi
+          echo "BROWNFIELD_PUBLISH_TASK_OK: $expected"
+
+      - name: Build only the Caption Studio release Maven publication
+        working-directory: vendor/caption-studio
+        run: npx expo-brownfield build:android --release --task publishCaptionstudioReleasePublicationToMavenLocal --verbose
 
       - name: Capture Gradle diagnostics after a failed AAR build
         if: failure()
