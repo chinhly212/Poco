@@ -11,7 +11,9 @@ internal object EditorRenderProcessor {
         output: File,
         music: File?,
         logo: File?,
-        blur: Boolean
+        blur: Boolean,
+        trimStartMs: Long = 0L,
+        trimEndMs: Long? = null
     ) {
         require(source.exists() && source.length() > 0L) { "Không tìm thấy video nguồn." }
         require(music == null || (music.exists() && music.length() > 0L)) { "Tệp nhạc không hợp lệ." }
@@ -20,7 +22,12 @@ internal object EditorRenderProcessor {
         output.delete()
 
         fun quote(file: File) = "'" + file.absolutePath.replace("'", "'\\''") + "'"
-        val command = StringBuilder("-y -i ${quote(source)}")
+        require(trimStartMs >= 0L) { "Điểm bắt đầu không hợp lệ." }
+        require(trimEndMs == null || trimEndMs > trimStartMs) { "Điểm kết thúc phải sau điểm bắt đầu." }
+        val command = StringBuilder("-y")
+        if (trimStartMs > 0L) command.append(" -ss ").append(String.format(java.util.Locale.US, "%.3f", trimStartMs / 1000.0))
+        command.append(" -i ${quote(source)}")
+        if (trimEndMs != null) command.append(" -t ").append(String.format(java.util.Locale.US, "%.3f", (trimEndMs - trimStartMs) / 1000.0))
         if (music != null) {
             // Loop the background track so a short music file never truncates the video.
             // -shortest below then ends the render at the source video duration.
