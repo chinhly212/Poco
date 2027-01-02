@@ -116,15 +116,41 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                 busy = true
                 status = "Đang nhập video…"
                 runCatching {
-                    val file = File(context.cacheDir, "luno-editor-source.mp4")
+                    // Stage the import first. A failed read must not truncate the
+                    // currently active source file or damage the previous session.
+                    val stagedFile = File(context.cacheDir, "luno-editor-source-import.tmp")
+                    stagedFile.delete()
                     context.contentResolver.openInputStream(uri)?.use { input ->
-                        file.outputStream().use { output -> input.copyTo(output) }
+                        stagedFile.outputStream().use { output -> input.copyTo(output) }
                     } ?: error("Không đọc được video đã chọn.")
-                    require(file.exists() && file.length() > 0L) { "Tệp video rỗng hoặc không thể đọc." }
-                    // A new source replaces the one active editing session. Exported
-                    // gallery videos and shared model packages are intentionally untouched.
-                    File(context.cacheDir, "muchi-editor-voice.wav").delete()
-                    File(context.cacheDir, "muchi-editor-dubbed.mp4").delete()
+                    require(stagedFile.exists() && stagedFile.length() > 0L) {
+                        "Tệp video rỗng hoặc không thể đọc."
+                    }
+
+                    // Commit the new source only after the staged copy is complete.
+                    player?.stopPlayback()
+                    player = null
+                    playing = false
+                    val file = File(context.cacheDir, "luno-editor-source.mp4")
+                    file.delete()
+                    if (!stagedFile.renameTo(file)) {
+                        stagedFile.copyTo(file, overwrite = true)
+                        stagedFile.delete()
+                    }
+                    require(file.exists() && file.length() > 0L) {
+                        "Không thể hoàn tất việc lưu video vào bộ nhớ tạm."
+                    }
+
+                    // Replace only artifacts belonging to the previous editing
+                    // session. Gallery exports and shared downloaded packages remain.
+                    listOf(
+                        "muchi-editor-voice.wav",
+                        "muchi-editor-dubbed.mp4",
+                        "muchi-editor-export.mp4",
+                        "muchi-editor-music",
+                        "muchi-editor-logo"
+                    ).forEach { File(context.cacheDir, it).delete() }
+
                     sourceFile = file
                     videoUri = uri
                     durationMs = 0
@@ -132,8 +158,16 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                     transcript = ""
                     translatedText = ""
                     voiceoverFile = null
-                    playing = false
-                    persistEditorSession(uri = uri, duration = 0, sourceText = "", translated = "")
+                    musicFile = null
+                    logoFile = null
+                    blurEnabled = false
+                    persistEditorSession(
+                        uri = uri,
+                        duration = 0,
+                        sourceText = "",
+                        translated = "",
+                        voiceUri = null
+                    )
                     status = "Đã thay video và tạo phiên chỉnh sửa mới."
                 }.onFailure { status = it.message ?: "Không thể nhập video." }
                 busy = false
@@ -178,8 +212,8 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().background(Color(0xFFF2F2F7))) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Quay lại", tint = Color.White) }
-            OutlinedButton(onClick = { picker.launch(arrayOf("video/*")) }, enabled = !busy) {
+            IconButton(onClick = onBack, enabled = !busy && !restoringSession) { Icon(Icons.Filled.ArrowBack, "Quay lại", tint = Color.White) }
+            OutlinedButton(onClick = { picker.launch(arrayOf("video/*")) }, enabled = !busy && !restoringSession) {
                 Text(if (videoUri == null) "＋ Nhập video" else "Đổi video")
             }
             Button(onClick = { selectedTool = "Xuất video" }, enabled = sourceFile != null && !busy) { Text("Xuất") }
