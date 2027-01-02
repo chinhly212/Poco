@@ -271,12 +271,14 @@ if (!verifiedRoute.includes("router.push({ pathname: '/editor', params: { projec
 }
 
 let editor = fs.readFileSync(editorPath, "utf8");
-editor = replaceExactly(
-  editor,
-  "import { useLocalSearchParams, useNavigation } from 'expo-router';",
-  "import * as Brownfield from 'expo-brownfield';\nimport { useLocalSearchParams, useNavigation } from 'expo-router';",
-  "Editor Brownfield API import",
-);
+if (!editor.includes("import * as Brownfield from 'expo-brownfield';")) {
+  editor = replaceExactly(
+    editor,
+    "import { useLocalSearchParams, useNavigation } from 'expo-router';",
+    "import * as Brownfield from 'expo-brownfield';\nimport { useLocalSearchParams, useNavigation } from 'expo-router';",
+    "Editor Brownfield API import",
+  );
+}
 editor = replaceExactly(
   editor,
   "const { projectId } = useLocalSearchParams<{ projectId: string }>();",
@@ -295,12 +297,14 @@ editor = replaceExactly(
   "function EditorWorkspace({ initialProject, hosted }: { initialProject: CaptionProject; hosted: boolean }) {",
   "Editor hosted workspace signature",
 );
-editor = replaceExactly(
-  editor,
-  "  const navigation = useNavigation();",
-  "  const navigation = useNavigation();\n  useEffect(() => {\n    if (!hosted) return;\n    Brownfield.setNativeBackEnabled(false);\n    return () => Brownfield.setNativeBackEnabled(true);\n  }, [hosted]);",
-  "Editor native back bridge",
-);
+if (!editor.includes("Brownfield.setNativeBackEnabled(false)")) {
+  editor = replaceExactly(
+    editor,
+    "  const navigation = useNavigation();",
+    "  const navigation = useNavigation();\n  useEffect(() => {\n    if (!hosted) return;\n    Brownfield.setNativeBackEnabled(false);\n    return () => Brownfield.setNativeBackEnabled(true);\n  }, [hosted]);",
+    "Editor native back bridge",
+  );
+}
 fs.writeFileSync(editorPath, editor, "utf8");
 const verifiedEditor = fs.readFileSync(editorPath, "utf8");
 if (!verifiedEditor.includes("Brownfield.setNativeBackEnabled(false)") ||
