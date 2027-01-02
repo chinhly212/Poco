@@ -27,7 +27,7 @@ enum class EditorSpeechLanguage(val locale: Locale, val displayName: String) {
 class PipelineMediaProcessor(private val context: Context) {
     private val api = AiVideoServerClient()
     /**
-     * Extracts a small mono audio track and transcribes Chinese speech with Gemini.
+     * Extracts mono audio and transcribes with verified offline Whisper, falling back to Gemini.
      * The API key is passed per request and is never written to logs or disk.
      */
     suspend fun transcribeChinese(video: File, geminiApiKey: String): String =
