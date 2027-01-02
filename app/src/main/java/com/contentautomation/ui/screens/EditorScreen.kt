@@ -54,6 +54,7 @@ fun EditorScreen(onBack: () -> Unit) {
     var selectedUri by remember { mutableStateOf<Uri?>(null) }
     var selectedAudioUri by remember { mutableStateOf<Uri?>(null) }
     var selectedAudioName by remember { mutableStateOf<String?>(null) }
+    var musicVolume by remember { mutableFloatStateOf(1f) }
     var isExporting by remember { mutableStateOf(false) }
     var blurOnExport by remember { mutableStateOf(false) }
     var durationMs by remember { mutableLongStateOf(0L) }
@@ -133,7 +134,7 @@ fun EditorScreen(onBack: () -> Unit) {
                                     } ?: error("Không mở được tệp âm thanh đã chọn.")
                                     check(music.length() > 0L) { "Tệp âm thanh không có dữ liệu." }
                                 }
-                                EditorRenderProcessor.render(input, output, music, null, blurOnExport, trimStartMs, trimEndMs.takeIf { it > 0L })
+                                EditorRenderProcessor.render(input, output, music, null, blurOnExport, trimStartMs, trimEndMs.takeIf { it > 0L }, musicVolume)
                                 output
                             } catch (error: Exception) {
                                 input.delete()
@@ -241,6 +242,13 @@ fun EditorScreen(onBack: () -> Unit) {
                 }
                 Text("Nhạc nền được lặp đến hết video và thay âm thanh gốc trong bản xuất.",
                     color = Color(0xFF8D929B), fontSize = 10.sp)
+                Text("Âm lượng nhạc: ${(musicVolume * 100).toInt()}%", color = Color.White, fontSize = 11.sp)
+                Slider(
+                    value = musicVolume,
+                    onValueChange = { musicVolume = it.coerceIn(0f, 2f) },
+                    valueRange = 0f..2f,
+                    enabled = selectedAudioUri != null && !isExporting
+                )
             }
             if (selectedTool == "Cắt" && durationMs > 0L) {
                 Text("Bắt đầu: ${trimStartMs / 1000}s", color = Color.White, fontSize = 11.sp)
