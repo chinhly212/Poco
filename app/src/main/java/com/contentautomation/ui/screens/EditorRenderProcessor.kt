@@ -21,7 +21,11 @@ internal object EditorRenderProcessor {
 
         fun quote(file: File) = "'" + file.absolutePath.replace("'", "'\\''") + "'"
         val command = StringBuilder("-y -i ${quote(source)}")
-        if (music != null) command.append(" -i ${quote(music)}")
+        if (music != null) {
+            // Loop the background track so a short music file never truncates the video.
+            // -shortest below then ends the render at the source video duration.
+            command.append(" -stream_loop -1 -i ${quote(music)}")
+        }
         if (logo != null) command.append(" -i ${quote(logo)}")
 
         val filters = mutableListOf<String>()
