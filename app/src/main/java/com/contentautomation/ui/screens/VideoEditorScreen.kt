@@ -132,13 +132,25 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                     player = null
                     playing = false
                     val file = File(context.cacheDir, "luno-editor-source.mp4")
-                    file.delete()
-                    if (!stagedFile.renameTo(file)) {
-                        stagedFile.copyTo(file, overwrite = true)
-                        stagedFile.delete()
+                    val backupFile = File(context.cacheDir, "luno-editor-source.previous.tmp")
+                    backupFile.delete()
+                    val hadPreviousSource = file.exists()
+                    if (hadPreviousSource && !file.renameTo(backupFile)) {
+                        error("Không thể bảo toàn video của phiên trước để thay thế an toàn.")
                     }
-                    require(file.exists() && file.length() > 0L) {
-                        "Không thể hoàn tất việc lưu video vào bộ nhớ tạm."
+                    try {
+                        if (!stagedFile.renameTo(file)) {
+                            stagedFile.copyTo(file, overwrite = true)
+                            stagedFile.delete()
+                        }
+                        require(file.exists() && file.length() > 0L) {
+                            "Không thể hoàn tất việc lưu video vào bộ nhớ tạm."
+                        }
+                        backupFile.delete()
+                    } catch (error: Exception) {
+                        file.delete()
+                        if (hadPreviousSource) backupFile.renameTo(file)
+                        throw error
                     }
 
                     // Replace only artifacts belonging to the previous editing
