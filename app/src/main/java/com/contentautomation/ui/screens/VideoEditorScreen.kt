@@ -171,44 +171,42 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                         "Tệp video rỗng hoặc không thể đọc."
                     }
 
-                    // Commit the new source only after the staged copy is complete.
-                    player?.stopPlayback()
-                    player = null
-                    playing = false
-                    val file = File(context.filesDir, "luno-editor-source.mp4")
-                    val backupFile = File(context.filesDir, "luno-editor-source.previous.tmp")
-                    backupFile.delete()
-                    val hadPreviousSource = file.exists()
-                    if (hadPreviousSource && !file.renameTo(backupFile)) {
-                        error("Không thể bảo toàn video của phiên trước để thay thế an toàn.")
+                    // Each imported source gets an immutable path. The previous
+                    // session remains intact until the new Room record is committed.
+                    val file = File(
+                        context.filesDir,
+                        "luno-editor-source-${java.util.UUID.randomUUID()}.mp4"
+                    )
+                    if (!stagedFile.renameTo(file)) {
+                        stagedFile.copyTo(file, overwrite = false)
+                        stagedFile.delete()
                     }
+                    require(file.exists() && file.length() > 0L) {
+                        "Không thể hoàn tất việc lưu video vào bộ nhớ nội bộ."
+                    }
+
+                    val localSourceUri = Uri.fromFile(file)
                     try {
-                        if (!stagedFile.renameTo(file)) {
-                            stagedFile.copyTo(file, overwrite = true)
-                            stagedFile.delete()
-                        }
-                        require(file.exists() && file.length() > 0L) {
-                            "Không thể hoàn tất việc lưu video vào bộ nhớ tạm."
-                        }
-                        backupFile.delete()
+                        // Commit metadata first. If the process dies before this
+                        // succeeds, the previous session and source remain usable.
+                        persistEditorSession(
+                            uri = localSourceUri,
+                            duration = 0,
+                            sourceText = "",
+                            translated = "",
+                            voiceUri = null
+                        )
                     } catch (error: Exception) {
                         file.delete()
-                        if (hadPreviousSource) backupFile.renameTo(file)
                         throw error
                     }
 
-                    // Replace only artifacts belonging to the previous editing
-                    // session. Gallery exports and shared downloaded packages remain.
-                    listOf(
-                        "muchi-editor-voice.wav",
-                        "muchi-editor-dubbed.mp4",
-                        "muchi-editor-export.mp4",
-                        "muchi-editor-music",
-                        "muchi-editor-logo"
-                    ).forEach { File(context.cacheDir, it).delete() }
-
+                    player?.stopPlayback()
+                    player = null
+                    playing = false
+                    val previousSource = sourceFile
                     sourceFile = file
-                    videoUri = uri
+                    videoUri = localSourceUri
                     durationMs = 0
                     positionMs = 0
                     transcript = ""
@@ -217,15 +215,17 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                     musicFile = null
                     logoFile = null
                     blurEnabled = false
-                    val localSourceUri = Uri.fromFile(file)
-                    videoUri = localSourceUri
-                    persistEditorSession(
-                        uri = localSourceUri,
-                        duration = 0,
-                        sourceText = "",
-                        translated = "",
-                        voiceUri = null
-                    )
+
+                    // Delete prior-session files only after the new database
+                    // record is durable. Shared models and gallery exports remain.
+                    previousSource?.takeIf { it.parentFile == context.filesDir && it != file }?.delete()
+                    listOf(
+                        "muchi-editor-voice.wav",
+                        "muchi-editor-dubbed.mp4",
+                        "muchi-editor-export.mp4",
+                        "muchi-editor-music",
+                        "muchi-editor-logo"
+                    ).forEach { File(context.cacheDir, it).delete() }
                     status = "Đã thay video và tạo phiên chỉnh sửa mới."
                 }.onFailure { status = it.message ?: "Không thể nhập video." }
                 busy = false
