@@ -52,6 +52,8 @@ fun EditorScreen(onBack: () -> Unit) {
     var selectedTool by remember { mutableStateOf("Video") }
     var selectedMedia by remember { mutableStateOf<String?>(null) }
     var selectedUri by remember { mutableStateOf<Uri?>(null) }
+    var selectedAudioUri by remember { mutableStateOf<Uri?>(null) }
+    var selectedAudioName by remember { mutableStateOf<String?>(null) }
     var isExporting by remember { mutableStateOf(false) }
     var blurOnExport by remember { mutableStateOf(false) }
     var durationMs by remember { mutableLongStateOf(0L) }
@@ -77,6 +79,15 @@ fun EditorScreen(onBack: () -> Unit) {
                 trimStartMs = 0L
                 trimEndMs = duration
             }
+        }
+    }
+    val audioPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            selectedAudioUri = uri
+            selectedAudioName = uri.lastPathSegment?.substringAfterLast('/') ?: "Âm thanh đã chọn"
         }
     }
     val tools = listOf(
@@ -108,6 +119,7 @@ fun EditorScreen(onBack: () -> Unit) {
                         val rendered = withContext(Dispatchers.IO) {
                             val input = File(context.cacheDir, "luno_editor_input.mp4")
                             val output = File(context.cacheDir, "luno_editor_output.mp4")
+                            val music = selectedAudioUri?.let { File(context.cacheDir, "luno_editor_music.tmp").also { file -> file.delete() } }
                             input.delete()
                             output.delete()
                             try {
@@ -115,7 +127,13 @@ fun EditorScreen(onBack: () -> Unit) {
                                     input.outputStream().use { destination -> source.copyTo(destination) }
                                 } ?: error("Không mở được video đã chọn.")
                                 check(input.length() > 0L) { "Video nguồn không có dữ liệu." }
-                                EditorRenderProcessor.render(input, output, null, null, blurOnExport, trimStartMs, trimEndMs.takeIf { it > 0L })
+                                if (music != null) {
+                                    context.contentResolver.openInputStream(selectedAudioUri!!)?.use { source ->
+                                        music.outputStream().use { destination -> source.copyTo(destination) }
+                                    } ?: error("Không mở được tệp âm thanh đã chọn.")
+                                    check(music.length() > 0L) { "Tệp âm thanh không có dữ liệu." }
+                                }
+                                EditorRenderProcessor.render(input, output, music, null, blurOnExport, trimStartMs, trimEndMs.takeIf { it > 0L })
                                 output
                             } catch (error: Exception) {
                                 input.delete()
@@ -123,6 +141,7 @@ fun EditorScreen(onBack: () -> Unit) {
                                 throw error
                             } finally {
                                 input.delete()
+                                music?.delete()
                             }
                         }
                         try {
@@ -177,7 +196,8 @@ fun EditorScreen(onBack: () -> Unit) {
             Spacer(Modifier.height(7.dp))
             Box(Modifier.fillMaxWidth().height(34.dp).background(Color(0xFF20232A), RoundedCornerShape(7.dp)),
                 contentAlignment = Alignment.CenterStart) {
-                Text("  Track âm thanh / phụ đề — cần engine timeline", color = Color(0xFF818894), fontSize = 11.sp)
+                Text("  Âm thanh: " + (selectedAudioName ?: "chưa thêm") + "  ·  Phụ đề: chưa thêm",
+                    color = Color(0xFF818894), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
 
@@ -200,12 +220,28 @@ fun EditorScreen(onBack: () -> Unit) {
         Column(Modifier.fillMaxWidth().background(Color(0xFF111318)).padding(horizontal = 14.dp, vertical = 10.dp)) {
             Text(when (selectedTool) {
                 "Video" -> "Nguồn video: " + (selectedMedia ?: "chưa chọn")
-                "Âm thanh" -> "Chưa có track âm thanh phụ; engine timeline chưa được tích hợp."
+                "Âm thanh" -> if (selectedAudioName == null) "Chọn nhạc nền để thay thế âm thanh gốc khi xuất." else "Nhạc nền: $selectedAudioName"
                 "Văn bản" -> "Lớp văn bản chưa được render vào video."
                 "Phụ đề" -> "Phụ đề chưa được đồng bộ với engine dựng."
                 "Cắt" -> "Cắt/chia clip chưa hoạt động vì chưa có timeline engine."
                 else -> "Hiệu ứng áp dụng trực tiếp khi xuất video."
             }, color = Color(0xFF9EA3AD), fontSize = 11.sp)
+            if (selectedTool == "Âm thanh") {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(enabled = !isExporting, onClick = { audioPicker.launch(arrayOf("audio/*")) }) {
+                        Icon(Icons.Outlined.MusicNote, contentDescription = null, tint = Color(0xFF9CC7FF))
+                        Text(if (selectedAudioName == null) "Chọn nhạc nền" else "Đổi nhạc", color = Color(0xFF9CC7FF))
+                    }
+                    if (selectedAudioName != null) {
+                        TextButton(enabled = !isExporting, onClick = {
+                            selectedAudioUri = null
+                            selectedAudioName = null
+                        }) { Text("Gỡ", color = Color(0xFFFF9A9A)) }
+                    }
+                }
+                Text("Nhạc nền được lặp đến hết video và thay âm thanh gốc trong bản xuất.",
+                    color = Color(0xFF8D929B), fontSize = 10.sp)
+            }
             if (selectedTool == "Cắt" && durationMs > 0L) {
                 Text("Bắt đầu: ${trimStartMs / 1000}s", color = Color.White, fontSize = 11.sp)
                 Slider(value = trimStartMs.toFloat().coerceIn(0f, durationMs.toFloat()), onValueChange = { trimStartMs = it.toLong().coerceAtMost(trimEndMs - 100L) }, valueRange = 0f..durationMs.toFloat())
