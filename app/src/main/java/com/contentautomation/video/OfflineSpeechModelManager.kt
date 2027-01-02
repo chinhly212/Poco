@@ -71,6 +71,15 @@ class OfflineSpeechModelManager(context: Context) {
         ArtifactState(artifact, valid, stored)
     }
 
+    suspend fun verifiedWhisperModel(): File? = withContext(Dispatchers.IO) {
+        val model = File(modelDir, WHISPER.fileName)
+        if (!model.isFile || model.length() != WHISPER.expectedBytes) return@withContext null
+        if (!runCatching { sha256(model) == WHISPER.sha256 }.getOrDefault(false)) {
+            return@withContext null
+        }
+        model
+    }
+
     suspend fun downloadAll(onProgress: (String, Long, Long) -> Unit) = withContext(Dispatchers.IO) {
         modelDir.mkdirs()
         val pendingBytes = REQUIRED.filter { artifact ->
