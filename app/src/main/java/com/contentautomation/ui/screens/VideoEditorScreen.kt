@@ -96,7 +96,7 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                         durationMs = saved.durationMs.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
                         transcript = saved.transcript
                         translatedText = saved.translatedText
-                        voiceoverFile = saved.voiceoverUri?.let(::File)?.takeIf { it.exists() && it.length() > 0L }
+                        voiceoverFile = saved.voiceoverUri?.let { File(it) }?.takeIf { it.exists() && it.length() > 0L }
                         status = "Đã khôi phục phiên chỉnh sửa trước."
                     }.onFailure {
                         status = it.message ?: "Không thể khôi phục video cũ. Hãy nhập lại video."
