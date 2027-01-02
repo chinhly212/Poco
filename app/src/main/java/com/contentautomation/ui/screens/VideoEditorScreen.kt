@@ -136,7 +136,9 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                         translatedText = saved.translatedText
                         voiceoverFile = saved.voiceoverUri?.let { File(it) }?.takeIf { it.exists() && it.length() > 0L }
                         val activeVoiceFile = voiceoverFile
-                        val sessionSaved = if (localUri.toString() != saved.videoUri) {
+                        val needsSessionRepair = localUri.toString() != saved.videoUri ||
+                            (saved.voiceoverUri != null && activeVoiceFile == null)
+                        val sessionSaved = if (needsSessionRepair) {
                             runCatching {
                                 persistEditorSession(
                                     uri = localUri,
