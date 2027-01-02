@@ -4,13 +4,12 @@ on:
   workflow_dispatch:
 
 permissions:
-  actions: read
   contents: write
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 45
 
     steps:
       - name: Tải mã nguồn
@@ -35,36 +34,12 @@ jobs:
           set +o pipefail
           yes | "$SDKMANAGER" --licenses >/dev/null
           set -o pipefail
-          "$SDKMANAGER" "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;29.0.14206865" "cmake;3.31.6"
+          "$SDKMANAGER" "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;29.0.14206865" "cmake;3.31.6"
 
-      - name: Cài đặt Gradle 8.11.1
+      - name: Cài đặt Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.11.1'
-
-      - name: Tải Caption Studio AAR từ workflow thành công mới nhất
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          RUN_JSON="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow caption-studio-aar.yml --branch main --limit 1 --json databaseId,status,conclusion)"
-          echo "$RUN_JSON"
-          RUN_ID="$(python3 -c 'import json,sys; d=json.load(sys.stdin); print(d[0]["databaseId"] if d else "")' <<< "$RUN_JSON")"
-          RUN_STATUS="$(python3 -c 'import json,sys; d=json.load(sys.stdin); print(d[0]["status"] if d else "")' <<< "$RUN_JSON")"
-          RUN_CONCLUSION="$(python3 -c 'import json,sys; d=json.load(sys.stdin); print(d[0].get("conclusion") or "") if d else print("")' <<< "$RUN_JSON")"
-          if [ -z "$RUN_ID" ] || [ "$RUN_STATUS" != "completed" ] || [ "$RUN_CONCLUSION" != "success" ]; then
-            echo "Caption Studio AAR workflow must finish successfully before building LUNO APK." >&2
-            exit 1
-          fi
-          ARTIFACT_DIR="$RUNNER_TEMP/caption-studio-maven"
-          mkdir -p "$ARTIFACT_DIR"
-          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name caption-studio-android-aar --dir "$ARTIFACT_DIR"
-          test -d "$ARTIFACT_DIR/captionstudio"
-          mkdir -p "$HOME/.m2/repository/com/contentautomation"
-          cp -R "$ARTIFACT_DIR/captionstudio" "$HOME/.m2/repository/com/contentautomation/"
-          find "$HOME/.m2/repository/com/contentautomation/captionstudio" -maxdepth 3 -type f -print
-          test -n "$(find "$HOME/.m2/repository/com/contentautomation/captionstudio" -type f -name '*.aar' -print -quit)"
+          gradle-version: '8.9'
 
       - name: Kiểm tra lỗi và đóng gói APK
         run: gradle --no-daemon --stacktrace -PbuildNumber=${GITHUB_RUN_NUMBER} :app:assembleDebug

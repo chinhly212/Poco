@@ -58,7 +58,6 @@ import com.contentautomation.ui.screens.SettingsScreen
 import com.contentautomation.ui.screens.SystemScreen
 import com.contentautomation.ui.screens.ApiSettingsScreen
 import com.contentautomation.ui.screens.ChatScreen
-import com.contentautomation.ui.screens.VideoEditorScreen
 import com.contentautomation.ui.screens.VideoDownloadScreen
 import com.contentautomation.ui.screens.DataPackagesScreen
 import kotlinx.coroutines.launch
@@ -72,7 +71,6 @@ private object MuChiRoutes {
     const val SETTINGS = "settings"
     const val API = "api"
     const val DATA_PACKAGES = "data_packages"
-    const val EDITOR = "editor"
 }
 
 @Composable
@@ -187,16 +185,6 @@ fun AppNavHost(vm: MainViewModel, appLanguage: LunoLanguage, onLanguageChange: (
         UserIdentity.getOrCreate(context)
     }
 
-    val appVersion = remember {
-        try {
-            context.packageManager
-                .getPackageInfo(context.packageName, 0)
-                .versionName ?: "Unknown"
-        } catch (e: Exception) {
-            "Unknown"
-        }
-    }
-
     var showAddAccountDialog by remember {
         mutableStateOf(false)
     }
@@ -267,10 +255,8 @@ fun AppNavHost(vm: MainViewModel, appLanguage: LunoLanguage, onLanguageChange: (
 
                     HomeScreen(
                         systemOn = isSystemRunning,
-                        appVersion = appVersion,
                         errors = uiErrors,
                         jobs = pipelineJobs,
-                        onOpenEditor = { navigateTo(MuChiRoutes.EDITOR) },
                         onOpenWork = { navigateTo(MuChiRoutes.WORK) },
                         onOpenChat = { navigateTo(MuChiRoutes.CHAT) },
                         onOpenDownload = { navigateTo(MuChiRoutes.DOWNLOAD) },
@@ -312,10 +298,6 @@ fun AppNavHost(vm: MainViewModel, appLanguage: LunoLanguage, onLanguageChange: (
                             vm.clearErrors()
                         }
                     )
-                }
-
-                composable(MuChiRoutes.EDITOR) {
-                    VideoEditorScreen(vm = vm, onBack = { navController.popBackStack() })
                 }
 
                 composable(MuChiRoutes.WORK) {

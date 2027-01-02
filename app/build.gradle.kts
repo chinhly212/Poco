@@ -8,7 +8,7 @@ plugins {
 
 android {
     namespace = "com.contentautomation"
-    compileSdk = 36
+    compileSdk = 34
     ndkVersion = "29.0.14206865"
 
     // Tạo APK riêng cho từng kiến trúc ARM để tránh gói universal quá lớn.
@@ -104,11 +104,6 @@ android {
 }
 
 dependencies {
-
-    // Original Caption Studio editor, packaged as an Expo Brownfield Android library.
-    implementation("com.contentautomation:captionstudio:1.0.0")
-    implementation("androidx.appcompat:appcompat:1.7.1")
-    implementation("androidx.fragment:fragment-ktx:1.6.1")
 
     // ==============================
     // Jetpack Compose
