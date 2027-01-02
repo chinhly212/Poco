@@ -138,6 +138,16 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                         if (localUri.toString() != saved.videoUri) {
                             persistEditorSession(uri = localUri)
                         }
+                        // The current Room record now points at the durable
+                        // restored copy. Remove abandoned imports left by a crash
+                        // before their Room commit, but never remove the active file.
+                        context.filesDir.listFiles()
+                            ?.filter {
+                                it.name.startsWith("luno-editor-source-") &&
+                                    it.extension == "mp4" &&
+                                    it.canonicalFile != restoredFile.canonicalFile
+                            }
+                            ?.forEach { it.delete() }
                         status = if (restoredFromUri) {
                             "Đã khôi phục phiên chỉnh sửa trước."
                         } else {
