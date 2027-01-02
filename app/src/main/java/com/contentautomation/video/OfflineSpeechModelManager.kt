@@ -63,9 +63,12 @@ class OfflineSpeechModelManager(context: Context) {
 
     fun states(): List<ArtifactState> = REQUIRED.map { artifact ->
         val file = File(modelDir, artifact.fileName)
+        val partial = File(modelDir, artifact.fileName + ".part")
         val valid = file.isFile && file.length() == artifact.expectedBytes &&
             runCatching { sha256(file) == artifact.sha256 }.getOrDefault(false)
-        ArtifactState(artifact, valid, if (file.exists()) file.length() else 0L)
+        val stored = (if (file.exists()) file.length() else 0L) +
+            (if (partial.exists()) partial.length() else 0L)
+        ArtifactState(artifact, valid, stored)
     }
 
     suspend fun downloadAll(onProgress: (String, Long, Long) -> Unit) = withContext(Dispatchers.IO) {
@@ -184,8 +187,10 @@ class OfflineSpeechModelManager(context: Context) {
 
     suspend fun removeAll() = withContext(Dispatchers.IO) {
         REQUIRED.forEach { artifact ->
-            File(modelDir, artifact.fileName).delete()
-            File(modelDir, artifact.fileName + ".part").delete()
+            val complete = File(modelDir, artifact.fileName)
+            val partial = File(modelDir, artifact.fileName + ".part")
+            check(!complete.exists() || complete.delete()) { "Không xóa được ${artifact.label}." }
+            check(!partial.exists() || partial.delete()) { "Không xóa được dữ liệu tải dở của ${artifact.label}." }
         }
     }
 
