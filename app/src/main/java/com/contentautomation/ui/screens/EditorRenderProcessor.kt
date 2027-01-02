@@ -13,7 +13,8 @@ internal object EditorRenderProcessor {
         logo: File?,
         blur: Boolean,
         trimStartMs: Long = 0L,
-        trimEndMs: Long? = null
+        trimEndMs: Long? = null,
+        musicVolume: Float = 1f
     ) {
         require(source.exists() && source.length() > 0L) { "Không tìm thấy video nguồn." }
         require(music == null || (music.exists() && music.length() > 0L)) { "Tệp nhạc không hợp lệ." }
@@ -24,6 +25,7 @@ internal object EditorRenderProcessor {
         fun quote(file: File) = "'" + file.absolutePath.replace("'", "'\\''") + "'"
         require(trimStartMs >= 0L) { "Điểm bắt đầu không hợp lệ." }
         require(trimEndMs == null || trimEndMs > trimStartMs) { "Điểm kết thúc phải sau điểm bắt đầu." }
+        require(musicVolume.isFinite() && musicVolume in 0f..2f) { "Âm lượng nhạc phải từ 0% đến 200%." }
         val command = StringBuilder("-y")
         if (trimStartMs > 0L) command.append(" -ss ").append(String.format(java.util.Locale.US, "%.3f", trimStartMs / 1000.0))
         command.append(" -i ${quote(source)}")
@@ -55,7 +57,8 @@ internal object EditorRenderProcessor {
         }
         if (music != null) {
             // Music is used as the exported audio track; this also works when the source has no audio.
-            command.append(" -map 1:a:0 -c:a aac -b:a 192k")
+            val volume = String.format(java.util.Locale.US, "%.2f", musicVolume)
+            command.append(" -map 1:a:0 -af volume=$volume -c:a aac -b:a 192k")
         } else {
             // Preserve source audio when present. apad prevents a short source-audio
             // stream from making -shortest truncate the video prematurely.
