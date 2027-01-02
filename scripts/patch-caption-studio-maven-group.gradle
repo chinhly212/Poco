@@ -12,17 +12,25 @@ gradle.projectsEvaluated {
 
     def normalizedGroup = 'com.contentautomation'
     def updated = []
+    def brownfieldProjects = []
     gradle.rootProject.allprojects.each { project ->
         def publishing = project.extensions.findByName('publishing')
         if (publishing != null) {
-            publishing.publications.each { publication ->
-                // Brownfield's own host publication needs our Maven group.
-                // Prebuilt Expo module publications must retain their original
-                // coordinates because their generated POM files declare them.
-                if (publication.hasProperty('groupId') &&
-                    publication.name.toLowerCase().contains('brownfield')) {
-                    publication.groupId = normalizedGroup
-                    updated << (project.path + ':' + publication.name)
+            def publications = publishing.publications
+            def hasBrownfieldPublication = publications.any { publication ->
+                publication.name.toLowerCase().contains('brownfield')
+            }
+            if (hasBrownfieldPublication) {
+                brownfieldProjects << project
+                // Gradle project dependencies cannot select between publications
+                // with different coordinates. Normalize every publication in this
+                // Brownfield-generated project, including its generic release one.
+                // Projects containing only prebuilt Expo modules remain untouched.
+                publications.each { publication ->
+                    if (publication.hasProperty('groupId')) {
+                        publication.groupId = normalizedGroup
+                        updated << (project.path + ':' + publication.name)
+                    }
                 }
             }
         }
@@ -31,20 +39,16 @@ gradle.projectsEvaluated {
         throw new GradleException('Maven group normalization found no Brownfield host publications.')
     }
     def invalid = []
-    gradle.rootProject.allprojects.each { project ->
+    brownfieldProjects.each { project ->
         def publishing = project.extensions.findByName('publishing')
-        if (publishing != null) {
-            publishing.publications.each { publication ->
-                if (publication.hasProperty('groupId') &&
-                    publication.name.toLowerCase().contains('brownfield') &&
-                    publication.groupId != normalizedGroup) {
-                    invalid << (project.path + ':' + publication.name + '=' + publication.groupId)
-                }
+        publishing.publications.each { publication ->
+            if (publication.hasProperty('groupId') && publication.groupId != normalizedGroup) {
+                invalid << (project.path + ':' + publication.name + '=' + publication.groupId)
             }
         }
     }
     if (!invalid.isEmpty()) {
-        throw new GradleException('Invalid Brownfield Maven publication groupIds remain: ' + invalid.join(', '))
+        throw new GradleException('Invalid Brownfield project Maven groupIds remain: ' + invalid.join(', '))
     }
-    println('CAPTION_STUDIO_MAVEN_GROUP_OK: ' + normalizedGroup + ' applied to ' + updated.size() + ' publications.')
+    println('CAPTION_STUDIO_MAVEN_GROUP_OK: ' + normalizedGroup + ' applied to ' + updated.size() + ' publications across ' + brownfieldProjects.size() + ' Brownfield projects.')
 }
