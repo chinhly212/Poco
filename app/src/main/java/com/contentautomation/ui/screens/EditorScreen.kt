@@ -1,5 +1,6 @@
 package com.contentautomation.ui.screens
 
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -51,8 +52,10 @@ private data class EditorTool(val title: String, val icon: androidx.compose.ui.g
 fun EditorScreen(onBack: () -> Unit) {
     var selectedTool by remember { mutableStateOf("Video") }
     var selectedMedia by remember { mutableStateOf<String?>(null) }
+    var selectedUri by remember { mutableStateOf<Uri?>(null) }
     var showMediaHint by remember { mutableStateOf(false) }
     val mediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        selectedUri = uri
         selectedMedia = uri?.lastPathSegment ?: uri?.toString()
         showMediaHint = uri != null
     }
@@ -88,16 +91,16 @@ fun EditorScreen(onBack: () -> Unit) {
                 .background(Color(0xFF050506), RoundedCornerShape(14.dp)),
             contentAlignment = Alignment.Center
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(Icons.Outlined.VideoLibrary, contentDescription = null,
-                    tint = Color(0xFF626873), modifier = Modifier.size(42.dp))
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    selectedMedia?.let { "Đã chọn: $it" } ?: "Bản xem trước",
-                    color = Color.White, fontWeight = FontWeight.Medium,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis
-                )
-                Text("Thêm video để bắt đầu biên tập", color = Color(0xFF8D929B), fontSize = 12.sp)
+            if (selectedUri != null) {
+                FilmCraftVideoPreview(uri = selectedUri!!)
+            } else {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(Icons.Outlined.VideoLibrary, contentDescription = null,
+                        tint = Color(0xFF626873), modifier = Modifier.size(42.dp))
+                    Spacer(Modifier.height(10.dp))
+                    Text("Bản xem trước", color = Color.White, fontWeight = FontWeight.Medium)
+                    Text("Thêm video để bắt đầu biên tập", color = Color(0xFF8D929B), fontSize = 12.sp)
+                }
             }
         }
 
