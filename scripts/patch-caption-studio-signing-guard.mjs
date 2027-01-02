@@ -6,8 +6,24 @@ const target = path.join(root, "android/app/build.gradle");
 const source = fs.readFileSync(target, "utf8");
 
 const oldCondition = "if (task.name.toLowerCase().contains('release')) {";
-const newCondition = "if (task.name.toLowerCase().contains('release') && (task.name.toLowerCase().contains('sign') || task.name.toLowerCase().contains('validatesigning'))) {";
+const newCondition = "if (task.name.toLowerCase().contains('release') && (task.name.toLowerCase().startsWith('validatesigning') || task.name.toLowerCase().startsWith('sign'))) {";
 const oldCount = source.split(oldCondition).length - 1;
+const shouldRequireSigning = name => {
+  const normalized = name.toLowerCase();
+  return normalized.includes("release") &&
+    (normalized.startsWith("validatesigning") || normalized.startsWith("sign"));
+};
+const taskCases = [
+  ["createBundleReleaseJsAndAssets", false],
+  ["assembleRelease", false],
+  ["validateSigningRelease", true],
+  ["signReleaseBundle", true],
+];
+for (const [name, expected] of taskCases) {
+  if (shouldRequireSigning(name) !== expected) {
+    throw new Error(`Signing guard regression for task ${name}; expected ${expected}. No file changed.`);
+  }
+}
 const newCount = source.split(newCondition).length - 1;
 
 if (oldCount === 0 && newCount === 1) {
@@ -27,4 +43,4 @@ if (!verified.includes(newCondition) || verified.includes(oldCondition)) {
 if (!verified.includes("Caption Studio release signing credentials are missing")) {
   throw new Error("Expected release-signing credential guard body was not preserved.");
 }
-console.log("Restricted credential enforcement to actual release-signing tasks; JS bundle tasks no longer require a keystore.");
+console.log("Verified signing-task matching: JS bundle/assemble tasks are exempt; validateSigning/signRelease tasks remain protected.");
