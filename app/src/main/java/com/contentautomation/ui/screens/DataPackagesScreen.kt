@@ -132,7 +132,7 @@ fun DataPackagesScreen(onBack: () -> Unit) {
                 Text("Nhận dạng giọng nói (ASR)", fontSize = 14.sp, color = PackageInk, fontWeight = FontWeight.SemiBold)
             }
             Text(
-                "Whisper Tiny đa ngôn ngữ (~30,7 MiB) và Silero VAD (~0,85 MiB). Tệp được tải từ bản phát hành đã ghim và xác minh SHA-256 trước khi cài.",
+                "Whisper Tiny đa ngôn ngữ (~30,7 MiB). Model được tải từ phiên bản đã ghim, xác minh SHA-256 rồi mới được Editor sử dụng để nhận dạng ngoại tuyến.",
                 fontSize = 12.sp, color = PackageMuted
             )
             modelStates.forEach { state ->
@@ -163,7 +163,7 @@ fun DataPackagesScreen(onBack: () -> Unit) {
                             try {
                                 manager.downloadAll { id, done, total ->
                                     progress = done.toFloat() / total.coerceAtLeast(1L)
-                                    progressLabel = (if (id == OfflineSpeechModelManager.WHISPER.id) "Whisper" else "Silero VAD") +
+                                    progressLabel = "Whisper" +
                                         ": ${(done / 1024)} / ${(total / 1024)} KiB"
                                 }
                                 packageMessage = "Đã tải đủ và xác minh SHA-256 cho cả hai tệp."
@@ -195,7 +195,7 @@ fun DataPackagesScreen(onBack: () -> Unit) {
                 }
             }
             Text(
-                "Lưu ý kỹ thuật: hiện đã có trình tải và xác minh model. Runtime whisper.cpp native chưa được nối vào Editor, nên trạng thái tải thành công chưa có nghĩa là ASR ngoại tuyến đã chạy được.",
+                "Editor dùng whisper.cpp chạy CPU trên thiết bị khi model đã tải và xác minh thành công. Nếu chưa có model hợp lệ, Editor tiếp tục dùng Gemini trực tuyến.",
                 fontSize = 11.sp, color = Color(0xFF9A6700)
             )
         }
