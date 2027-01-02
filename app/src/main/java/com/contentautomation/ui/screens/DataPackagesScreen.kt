@@ -67,7 +67,7 @@ fun DataPackagesScreen(onBack: () -> Unit) {
     var vietnameseVoice by remember { mutableStateOf(false) }
     var chineseVoice by remember { mutableStateOf(false) }
     var ttsChecked by remember { mutableStateOf(false) }
-    var modelStates by remember { mutableStateOf(manager.states()) }
+    var modelStates by remember { mutableStateOf(emptyList<OfflineSpeechModelManager.ArtifactState>()) }
     var downloading by remember { mutableStateOf(false) }
     var progressLabel by remember { mutableStateOf("") }
     var progress by remember { mutableStateOf(0f) }
@@ -139,7 +139,7 @@ fun DataPackagesScreen(onBack: () -> Unit) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(state.artifact.label, modifier = Modifier.weight(1f), fontSize = 12.sp, color = PackageInk)
                     Text(
-                        if (state.installed) "Đã tải & xác minh" else if (state.storedBytes > 0L) "Tệp chưa hoàn chỉnh" else "Chưa tải",
+                        if (state.installed) "Tệp đã tải & xác minh" else if (state.storedBytes > 0L) "Tệp chưa hoàn chỉnh" else "Chưa tải",
                         fontSize = 11.sp,
                         color = if (state.installed) Color(0xFF23865A) else Color(0xFF9A6700)
                     )
