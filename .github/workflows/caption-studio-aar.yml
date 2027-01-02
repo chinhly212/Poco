@@ -1,17 +1,7 @@
 name: Build Caption Studio Android Library
-
+ 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
-    paths:
-      - ".github/workflows/caption-studio-aar.yml"
-      - "scripts/prepare-caption-studio-brownfield.mjs"
-      - "scripts/patch-caption-studio-*.mjs"
-      - "scripts/test-caption-studio-signing-guard.mjs"
-      - "scripts/verify-caption-studio-unsigned.gradle"
-      - "scripts/patch-caption-studio-maven-group.gradle"
 
 permissions:
   contents: read
