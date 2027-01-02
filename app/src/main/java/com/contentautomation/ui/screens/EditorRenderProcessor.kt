@@ -27,13 +27,14 @@ internal object EditorRenderProcessor {
         val command = StringBuilder("-y")
         if (trimStartMs > 0L) command.append(" -ss ").append(String.format(java.util.Locale.US, "%.3f", trimStartMs / 1000.0))
         command.append(" -i ${quote(source)}")
-        if (trimEndMs != null) command.append(" -t ").append(String.format(java.util.Locale.US, "%.3f", (trimEndMs - trimStartMs) / 1000.0))
         if (music != null) {
             // Loop the background track so a short music file never truncates the video.
             // -shortest below then ends the render at the source video duration.
             command.append(" -stream_loop -1 -i ${quote(music)}")
         }
         if (logo != null) command.append(" -i ${quote(logo)}")
+        // Output duration applies after all input declarations, so it trims the rendered output.
+        if (trimEndMs != null) command.append(" -t ").append(String.format(java.util.Locale.US, "%.3f", (trimEndMs - trimStartMs) / 1000.0))
 
         val filters = mutableListOf<String>()
         var videoLabel = "0:v"
