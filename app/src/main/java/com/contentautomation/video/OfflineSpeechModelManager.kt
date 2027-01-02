@@ -101,6 +101,19 @@ class OfflineSpeechModelManager(context: Context) {
         onProgress: (String, Long, Long) -> Unit
     ) {
         val part = File(modelDir, artifact.fileName + ".part")
+        if (part.isFile && part.length() == artifact.expectedBytes) {
+            if (sha256(part) == artifact.sha256) {
+                if (target.exists() && !target.delete()) {
+                    throw IllegalStateException("Không thay thế được bản ${artifact.label} cũ.")
+                }
+                if (!part.renameTo(target)) {
+                    throw IllegalStateException("Không thể hoàn tất cài đặt ${artifact.label}.")
+                }
+                onProgress(artifact.id, artifact.expectedBytes, artifact.expectedBytes)
+                return
+            }
+            part.delete()
+        }
         var lastError: Throwable? = null
         for (attempt in 1..3) {
             coroutineContext.ensureActive()
