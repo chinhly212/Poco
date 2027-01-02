@@ -26,6 +26,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,6 +55,7 @@ fun EditorScreen(onBack: () -> Unit) {
     var selectedUri by remember { mutableStateOf<Uri?>(null) }
     var selectedAudioUri by remember { mutableStateOf<Uri?>(null) }
     var selectedAudioName by remember { mutableStateOf<String?>(null) }
+    var textTrackContent by remember { mutableStateOf("") }
     var musicVolume by remember { mutableFloatStateOf(1f) }
     var originalAudioVolume by remember { mutableFloatStateOf(1f) }
     var sourceHasAudio by remember { mutableStateOf(false) }
@@ -261,6 +263,7 @@ fun EditorScreen(onBack: () -> Unit) {
                     }
                 }
             }
+            EditorTrackLanes(videoClipCount = clipSegments.size, audioTrackName = selectedAudioName, textTrackContent = textTrackContent, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(7.dp))
             Box(Modifier.fillMaxWidth().height(34.dp).background(Color(0xFF20232A), RoundedCornerShape(7.dp)),
                 contentAlignment = Alignment.CenterStart) {
@@ -289,11 +292,23 @@ fun EditorScreen(onBack: () -> Unit) {
             Text(when (selectedTool) {
                 "Video" -> "Nguồn video: " + (selectedMedia ?: "chưa chọn")
                 "Âm thanh" -> if (selectedAudioName == null) "Chọn nhạc nền để phối cùng âm thanh video." else "Nhạc nền: $selectedAudioName"
-                "Văn bản" -> "Lớp văn bản chưa được render vào video."
+                "Văn bản" -> if (textTrackContent.isBlank()) "Tạo nội dung cho track văn bản tạm thời." else "Track văn bản: $textTrackContent"
                 "Phụ đề" -> "Phụ đề chưa được đồng bộ với engine dựng."
                 "Cắt" -> "Chọn một đoạn, đặt playhead bên trong đoạn rồi chia; có thể xóa đoạn đã chọn."
                 else -> "Hiệu ứng áp dụng trực tiếp khi xuất video."
             }, color = Color(0xFF9EA3AD), fontSize = 11.sp)
+            if (selectedTool == "Văn bản") {
+                OutlinedTextField(
+                    value = textTrackContent,
+                    onValueChange = { textTrackContent = it.take(180) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("Nội dung track văn bản", color = Color(0xFFADB2BB)) },
+                    placeholder = { Text("Nhập chữ hiển thị trong video", color = Color(0xFF777F8B)) }
+                )
+                Text("Nội dung hiện được quản lý trong track tạm; chưa được ghép vào file xuất.",
+                    color = Color(0xFFFFC978), fontSize = 10.sp)
+            }
             if (selectedTool == "Âm thanh") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(enabled = !isExporting, onClick = { audioPicker.launch(arrayOf("audio/*")) }) {
