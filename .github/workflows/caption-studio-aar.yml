@@ -11,6 +11,7 @@ on:
       - "scripts/patch-caption-studio-*.mjs"
       - "scripts/test-caption-studio-signing-guard.mjs"
       - "scripts/verify-caption-studio-unsigned.gradle"
+      - "scripts/patch-caption-studio-maven-group.gradle"
 
 permissions:
   contents: read
@@ -102,6 +103,7 @@ jobs:
           test -f scripts/unsigned-play-release.gradle
           mkdir -p "$HOME/.gradle/init.d"
           install -m 0644 scripts/unsigned-play-release.gradle "$HOME/.gradle/init.d/caption-studio-unsigned-release.gradle"
+          install -m 0644 ../../scripts/patch-caption-studio-maven-group.gradle "$HOME/.gradle/init.d/caption-studio-maven-group.gradle"
           install -m 0644 ../../scripts/verify-caption-studio-unsigned.gradle "$HOME/.gradle/init.d/verify-caption-studio-unsigned.gradle"
           grep -q "signingConfig = null" "$HOME/.gradle/init.d/caption-studio-unsigned-release.gradle"
           grep -q "UNSIGNED_AAR_PREFLIGHT_OK" "$HOME/.gradle/init.d/verify-caption-studio-unsigned.gradle"
