@@ -93,50 +93,93 @@ class OfflineSpeechModelManager(context: Context) {
         onProgress: (String, Long, Long) -> Unit
     ) {
         val part = File(modelDir, artifact.fileName + ".part")
-        if (part.exists()) part.delete()
-        val request = Request.Builder().url(artifact.url).header("Accept-Encoding", "identity").build()
-        client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw IllegalStateException("Tải ${artifact.label} thất bại: HTTP ${response.code}.")
-            val body = response.body ?: throw IllegalStateException("Máy chủ không trả dữ liệu ${artifact.label}.")
-            val advertised = body.contentLength()
-            if (advertised >= 0 && advertised != artifact.expectedBytes) {
-                throw IllegalStateException("Kích thước ${artifact.label} từ máy chủ không khớp bản đã ghim.")
+        var lastError: Throwable? = null
+        for (attempt in 1..3) {
+            coroutineContext.ensureActive()
+            var offset = if (part.isFile) part.length() else 0L
+            if (offset > artifact.expectedBytes) {
+                part.delete()
+                offset = 0L
             }
-            body.byteStream().use { input ->
-                FileOutputStream(part).use { output ->
-                    val buffer = ByteArray(256 * 1024)
-                    var count: Int
-                    var written = 0L
-                    while (input.read(buffer).also { count = it } != -1) {
-                        coroutineContext.ensureActive()
-                        output.write(buffer, 0, count)
-                        written += count
-                        if (written > artifact.expectedBytes) {
-                            throw IllegalStateException("Tệp ${artifact.label} lớn hơn kích thước mong đợi.")
-                        }
-                        onProgress(artifact.id, written, artifact.expectedBytes)
+            val requestBuilder = Request.Builder()
+                .url(artifact.url)
+                .header("Accept-Encoding", "identity")
+            if (offset > 0L) requestBuilder.header("Range", "bytes=$offset-")
+            try {
+                client.newCall(requestBuilder.build()).execute().use { response ->
+                    if (offset > 0L && response.code == 200) {
+                        // The server ignored Range. Restart cleanly instead of appending a full file.
+                        part.delete()
+                        throw IllegalStateException("Máy chủ không hỗ trợ tiếp tục tải; LUNO sẽ tải lại từ đầu.")
                     }
-                    output.fd.sync()
+                    if (offset > 0L) {
+                        val expectedPrefix = "bytes $offset-"
+                        require(response.code == 206 &&
+                            response.header("Content-Range")?.startsWith(expectedPrefix) == true) {
+                            "Máy chủ không trả đúng đoạn dữ liệu tiếp tục tải (HTTP ${response.code})."
+                        }
+                    } else {
+                        require(response.isSuccessful) {
+                            "Tải ${artifact.label} thất bại: HTTP ${response.code}."
+                        }
+                    }
+                    val body = response.body ?: error("Máy chủ không trả dữ liệu ${artifact.label}.")
+                    val expectedRemaining = artifact.expectedBytes - offset
+                    val advertised = body.contentLength()
+                    require(advertised < 0L || advertised == expectedRemaining) {
+                        "Kích thước dữ liệu tải về của ${artifact.label} không khớp."
+                    }
+                    FileOutputStream(part, offset > 0L).use { output ->
+                        body.byteStream().use { input ->
+                            val buffer = ByteArray(256 * 1024)
+                            var written = offset
+                            while (true) {
+                                coroutineContext.ensureActive()
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                output.write(buffer, 0, count)
+                                written += count
+                                if (written > artifact.expectedBytes) {
+                                    part.delete()
+                                    throw IllegalStateException("Tệp ${artifact.label} lớn hơn kích thước mong đợi.")
+                                }
+                                onProgress(artifact.id, written, artifact.expectedBytes)
+                            }
+                        }
+                        output.fd.sync()
+                    }
                 }
+                if (!part.isFile || part.length() != artifact.expectedBytes) {
+                    throw java.io.IOException("Tải ${artifact.label} chưa đủ dữ liệu; phần đã tải được giữ lại để tiếp tục.")
+                }
+                val actual = sha256(part)
+                if (!actual.equals(artifact.sha256, ignoreCase = true)) {
+                    part.delete()
+                    throw IllegalStateException("SHA-256 của ${artifact.label} không khớp. Tệp không được cài đặt.")
+                }
+                if (target.exists() && !target.delete()) {
+                    throw IllegalStateException("Không thay thế được bản ${artifact.label} cũ.")
+                }
+                if (!part.renameTo(target)) {
+                    throw IllegalStateException("Không thể hoàn tất cài đặt ${artifact.label}.")
+                }
+                return
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Throwable) {
+                lastError = error
+                if (error is IllegalStateException && error.message?.contains("không hỗ trợ tiếp tục tải") == true) {
+                    // The next pass starts from byte zero after the partial file was removed.
+                } else if (error !is java.io.IOException) {
+                    throw error
+                }
+                if (attempt < 3) kotlinx.coroutines.delay(800L * attempt)
             }
         }
-        if (!part.isFile || part.length() != artifact.expectedBytes) {
-            part.delete()
-            throw IllegalStateException("Tải ${artifact.label} chưa đủ dữ liệu; hãy thử lại.")
-        }
-        val actual = sha256(part)
-        if (!actual.equals(artifact.sha256, ignoreCase = true)) {
-            part.delete()
-            throw IllegalStateException("SHA-256 của ${artifact.label} không khớp. Tệp không được cài đặt.")
-        }
-        if (target.exists() && !target.delete()) {
-            part.delete()
-            throw IllegalStateException("Không thay thế được bản ${artifact.label} cũ.")
-        }
-        if (!part.renameTo(target)) {
-            part.delete()
-            throw IllegalStateException("Không thể hoàn tất cài đặt ${artifact.label}.")
-        }
+        throw IllegalStateException(
+            lastError?.message ?: "Không thể tải ${artifact.label}. Phần dữ liệu đã tải có thể được tiếp tục ở lần sau.",
+            lastError
+        )
     }
 
     suspend fun removeAll() = withContext(Dispatchers.IO) {
