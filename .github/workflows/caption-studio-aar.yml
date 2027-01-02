@@ -43,6 +43,9 @@ jobs:
         working-directory: vendor/caption-studio
         run: npm install --no-audit --no-fund
 
+      - name: Test release signing guard patch without Android build
+        run: node scripts/test-caption-studio-signing-guard.mjs
+
       - name: Generate Android Brownfield library project
         working-directory: vendor/caption-studio
         run: CI=1 npx expo prebuild --platform android --clean
