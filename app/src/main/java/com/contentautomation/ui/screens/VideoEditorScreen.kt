@@ -26,6 +26,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.contentautomation.data.db.AppDatabase
+import com.contentautomation.data.db.entity.EditorProjectSession
 import com.contentautomation.ui.MainViewModel
 import com.contentautomation.video.PipelineMediaProcessor
 import kotlinx.coroutines.delay
@@ -39,6 +41,7 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val processor = remember(context) { PipelineMediaProcessor(context.applicationContext) }
+    val editorSessionDao = remember(context) { AppDatabase.get(context).editorProjectSessionDao() }
     var videoUri by remember { mutableStateOf<Uri?>(null) }
     var sourceFile by remember { mutableStateOf<File?>(null) }
     var durationMs by remember { mutableIntStateOf(0) }
@@ -53,6 +56,54 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
     var musicFile by remember { mutableStateOf<File?>(null) }
     var logoFile by remember { mutableStateOf<File?>(null) }
     var blurEnabled by remember { mutableStateOf(false) }
+    var restoringSession by remember { mutableStateOf(true) }
+
+    suspend fun persistEditorSession(
+        uri: Uri? = videoUri,
+        duration: Int = durationMs,
+        sourceText: String = transcript,
+        translated: String = translatedText,
+        voiceUri: String? = null
+    ) {
+        editorSessionDao.save(
+            EditorProjectSession(
+                videoUri = uri?.toString(),
+                durationMs = duration.toLong().coerceAtLeast(0L),
+                transcript = sourceText,
+                translatedText = translated,
+                voiceoverUri = voiceUri,
+                updatedAt = System.currentTimeMillis()
+            )
+        )
+    }
+
+    LaunchedEffect(Unit) {
+        runCatching { editorSessionDao.getActive() }
+            .onSuccess { saved ->
+                if (saved?.videoUri != null) {
+                    val savedUri = Uri.parse(saved.videoUri)
+                    runCatching {
+                        val restoredFile = File(context.cacheDir, "luno-editor-source.mp4")
+                        context.contentResolver.openInputStream(savedUri)?.use { input ->
+                            restoredFile.outputStream().use { output -> input.copyTo(output) }
+                        } ?: error("Không còn quyền đọc video đã lưu.")
+                        require(restoredFile.exists() && restoredFile.length() > 0L) {
+                            "Video của phiên trước không còn truy cập được."
+                        }
+                        videoUri = savedUri
+                        sourceFile = restoredFile
+                        durationMs = saved.durationMs.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+                        transcript = saved.transcript
+                        translatedText = saved.translatedText
+                        status = "Đã khôi phục phiên chỉnh sửa trước."
+                    }.onFailure {
+                        status = it.message ?: "Không thể khôi phục video cũ. Hãy nhập lại video."
+                    }
+                }
+            }
+            .onFailure { status = it.message ?: "Không thể đọc phiên chỉnh sửa đã lưu." }
+        restoringSession = false
+    }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -61,17 +112,24 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                 busy = true
                 status = "Đang nhập video…"
                 runCatching {
-                    val file = File(context.cacheDir, "muchi-editor-source.mp4")
+                    val file = File(context.cacheDir, "luno-editor-source.mp4")
                     context.contentResolver.openInputStream(uri)?.use { input ->
                         file.outputStream().use { output -> input.copyTo(output) }
                     } ?: error("Không đọc được video đã chọn.")
                     require(file.exists() && file.length() > 0L) { "Tệp video rỗng hoặc không thể đọc." }
+                    // A new source replaces the one active editing session. Exported
+                    // gallery videos and shared model packages are intentionally untouched.
+                    File(context.cacheDir, "muchi-editor-voice.wav").delete()
+                    File(context.cacheDir, "muchi-editor-dubbed.mp4").delete()
                     sourceFile = file
                     videoUri = uri
                     durationMs = 0
                     positionMs = 0
+                    transcript = ""
+                    translatedText = ""
                     playing = false
-                    status = "Đã nhập video."
+                    persistEditorSession(uri = uri, duration = 0, sourceText = "", translated = "")
+                    status = "Đã thay video và tạo phiên chỉnh sửa mới."
                 }.onFailure { status = it.message ?: "Không thể nhập video." }
                 busy = false
             }
@@ -112,12 +170,12 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
         }
     }
 
-    Column(Modifier.fillMaxSize().background(Color(0xFF090909))) {
+    Column(Modifier.fillMaxSize().background(Color(0xFFF2F2F7))) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Quay lại", tint = Color.White) }
             OutlinedButton(onClick = { picker.launch(arrayOf("video/*")) }, enabled = !busy) {
-                Text(if (videoUri == null) "＋ Tạo mới" else "Đổi video")
+                Text(if (videoUri == null) "＋ Nhập video" else "Đổi video")
             }
             Button(onClick = { selectedTool = "Xuất video" }, enabled = sourceFile != null && !busy) { Text("Xuất") }
         }
@@ -134,14 +192,20 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                     factory = { ctx -> VideoView(ctx).also { view ->
                         player = view
                         view.setVideoURI(videoUri)
-                        view.setOnPreparedListener { durationMs = it.duration.coerceAtLeast(0) }
+                        view.setOnPreparedListener {
+                            durationMs = it.duration.coerceAtLeast(0)
+                            scope.launch { persistEditorSession(duration = durationMs) }
+                        }
                         view.setOnCompletionListener { playing = false; positionMs = durationMs }
                     } },
                     update = { view ->
                         if (view.tag != videoUri) {
                             view.tag = videoUri
                             view.setVideoURI(videoUri)
-                            view.setOnPreparedListener { durationMs = it.duration.coerceAtLeast(0) }
+                            view.setOnPreparedListener {
+                                durationMs = it.duration.coerceAtLeast(0)
+                                scope.launch { persistEditorSession(duration = durationMs) }
+                            }
                             view.setOnCompletionListener { playing = false; positionMs = durationMs }
                         }
                     },
@@ -183,7 +247,7 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(if (sourceFile == null) "Chưa có video" else "Video · " + formatTime(durationMs), color = Color.White)
                     Text(if (translatedText.isBlank()) "Lớp phụ đề: chưa tạo" else "Lớp phụ đề: đã có bản dịch", color = Color.LightGray)
-                    Text(status.ifBlank { "Chọn công cụ bên dưới để bắt đầu." }, color = Color(0xFF9BCDF2), style = MaterialTheme.typography.bodySmall)
+                    Text(status.ifBlank { if (restoringSession) "Đang khôi phục phiên chỉnh sửa…" else "Chọn công cụ bên dưới để bắt đầu." }, color = Color(0xFF9BCDF2), style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
@@ -242,6 +306,7 @@ fun VideoEditorScreen(vm: MainViewModel, onBack: () -> Unit) {
                                 transcript = processor.transcribeChinese(file, gemini)
                                 status = "Đang dịch sang tiếng Việt bằng DeepSeek…"
                                 translatedText = processor.translateToVietnamese(transcript, keys)
+                                persistEditorSession(sourceText = transcript, translated = translatedText)
                                 status = "Đã nhận diện và dịch nội dung."
                             }.onFailure { status = it.message ?: "Xử lý phụ đề thất bại." }
                             busy = false
