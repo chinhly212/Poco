@@ -53,8 +53,8 @@ fun EditorScreen(onBack: () -> Unit) {
     var selectedTool by remember { mutableStateOf("Video") }
     var selectedMedia by remember { mutableStateOf<String?>(null) }
     var selectedUri by remember { mutableStateOf<Uri?>(null) }
-    var selectedAudioUri by remember { mutableStateOf<Uri?>(null) }
-    var selectedAudioName by remember { mutableStateOf<String?>(null) }
+    val selectedAudioTracks = remember { mutableStateListOf<Pair<Uri, String>>() }
+    val selectedAudioName = selectedAudioTracks.joinToString(", ") { it.second }.ifBlank { null }
     var textTrackContent by remember { mutableStateOf("") }
     var musicVolume by remember { mutableFloatStateOf(1f) }
     var originalAudioVolume by remember { mutableFloatStateOf(1f) }
@@ -96,13 +96,11 @@ fun EditorScreen(onBack: () -> Unit) {
             }
         }
     }
-    val audioPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            runCatching {
-                context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            selectedAudioUri = uri
-            selectedAudioName = uri.lastPathSegment?.substringAfterLast('/') ?: "Âm thanh đã chọn"
+    val audioPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        uris.forEach { uri ->
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            val name = uri.lastPathSegment?.substringAfterLast('/') ?: "Âm thanh ${selectedAudioTracks.size + 1}"
+            if (selectedAudioTracks.none { it.first == uri }) selectedAudioTracks.add(uri to name)
         }
     }
     val tools = listOf(
@@ -134,7 +132,7 @@ fun EditorScreen(onBack: () -> Unit) {
                         val rendered = withContext(Dispatchers.IO) {
                             val input = File(context.cacheDir, "luno_editor_input.mp4")
                             val output = File(context.cacheDir, "luno_editor_output.mp4")
-                            val music = selectedAudioUri?.let { File(context.cacheDir, "luno_editor_music.tmp").also { file -> file.delete() } }
+                            val musicFiles = selectedAudioTracks.mapIndexed { index, _ -> File(context.cacheDir, "luno_editor_music_$index.tmp").also { it.delete() } }
                             input.delete()
                             output.delete()
                             try {
@@ -142,17 +140,17 @@ fun EditorScreen(onBack: () -> Unit) {
                                     input.outputStream().use { destination -> source.copyTo(destination) }
                                 } ?: error("Không mở được video đã chọn.")
                                 check(input.length() > 0L) { "Video nguồn không có dữ liệu." }
-                                if (music != null) {
-                                    context.contentResolver.openInputStream(selectedAudioUri!!)?.use { source ->
+                                musicFiles.forEachIndexed { index, music ->
+                                    context.contentResolver.openInputStream(selectedAudioTracks[index].first)?.use { source ->
                                         music.outputStream().use { destination -> source.copyTo(destination) }
-                                    } ?: error("Không mở được tệp âm thanh đã chọn.")
+                                    } ?: error("Không mở được tệp âm thanh: ${selectedAudioTracks[index].second}")
                                     check(music.length() > 0L) { "Tệp âm thanh không có dữ liệu." }
                                 }
                                 EditorSegmentRenderProcessor.render(
                                     source = input,
                                     output = output,
                                     segments = clipSegments.toList(),
-                                    music = music,
+                                    musicTracks = musicFiles,
                                     blur = blurOnExport,
                                     musicVolume = musicVolume,
                                     originalAudioVolume = originalAudioVolume,
@@ -165,7 +163,7 @@ fun EditorScreen(onBack: () -> Unit) {
                                 throw error
                             } finally {
                                 input.delete()
-                                music?.delete()
+                                musicFiles.forEach { it.delete() }
                             }
                         }
                         try {
@@ -315,28 +313,25 @@ fun EditorScreen(onBack: () -> Unit) {
                         Icon(Icons.Outlined.MusicNote, contentDescription = null, tint = Color(0xFF9CC7FF))
                         Text(if (selectedAudioName == null) "Chọn nhạc nền" else "Đổi nhạc", color = Color(0xFF9CC7FF))
                     }
-                    if (selectedAudioName != null) {
-                        TextButton(enabled = !isExporting, onClick = {
-                            selectedAudioUri = null
-                            selectedAudioName = null
-                        }) { Text("Gỡ", color = Color(0xFFFF9A9A)) }
+                    if (selectedAudioTracks.isNotEmpty()) {
+                        TextButton(enabled = !isExporting, onClick = { selectedAudioTracks.clear() }) { Text("Gỡ tất cả", color = Color(0xFFFF9A9A)) }
                     }
                 }
-                Text("Nhạc nền được lặp và trộn với âm thanh gốc khi xuất.",
+                Text("Mỗi track nhạc được lặp độc lập và trộn cùng âm thanh gốc khi xuất.",
                     color = Color(0xFF8D929B), fontSize = 10.sp)
                 Text("Âm lượng nhạc: ${(musicVolume * 100).toInt()}%", color = Color.White, fontSize = 11.sp)
                 Slider(
                     value = musicVolume,
                     onValueChange = { musicVolume = it.coerceIn(0f, 2f) },
                     valueRange = 0f..2f,
-                    enabled = selectedAudioUri != null && !isExporting
+                    enabled = selectedAudioTracks.isNotEmpty() && !isExporting
                 )
                 Text("Âm lượng âm thanh gốc: ${(originalAudioVolume * 100).toInt()}%", color = Color.White, fontSize = 11.sp)
                 Slider(
                     value = originalAudioVolume,
                     onValueChange = { originalAudioVolume = it.coerceIn(0f, 2f) },
                     valueRange = 0f..2f,
-                    enabled = selectedAudioUri != null && sourceHasAudio && !isExporting
+                    enabled = selectedAudioTracks.isNotEmpty() && sourceHasAudio && !isExporting
                 )
             }
             if (selectedTool == "Cắt" && durationMs > 0L) {
