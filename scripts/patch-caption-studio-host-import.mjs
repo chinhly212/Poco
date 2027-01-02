@@ -60,7 +60,7 @@ export async function pickLinkedVideos(
       });
       const info = await probeVideoForImport(asset.uri, asset.name);
       if (info.durationMs < MINIMUM_CLIP_TIMELINE_MS) {
-        throw new Error(`${asset.name} is shorter than ${MINIMUM_CLIP_TIMELINE_MS / 1000} seconds and cannot be edited reliably.`);
+        throw new Error(asset.name + ' is shorter than ' + MINIMUM_CLIP_TIMELINE_MS / 1000 + ' seconds and cannot be edited reliably.');
       }
       const thumbnailUri = await generateProjectThumbnail(projectId, sourceId, asset.uri);
       const previewUri = await ensureProjectVideoPreview({
