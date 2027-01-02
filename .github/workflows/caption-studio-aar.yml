@@ -107,9 +107,9 @@ jobs:
         run: |
           set -euo pipefail
           tasks="$(npx expo-brownfield tasks:android)"
-          printf '%s\\n' "$tasks"
+          printf '%s\n' "$tasks"
           expected='publishCaptionstudioReleasePublicationToMavenLocal'
-          if ! printf '%s\\n' "$tasks" | grep -Fq "$expected"; then
+          if ! printf '%s\n' "$tasks" | grep -Fq "$expected"; then
             echo "Expected release publication task was not listed: $expected" >&2
             exit 1
           fi
